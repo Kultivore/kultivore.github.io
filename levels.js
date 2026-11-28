@@ -80,7 +80,9 @@ const LEVEL_LOTS = [
       names: ['Mi-chemin', 'Ça grimpe', 'Belle foulée', 'En cadence', 'Cap au nord', 'Deuxième souffle', 'Rythme de croisière'] },
     { from: 4700, to: 4749, after: 70, hardFrom: 1, hardCurve: 1,
       names: ['Dernier virage', 'Promenade', 'Tremplin', 'Nouveau cap', 'Bel envol', 'Juste avant', 'Pas de côté'] },
-    { from: 4750, to: 4799, after: 150, hardFrom: 1, hardCurve: 1,
+    // 28/11 : hardFrom 1 → 0 : avec 1, les 10 questions très pointues (d ≥ 4,5) du bloc tombaient TOUTES au dernier niveau
+    // (le 279 : 10 questions à 4,55 de moyenne, le 278 : 5 questions) ; avec 0, 1 ou 2 par niveau sur tout le bloc.
+    { from: 4750, to: 4799, after: 150, hardFrom: 0, hardCurve: 1,
       names: ['Haute volée', 'Sentinelles', 'Les sages', 'Esprits affûtés', 'Fines lames', 'Œil d’aigle', 'Cimes lointaines'] }
 ];
 /* Blocs de 10 niveaux insérés APRÈS ces anciens numéros (numérotation d'origine du lot 1, 170 niveaux), vague par vague.
