@@ -361,7 +361,8 @@ const NUM_VALUES = { zero: 0, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sep
     quarante: 40, cinquante: 50, soixante: 60, cent: 100, cents: 100, mille: 1000 };
 const ORDINAL_WORDS = { premier: 1, premiere: 1, second: 2, seconde: 2, deuxieme: 2, troisieme: 3, quatrieme: 4,
     cinquieme: 5, sixieme: 6, septieme: 7, huitieme: 8, neuvieme: 9, dixieme: 10, onzieme: 11, douzieme: 12,
-    treizieme: 13, quatorzieme: 14, quinzieme: 15, seizieme: 16, vingtieme: 20, trentieme: 30, centieme: 100 };
+    treizieme: 13, quatorzieme: 14, quinzieme: 15, seizieme: 16, vingtieme: 20, trentieme: 30, centieme: 100,
+    unieme: 1, quarantieme: 40, cinquantieme: 50, soixantieme: 60 };   // « unième » : seulement dans « vingt et unième »…
 const ROMAN = { i: 1, v: 5, x: 10, l: 50, c: 100 };
 const ROMAN_STEPS = [[100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
 
@@ -437,7 +438,26 @@ function normalize(str) {
             const r = romanValue(w);
             return r === null ? w : String(r);
         });
-    return wordsToNumbers(words).join(' ');
+    return mergeOrdinals(wordsToNumbers(words)).join(' ');
+}
+
+/** 28/11 : ordinaux composés → un seul ordinal (« dix-huitième » = 18e, « vingt-troisième » = 23e, « vingt et unième » = 21e,
+    « soixante-douzième » = 72e, « quatre-vingt-dixième » = 90e). */
+function mergeOrdinals(words) {
+    const out = [];
+    for (let i = 0; i < words.length; i++) {
+        const tens = /^[1-9]0$/.test(words[i]) ? Number(words[i]) : 0;
+        const k = words[i + 1] === 'et' ? i + 2 : i + 1;
+        const m = tens ? String(words[k] || '').match(/^(\d+)e$/) : null;
+        const u = m ? Number(m[1]) : 0;
+        if (u && (u < 10 || ((tens === 60 || tens === 80) && u < 20)) && (k === i + 1 || u === 1)) {
+            out.push(`${tens + u}e`);
+            i = k;
+            continue;
+        }
+        out.push(words[i]);
+    }
+    return out;
 }
 
 function stripArticles(str) {
@@ -537,13 +557,30 @@ const APOS_RE = /['’‘ʼ`´]/g;
 // 27/11 (signalement « darius 1 ») : souverain « Ier / Ire / 1er / 1re » → « 1 » et « I » acceptés aussi (« Darius 1 », « Darius I »,
 // « François 1 ») ; « premier » l'était déjà. Seulement après un nom propre (majuscule), essayé seulement si c'était faux.
 const REGNAL_ONE = /(\p{Lu}[\p{L}’'-]*\s+)(?:Ier|Ire|Ière|1er|1re|1ère)(?![\p{L}\d])/u;
+// 28/11 (signalement « Louis 14eme ») : souverain écrit en chiffres romains (« Louis XIV », « Hassan-II ») → l'ordinal est
+// accepté aussi (« Louis 14e », « 14ème », « quatorzième », « XIVème ») ; le nombre doit rester le même. Essayé seulement si c'était faux.
+const REGNAL_NUM = /(\p{Lu}[\p{L}’'-]*[\s-]+)([IVXLC]+)(?![\p{L}\d])/u;
+const ROMAN_ORD_TYPED = /(^|[\s-])([IVXLCivxlc]+)(?:e|è|ème|eme|ième|ieme)(?![\p{L}\d])/gu;
 function judge(input, rawAnswers, question = '') {
     const v0 = judgeOne(input, rawAnswers, question);
     if (v0 !== 'wrong') return v0;
-    const firsts = rawAnswers.filter(r => typeof r === 'string' && REGNAL_ONE.test(r));
-    if (!firsts.length) return v0;
-    const alt = firsts.flatMap(r => [r.replace(REGNAL_ONE, '$11'), r.replace(REGNAL_ONE, '$1I')]);
-    const w = judgeOne(input, alt, question);
+    const strs = rawAnswers.filter(r => typeof r === 'string');
+    const alt = [];
+    for (const r of strs) {
+        if (REGNAL_ONE.test(r)) alt.push(r.replace(REGNAL_ONE, '$11'), r.replace(REGNAL_ONE, '$1I'));
+        const m = r.match(REGNAL_NUM);
+        const n = m ? romanValue(m[2].toLowerCase()) : null;
+        if (n !== null && n > 1) alt.push(r.replace(REGNAL_NUM, `$1${n}e`));
+    }
+    if (!alt.length) return v0;
+    let w = judgeOne(input, alt, question);
+    if (w === 'wrong') {   // « Louis XIVème » tapé : chiffre romain + « ème » → « 14e »
+        const typed = String(input).replace(ROMAN_ORD_TYPED, (s, pre, rom) => {
+            const k = romanValue(rom.toLowerCase());
+            return k === null ? s : `${pre}${k}e`;
+        });
+        if (typed !== String(input)) w = judgeOne(typed, [...strs, ...alt], question);
+    }
     return w === 'wrong' ? v0 : w;
 }
 function judgeOne(input, rawAnswers, question = '') {

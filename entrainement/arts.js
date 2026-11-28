@@ -1,7 +1,7 @@
 /* Entraînement · Arts (ids 20000-20999) */
 TRAINING_QUESTIONS.push(
     // Palier 1
-    { id: 20001, theme: "Arts", d: 1.0, q: "Quel génie italien a peint « La Joconde » ?", a: ["Léonard de Vinci", "De Vinci", "Leonard de Vinci", "Léonard", "Vinci"], exp: "Il l’a emportée avec lui en France, où il a fini sa vie." },
+    { id: 20001, theme: "Arts", d: 1.0, q: "Quel génie italien a peint « La Joconde » ?", a: ["Léonard de Vinci", "De Vinci", "Leonard de Vinci", "Léonard", "Vinci", "Leonardo da Vinci", "Leonardo", "Da Vinci"], exp: "Il l’a emportée avec lui en France, où il a fini sa vie." },
     { id: 20002, theme: "Arts", d: 1.0, q: "Dans quel musée parisien est exposée « La Joconde » ?", a: ["Le Louvre", "Louvre", "Musée du Louvre"], exp: "Le musée le plus visité au monde." },
     { id: 20003, theme: "Arts", d: 1.0, q: "Quelle couleur obtient-on en mélangeant du rouge et du blanc ?", a: ["Le rose", "Rose"], exp: "Plus on ajoute de blanc, plus le rose est pâle." },
     { id: 20004, theme: "Arts", d: 1.0, q: "Quelle couleur obtient-on en mélangeant du bleu et du jaune ?", a: ["Le vert", "Vert"], exp: "Le vert est une couleur dite « secondaire »." },
@@ -21,7 +21,7 @@ TRAINING_QUESTIONS.push(
     { id: 20016, theme: "Arts", d: 2.4, q: "Quel peintre a fait scandale avec « Le Déjeuner sur l’herbe » en 1863 ?", a: ["Édouard Manet", "Manet", "Edouard Manet"], exp: "Une femme nue pique-nique avec deux hommes habillés." },
     { id: 20017, theme: "Arts", d: 2.4, q: "Quelle technique de peinture murale se fait sur un enduit encore frais ?", a: ["La fresque", "Fresque", "Une fresque"], exp: "Du mot italien « fresco », frais." },
     { id: 20018, theme: "Arts", d: 2.4, q: "Quel peintre belge a écrit « Ceci n’est pas une pipe » sous une pipe ?", a: ["René Magritte", "Magritte"], exp: "Car c’est l’image d’une pipe, pas une vraie pipe." },
-    { id: 20019, theme: "Arts", d: 2.6, q: "Quel peintre de la Renaissance a peint « L’École d’Athènes » au Vatican ?", a: ["Raphaël", "Raphael"], exp: "Platon y aurait les traits de Léonard de Vinci." },
+    { id: 20019, theme: "Arts", d: 2.6, q: "Quel peintre de la Renaissance a peint « L’École d’Athènes » au Vatican ?", a: ["Raphaël", "Raphael", "Raffaello", "Raffaello Sanzio", "Raphaël Sanzio", "Sanzio"], exp: "Platon y aurait les traits de Léonard de Vinci." },
     { id: 20020, theme: "Arts", d: 2.6, q: "Quel art japonais consiste à composer des bouquets ?", a: ["L’ikebana", "Ikebana"], exp: "Il signifie « fleurs vivantes »." },
 
     // Palier 3
@@ -108,7 +108,7 @@ TRAINING_QUESTIONS.push(
     { id: 20092, theme: "Arts", d: 3.1, q: "Quel architecte brésilien a dessiné les bâtiments de Brasilia ?", a: ["Oscar Niemeyer", "Niemeyer"], exp: "Il a aussi construit le siège du Parti communiste à Paris." },
     { id: 20093, theme: "Arts", d: 3.2, q: "Quel peintre a peint « Les Raboteurs de parquet » en 1875 ?", a: ["Gustave Caillebotte", "Caillebotte"], exp: "Riche, il a aussi acheté les toiles de ses amis impressionnistes." },
     { id: 20094, theme: "Arts", d: 3.2, q: "Quel peintre flamand a peint « Les Chasseurs dans la neige » en 1565 ?", a: ["Pieter Bruegel", "Bruegel", "Brueghel", "Bruegel l’Ancien"], exp: "Une des plus belles scènes d’hiver de la peinture." },
-    { id: 20095, theme: "Arts", d: 3.4, q: "Quel peintre italien a peint « La Vénus d’Urbin », grand maître de Venise ?", a: ["Titien", "Le Titien", "Tiziano"], exp: "Ses rouges sont devenus le « rouge Titien »." },
+    { id: 20095, theme: "Arts", d: 3.4, q: "Quel peintre italien a peint « La Vénus d’Urbin », grand maître de Venise ?", a: ["Titien", "Le Titien", "Tiziano", "Titian", "Tiziano Vecellio"], exp: "Ses rouges sont devenus le « rouge Titien »." },
     { id: 20096, theme: "Arts", d: 3.5, q: "Quel architecte a construit l’immense coupole de la cathédrale de Florence ?", a: ["Filippo Brunelleschi", "Brunelleschi"], exp: "Une coupole sans échafaudage central, une prouesse en 1436." },
     { id: 20097, theme: "Arts", d: 3.6, q: "Quel peintre a couvert de fresques la chapelle des Scrovegni à Padoue ?", a: ["Giotto"], exp: "Un précurseur de la Renaissance, vers 1305." },
     { id: 20098, theme: "Arts", d: 3.8, q: "Quel sculpteur italien a réalisé « Psyché ranimée par le baiser de l’Amour » ?", a: ["Antonio Canova", "Canova"], exp: "Un marbre néoclassique exposé au Louvre." },

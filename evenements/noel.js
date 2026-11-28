@@ -96,7 +96,7 @@ window.EVENT_BANKS.noel = [
       exp: 'Le panettone est devenu le gâteau de Noël de toute l’Italie, et bien au-delà.' },
     { id: 32035, stop: 'IT', theme: 'Mythologie', d: 2.6, q: 'En Italie, quelle gentille sorcière sur un balai apporte des cadeaux la nuit du 5 au 6 janvier ?', a: ['La Befana', 'Befana', 'Une Befana'],
       exp: 'Elle remplit les chaussettes des enfants sages de bonbons… et celles des autres de charbon (en sucre) !' },
-    { id: 32036, stop: 'IT', theme: 'Histoire', d: 2.8, q: 'Quel saint aurait créé la 1re crèche vivante, en 1223 à Greccio ?', a: ['Saint François d’Assise', 'François d’Assise', 'Saint François', 'François d’Assise (saint)', 'Saint-François d’Assise'],
+    { id: 32036, stop: 'IT', theme: 'Histoire', d: 2.8, q: 'Quel saint aurait créé la 1re crèche vivante, en 1223 à Greccio ?', a: ['Saint François d’Assise', 'François d’Assise', 'Saint François', 'François d’Assise (saint)', 'Saint-François d’Assise', 'Francis of Assisi', 'Francesco d’Assisi'],
       exp: 'Il a fait rejouer la naissance de Jésus avec de vraies personnes, un bœuf et un âne.' },
     { id: 32037, stop: 'IT', theme: 'Arts', d: 2.6, q: 'Quelle ville du sud de l’Italie est célèbre pour sa rue des santons, San Gregorio Armeno ?', a: ['Naples', 'Napoli'],
       exp: 'Ses artisans fabriquent des crèches toute l’année, avec parfois des figurines de footballeurs ou de stars.' },
