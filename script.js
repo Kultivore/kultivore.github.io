@@ -2593,7 +2593,7 @@ const SECRET_ON = true;   // en ligne pour tous le 13/11
 const BADGES_SECRET = [
     { id: 'sDecor',  icon: '🔎', name: 'Curieux de nature', desc: 'Toucher 15 décors différents du parcours', hint: 'Le parcours cache bien des histoires…', secret: true, test: s => !!s.secrets.sDecor },
     { id: 'sTickle', icon: '🤭', name: 'Chatouilleux', desc: 'Toucher Kulti 10 fois d’affilée sur le parcours', hint: 'Kulti est très sensible…', secret: true, test: s => !!s.secrets.sTickle },
-    { id: 'sSpeed',  icon: '🚀', name: 'Fusée', desc: 'Réussir un niveau d’au moins 6 questions en moins de 25 secondes', hint: 'Plus vite que l’éclair…', secret: true, test: s => !!s.secrets.sSpeed },
+    { id: 'sSpeed',  icon: '🚀', name: 'Fusée', desc: 'Réussir un niveau en moins de 4 secondes par question en moyenne (au moins 3 questions)', hint: 'Plus vite que l’éclair…', secret: true, test: s => !!s.secrets.sSpeed },
     { id: 'sNight',  icon: '🦉', name: 'Insomniaque', desc: 'Terminer une partie entre 3 h et 4 h du matin', hint: 'Les vrais curieux ne dorment jamais.', secret: true, test: s => !!s.secrets.sNight },
     { id: 'sCombo',  icon: '⛓️', name: 'Inarrêtable', desc: '10 bonnes réponses d’affilée, du premier coup et sans indice', hint: 'Quand on est lancé, plus rien ne nous arrête…', secret: true, test: s => !!s.secrets.sCombo },
     { id: 'sRooms',  icon: '🗝️', name: 'Visiteur des savoirs', desc: 'Entrer dans toutes les salles de l’encyclopédie', hint: 'Chaque livre cache une salle…', secret: true, test: s => !!s.secrets.sRooms },
@@ -8398,7 +8398,9 @@ function endSession(win) {
     if (['level', 'pairs', 'order', 'challenge'].includes(state.mode) && state.level)
         mapFocusLevel = win ? Math.min(state.level + 1, MAX_LEVEL) : state.level;
     if (state.mode === 'kulti') win = true;   // défi de Kulti : toujours l'écran du défi (réussi ou raté)
-    if (win && state.mode === 'level' && state.total >= 6 && elapsedSeconds() < 25) secretFound('sSpeed');   // 13/11 : badges secrets
+    // 13/11 : badges secrets. 28/11 (choix de l'utilisateur) : moins de 4 s par question en moyenne, au moins 3 questions — avant :
+    // « au moins 6 questions en moins de 25 s », impossible sur un niveau REFAIT, qui ne repose que 3 questions « à revoir » (REPLAY_MIN)
+    if (win && state.mode === 'level' && state.total >= 3 && (Date.now() - state.startedAt) / 1000 < 4 * state.total) secretFound('sSpeed');
     if (new Date().getHours() === 3 && state.mode !== 'placement') secretFound('sNight');
     queueStats(win ? 'won' : 'lost');
     state.phase = 'over';

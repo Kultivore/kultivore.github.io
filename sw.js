@@ -10,7 +10,7 @@
    Si tu ajoutes un nouveau fichier au jeu, ajoute-le dans FILES.
    ============================================================ */
 
-const CACHE = 'kultivo-v353';
+const CACHE = 'kultivo-v354';
 const FILES = [
     './',
     './index.html',
