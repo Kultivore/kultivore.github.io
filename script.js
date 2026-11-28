@@ -9129,10 +9129,26 @@ const duelsList = () => (league?.duels || []).filter(r => {
 /** Duels reçus à jouer (pastille de l'onglet Classement). */
 const duelsToPlay = () => cloudUser ? duelsList().filter(r => r.opponent === cloudUser.id && r.o_score === null && !duelExpired(r)) : [];
 
+/** Duel pas encore fini avec cet ami, dans un sens ou dans l'autre (28/11, signalement : on pouvait défier un ami dont le duel
+    nous attendait encore → 2 duels en même temps). { row, mine: true } = je l'ai lancé, il n'a pas encore joué ;
+    { row, mine: false } = il me l'a lancé, à moi de jouer. */
+function duelOpenWith(friendId) {
+    const me = cloudUser?.id;
+    if (!me) return null;
+    const row = duelsList().find(r => r.o_score === null && !duelExpired(r)
+        && ((r.challenger === me && r.opponent === friendId) || (r.challenger === friendId && r.opponent === me)));
+    return row ? { row, mine: row.challenger === me } : null;
+}
+
 async function challengeFriend(f) {
     if (!cloudUser || !navigator.onLine) { showToast('📶 Il faut internet et un compte pour lancer un duel.'); return; }
-    if (duelsList().some(r => r.challenger === cloudUser.id && r.opponent === f.id && r.o_score === null && !duelExpired(r))) {
-        showToast(`⚔️ Un duel attend déjà ${f.pseudo}.`);
+    const open = duelOpenWith(f.id);
+    if (open?.mine) {
+        showToast(`⚔️ Un duel attend déjà ${f.pseudo} : attends qu’il soit joué pour en lancer un autre.`);
+        return;
+    }
+    if (open) {   // son duel m'attend : on propose de le jouer (on pourra le défier ensuite)
+        playDuel(open.row, `${f.pseudo} t’a déjà lancé un duel : joue d’abord le sien (encore ${duelHoursLeft(open.row)} h). Tu pourras lancer le tien ensuite.`);
         return;
     }
     const ok = await askConfirm({
@@ -9146,7 +9162,7 @@ async function challengeFriend(f) {
     startSession('duel');
 }
 
-async function playDuel(row) {
+async function playDuel(row, intro = '') {
     const f = duelFriend(row.challenger);
     const pseudo = f?.pseudo || 'Ton ami';
     if (!navigator.onLine) { showToast('📶 Il faut internet pour jouer un duel.'); return; }
@@ -9159,10 +9175,12 @@ async function playDuel(row) {
     }
     const ok = await askConfirm({
         title: `⚔️ Duel de ${pseudo}`,
+        sub: intro,
         text: `${DUEL_SIZE} questions, un seul essai chacune. Son score reste caché jusqu’à la fin : à toi de faire mieux ! À égalité de bonnes réponses, le plus rapide gagne.`,
         yes: 'Jouer'
     });
     if (!ok) return;
+    $('friendModal').hidden = true;   // lancé depuis le profil de l'ami ou la liste des duels
     state.duel = { role: 'opponent', seed: row.seed, row, friend: { id: row.challenger, pseudo } };
     state.data.duelStarted[row.id] = { score: 0, grid: '', seconds: 0 };   // commencé : il compte même si on quitte
     saveData();
@@ -9437,7 +9455,7 @@ function openDuelPicker() {
     }
     const ul = el('ul', 'league-people duel-history');
     league.friends.forEach(f => {
-        const waiting = duelsList().some(r => r.challenger === me && r.opponent === f.id && r.o_score === null && !duelExpired(r));
+        const open = duelOpenWith(f.id), waiting = !!open?.mine;   // 28/11 : son duel à lui compte aussi
         const tally = duelTally(duelsWith(f.id));
         const li = el('li', `friend-row duel-row${waiting ? ' is-static' : ''}`);
         const name = el('span', 'friend-name');
@@ -9445,6 +9463,7 @@ function openDuelPicker() {
         b.textContent = f.pseudo;
         const i = el('span', 'friend-info');
         i.textContent = waiting ? '⏳ un duel l’attend déjà'
+            : open ? `⚔️ son duel t’attend · encore ${duelHoursLeft(open.row)} h`
             : tally.w + tally.l + tally.t ? `Bilan : ${tallyText(tally)}` : 'Pas encore de duel';
         name.append(b, i);
         li.append(avatarEl(f.pseudo, f.look, 'is-small'), name);
@@ -11560,7 +11579,8 @@ function openFriendProfile(f) {
     if (cloudUser && league?.pseudo && league.friends.some(x => x.id === f.id)) {   // 16/11 : bouton compact, sans le pseudo
         const duel = el('button', 'btn btn-violet friend-duel');
         duel.type = 'button';
-        duel.textContent = '⚔️ Défier en duel';
+        const open = duelOpenWith(f.id);   // 28/11 : un duel en cours entre nous → pas de 2e duel
+        duel.textContent = open?.mine ? '⏳ Duel en attente' : open ? '⚔️ Jouer son duel' : '⚔️ Défier en duel';
         duel.addEventListener('click', () => challengeFriend(f));
         body.append(duel);
     }
