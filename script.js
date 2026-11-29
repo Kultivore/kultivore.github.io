@@ -1649,7 +1649,7 @@ function celebrationLayer(id, cls) {
         document.body.append(ov);
     }
     ov.replaceChildren();
-    ov.classList.remove('is-on', 'is-closing');
+    ov.className = cls;   // 29/11 : repart de zéro (avant : les classes d'une fête précédente restaient, ex. fête du 300 puis du 400)
     ov.hidden = false;
     requestAnimationFrame(() => ov.classList.add('is-on'));
     return ov;
@@ -4244,6 +4244,7 @@ function renderMap(opts = {}) {
         if (mapFocusLevel && n === mapFocusLevel) focusNode = btn;   // niveau refait : on revient juste après lui
         if (n % CHEST_EVERY === 0) list.append(chestStop(n));
         if (NUAGES && n === SUMMIT) list.append(nuagesDivider());   // 29/11 : la mer de nuages, entre le sommet et le niveau 301
+        if (NUAGES && n === MAX_LEVEL) list.append(starsDivider());   // 29/11 : au-dessus du 400, une bande d'étoiles (l'espace, plus tard)
     }
     $('mapScreen').classList.toggle('has-nuages', NUAGES);
 
@@ -5189,6 +5190,21 @@ function nuagesDivider() {
     li.append(clouds, label);
     return li;
 }
+function starsDivider() {
+    const li = el('li', 'stars-divider');
+    const sky = el('div', 'stars-sky');
+    for (let i = 0; i < 26; i++) {
+        const st = el('i');
+        st.style.left = `${(i * 37 + 11) % 100}%`;
+        st.style.top = `${(i * 53 + 7) % 78}%`;
+        if (i % 4 === 0) st.classList.add('is-big');
+        sky.append(st);
+    }
+    const label = el('div', 'nuages-label is-stars');
+    label.textContent = '✨ Plus haut : les étoiles… un jour';
+    li.append(sky, label);
+    return li;
+}
 /** Icônes des côtés situées dans le ciel (au-dessus de la mer de nuages) : celles du ciel, avec leurs anecdotes. */
 function applySkyDecor(skyH) {
     let k = 0;
@@ -5435,6 +5451,7 @@ function summitCatchUp(tries = 0) {
 function showSummitAnim(opts = {}) {
     const sky = !!opts.sky && NUAGES;   // 29/11 : niveau 400, tout en haut des nuages (même fête, dans les nuages)
     const ov = celebrationLayer('summitAnim', 'summit-anim' + (sky ? ' is-sky' : ''));
+    if (!ov._noScroll) { ov._noScroll = true; ov.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); }   // 29/11 : la page derrière ne défile pas
     let muted = !state.data.sound;
     const sfx = fn => { if (!muted) try { fn(); } catch (err) { /* pas de son */ } };
     const SND = {
@@ -5455,13 +5472,13 @@ function showSummitAnim(opts = {}) {
     const world = el('div', 'summit-world');
     const pathD = 'M60 430 L210 396 L90 352 L220 318 L100 270 L215 236 L112 190 L200 158 L132 118 L176 88 L150 52';
     world.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 300 440" aria-hidden="true">
-${sky ? `<g fill="#4a5f98"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse cx="250" cy="372" rx="110" ry="40"/><ellipse cx="70" cy="300" rx="78" ry="26"/>
+${sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse cx="250" cy="372" rx="110" ry="40"/><ellipse cx="70" cy="300" rx="78" ry="26"/>
         <ellipse cx="240" cy="236" rx="72" ry="24"/><ellipse cx="90" cy="160" rx="60" ry="20"/><ellipse cx="210" cy="104" rx="52" ry="17"/></g>
-        <g fill="#6b80bd"><ellipse cx="0" cy="430" rx="110" ry="40"/><ellipse cx="300" cy="420" rx="110" ry="40"/><ellipse cx="150" cy="64" rx="46" ry="15"/></g>`
+        <g fill="#ffffff"><ellipse cx="0" cy="430" rx="110" ry="40"/><ellipse cx="300" cy="420" rx="110" ry="40"/><ellipse cx="150" cy="64" rx="46" ry="15"/></g>`
         : `<path d="M-30 440 L40 250 L80 290 L150 40 L220 230 L250 200 L330 440 Z" fill="#2c3e66"/>
         <path d="M150 40 L125 92 L139 84 L150 100 L161 84 L175 92 Z" fill="#eef3ff"/>
         <path d="M-30 440 L30 330 L80 370 L140 300 L200 360 L260 310 L330 440 Z" fill="#1d2a4a"/>`}
-        <path d="${pathD}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="4" stroke-dasharray="5 8" stroke-linecap="round"/>
+        <path d="${pathD}" fill="none" stroke="${sky ? 'rgba(30,80,160,.28)' : 'rgba(255,255,255,.22)'}" stroke-width="4" stroke-dasharray="5 8" stroke-linecap="round"/>
         <path class="summit-trail" d="${pathD}" fill="none" stroke="#ffd54a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
         <g class="summit-lamps"></g>
         ${sky ? `<g class="summit-const"><line x1="132" y1="2" x2="132" y2="24"/><line x1="132" y1="24" x2="132" y2="46"/>
@@ -5508,7 +5525,7 @@ ${sky ? `<g fill="#4a5f98"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
         });
         const cap = el('small');
         cap.textContent = owned >= SKY_CARDS.length ? `Collection céleste complète : ${owned} / ${SKY_CARDS.length} !`
-            : `Cartes célestes : ${owned} / ${SKY_CARDS.length} · les dernières t’attendent dans le coffre du sommet`;
+            : `${owned} / ${SKY_CARDS.length} cartes célestes · les dernières sont dans le coffre du sommet`;
         box.append(grid, cap);
         return box;
     })() : null;
@@ -5768,7 +5785,7 @@ function drawMapTrail() {
     const base = list.getBoundingClientRect();
     if (!base.height) return;
     const pts = [];
-    [...list.children].filter(li => !li.classList.contains('nuages-divider')).forEach(li => {
+    [...list.children].filter(li => !li.classList.contains('nuages-divider') && !li.classList.contains('stars-divider')).forEach(li => {
         const node = li.querySelector('.node');
         const box = (node || li).getBoundingClientRect();
         const outer = li.getBoundingClientRect();
@@ -6197,13 +6214,6 @@ function renderCollection() {
     // Cartes d'événement : à part (elles ne comptent pas dans les 150), seulement si on en a une ou si l'événement est en cours
     const ev = currentEvent();
     const shown = EVENT_CARDS.filter(c => c.theme !== 'Escales' && (state.data.cards[c.id] || (ev && ev.card.id === c.id)));   // 17/11 : cartes d'escale à part
-    if (typeof escCardsSection === 'function') escCardsSection(grid, card => {
-        const btn = el('button', 'kcard-btn');
-        btn.type = 'button';
-        btn.append(cardFace(card, false, false));
-        btn.addEventListener('click', () => openCardView(card));
-        return btn;
-    }, true);
     skyCardsSection(grid, card => {   // 29/11 : cartes célestes (au-dessus des nuages)
         const btn = el('button', 'kcard-btn');
         btn.type = 'button';
@@ -6211,6 +6221,13 @@ function renderCollection() {
         btn.addEventListener('click', () => openCardView(card));
         return btn;
     });
+    if (typeof escCardsSection === 'function') escCardsSection(grid, card => {
+        const btn = el('button', 'kcard-btn');
+        btn.type = 'button';
+        btn.append(cardFace(card, false, false));
+        btn.addEventListener('click', () => openCardView(card));
+        return btn;
+    }, true);
     if (shown.length) {
         const head = el('div', 'card-theme-head is-event');
         head.textContent = '🎉 Événements';
@@ -11948,8 +11965,8 @@ function openFriendProfile(f) {
         });
         // Cartes d'événement (Citrouille 2026…) : à part, hors du compte des 180
         const evCards = EVENT_CARDS.filter(c => c.theme !== 'Escales' && has(c));   // 17/11 : cartes d'escale à part
+        skyCardsSection(cl, card => cardBtn(card, false), has);   // 29/11 : cartes célestes, avant les escales
         if (typeof escCardsSection === 'function') escCardsSection(cl, card => cardBtn(card, false), false, has);
-        skyCardsSection(cl, card => cardBtn(card, false), has);   // 29/11
         if (evCards.length) {
             const head = el('div', 'card-theme-head is-event');
             head.textContent = '🎉 Événements';
