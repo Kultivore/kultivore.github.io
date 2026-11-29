@@ -576,7 +576,19 @@ const REGNAL_ONE = /(\p{Lu}[\p{L}’'-]*\s+)(?:Ier|Ire|Ière|1er|1re|1ère)(?![\
 // accepté aussi (« Louis 14e », « 14ème », « quatorzième », « XIVème ») ; le nombre doit rester le même. Essayé seulement si c'était faux.
 const REGNAL_NUM = /(\p{Lu}[\p{L}’'-]*[\s-]+)([IVXLC]+)(?![\p{L}\d])/u;
 const ROMAN_ORD_TYPED = /(^|[\s-])([IVXLCivxlc]+)(?:e|è|ème|eme|ième|ieme)(?![\p{L}\d])/gu;
+/* 29/11 : mots à une lettre près d'une réponse, mais d'un tout autre sens : refusés (jamais « faute de frappe »).
+   Chaque paire marche dans les deux sens (« titane » tapé pour les Titans est refusé aussi). Formes sans accent ni article. */
+const CLOSE_WRONG = [[/^vegetarien/, /^vegetalien/], [/^titans?$/, /^titane$/], [/^hypocentre$/, /^epicentre$/]];
+function closeWrong(input, rawAnswers) {
+    const t = stripArticles(normalize(String(input))) || normalize(String(input));
+    if (!t) return false;
+    return rawAnswers.some(r => {
+        const a = stripArticles(normalize(String(r))) || normalize(String(r));
+        return a !== t && CLOSE_WRONG.some(([x, y]) => (x.test(t) && y.test(a)) || (y.test(t) && x.test(a)));
+    });
+}
 function judge(input, rawAnswers, question = '') {
+    if (closeWrong(input, rawAnswers)) return 'wrong';
     const v0 = judgeOne(input, rawAnswers, question);
     if (v0 !== 'wrong') return v0;
     const strs = rawAnswers.filter(r => typeof r === 'string');
@@ -5171,7 +5183,7 @@ const readyChests = () => {
 function nuagesDivider() {
     const li = el('li', 'nuages-divider');
     const clouds = el('div', 'nuages-clouds');
-    for (let i = 0; i < 9; i++) clouds.append(el('i'));
+    for (let i = 0; i < 14; i++) clouds.append(el('i'));
     const label = el('div', 'nuages-label');
     label.textContent = state.data.done[SUMMIT] ? '☁️ Au-dessus des nuages' : '☁️ Au-dessus des nuages, après le sommet';
     li.append(clouds, label);
@@ -5452,8 +5464,11 @@ ${sky ? `<g fill="#4a5f98"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
         <path d="${pathD}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="4" stroke-dasharray="5 8" stroke-linecap="round"/>
         <path class="summit-trail" d="${pathD}" fill="none" stroke="#ffd54a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
         <g class="summit-lamps"></g>
-        <g class="summit-flag"><line x1="150" y1="48" x2="150" y2="4" stroke="#f4f4f4" stroke-width="3" stroke-linecap="round"/>
-        <g class="summit-cloth"><path d="M151 5 L194 14 L151 25 Z" fill="${BRAND}"/><g transform="translate(161 9) scale(.065)"><path d="${K_PATH}" fill="#fff"/></g></g></g></svg>`);
+        ${sky ? `<g class="summit-const"><line x1="132" y1="2" x2="132" y2="24"/><line x1="132" y1="24" x2="132" y2="46"/>
+        <line x1="138" y1="24" x2="168" y2="0"/><line x1="138" y1="24" x2="168" y2="48"/>
+        ${[[132, 2], [132, 24], [132, 46], [168, 0], [168, 48], [138, 24]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="6" class="const-glow" style="animation-delay:${0.15 * i}s"/><circle cx="${x}" cy="${y}" r="2.6" class="const-star" style="animation-delay:${0.15 * i}s"/>`).join('')}</g>`
+        : `<g class="summit-flag"><line x1="150" y1="48" x2="150" y2="4" stroke="#f4f4f4" stroke-width="3" stroke-linecap="round"/>
+        <g class="summit-cloth"><path d="M151 5 L194 14 L151 25 Z" fill="${BRAND}"/><g transform="translate(161 9) scale(.065)"><path d="${K_PATH}" fill="#fff"/></g></g></g>`}</svg>`);
     const climber = el('div', 'summit-climber');
     climber.append(kultiEl('content', 'kulti-blink'));
     const crownS = el('img', 'summit-crown-s');
@@ -5465,9 +5480,9 @@ ${sky ? `<g fill="#4a5f98"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
     const flash = el('div', 'summit-flash');
     const bottom = el('div', 'summit-bottom');
     const count = el('div', 'summit-count');
-    count.append(document.createTextNode('1'));
+    count.append(document.createTextNode(sky ? '0' : '1'));
     const cs = el('small');
-    cs.textContent = 'niveaux réussis';
+    cs.textContent = sky ? 'niveaux au-dessus des nuages' : 'niveaux réussis';
     count.append(cs);
     const ribbon = el('div', 'summit-ribbon');
     const k = document.createElementNS(svgNS, 'svg');
@@ -5479,8 +5494,25 @@ ${sky ? `<g fill="#4a5f98"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
     ribbon.append(k, rt);
     const step = (cls, text) => { const e = el('div', `summit-step ${cls}`); if (text) e.textContent = text; return e; };
     const title = step('summit-title', sky ? 'Tout là-haut !' : 'Sommet atteint !');
-    const sub = step('summit-sub', sky ? `Les ${MAX_LEVEL} niveaux du parcours, jusqu’au-dessus des nuages.` : `Les ${SUMMIT} niveaux du parcours, jusqu’au dernier.`);
-    const pill = sky ? step('summit-pill', '🌠 Tes dernières cartes célestes t’attendent dans le coffre') : AVI && AVI['bg-or'] ? step('summit-pill', '🎨 Nouveau fond d’avatar : Or') : null;
+    const sub = step('summit-sub', sky ? `${MAX_LEVEL - SUMMIT} niveaux au-dessus des nuages, du ${SUMMIT + 1} au ${MAX_LEVEL} !` : `Les ${SUMMIT} niveaux du parcours, jusqu’au dernier.`);
+    const skyCards = sky ? (() => {   // 29/11 : la collection céleste, carte par carte (les dernières sont dans le coffre du sommet)
+        const box = step('summit-skycards');
+        const grid = el('div', 'summit-skygrid');
+        const owned = SKY_CARDS.filter(c => state.data.cards[c.id]).length;
+        SKY_CARDS.forEach((c, i) => {
+            const has = !!state.data.cards[c.id];
+            const cell = el('span', `summit-skycard${has ? ' is-has' : ''}`);
+            cell.style.animationDelay = `${0.12 * i}s`;
+            if (has) cell.append(emojiImg(c.icon)); else cell.textContent = '?';
+            grid.append(cell);
+        });
+        const cap = el('small');
+        cap.textContent = owned >= SKY_CARDS.length ? `Collection céleste complète : ${owned} / ${SKY_CARDS.length} !`
+            : `Cartes célestes : ${owned} / ${SKY_CARDS.length} · les dernières t’attendent dans le coffre du sommet`;
+        box.append(grid, cap);
+        return box;
+    })() : null;
+    const pill = sky ? skyCards : AVI && AVI['bg-or'] ? step('summit-pill', '🎨 Nouveau fond d’avatar : Or') : null;
     const row = step('summit-kulti');
     const face = el('div', 'summit-face');
     face.append(kultiEl('fier', 'kulti-blink'));
@@ -5527,12 +5559,21 @@ ${sky ? `<g fill="#4a5f98"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
     const L = trail.getTotalLength();
     trail.style.strokeDasharray = `${L} ${L}`;
     trail.style.strokeDashoffset = L;
-    const LAMPS = 24;
+    const LAMPS = sky ? MAX_LEVEL / 10 - SUMMIT / 10 : 24;   // 29/11 : au-dessus des nuages, une lampe par dizaine (310 … 400)
     const lampEls = Array.from({ length: LAMPS }, (_, i) => {
         const pt = trail.getPointAtLength(L * (i + 0.5) / LAMPS);
         const c = document.createElementNS(svgNS, 'circle');
         c.setAttribute('cx', pt.x); c.setAttribute('cy', pt.y); c.setAttribute('r', 5); c.setAttribute('fill', '#55607f');
         lamps.append(c);
+        if (sky) {   // le numéro du niveau à côté de la lampe, qui s'allume avec elle
+            const t = document.createElementNS(svgNS, 'text');
+            t.setAttribute('x', pt.x + (pt.x < 150 ? -9 : 9)); t.setAttribute('y', pt.y + 4);
+            t.setAttribute('text-anchor', pt.x < 150 ? 'end' : 'start');
+            t.setAttribute('class', 'summit-lvl');
+            t.textContent = String(SUMMIT + (i + 1) * 10);
+            lamps.append(t);
+            c._label = t;
+        }
         return c;
     });
     const timers = [];
@@ -5545,9 +5586,9 @@ ${sky ? `<g fill="#4a5f98"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
         trail.style.strokeDashoffset = L * (1 - k01);
         const pan = -(world.offsetHeight - view.offsetHeight) * (1 - Math.min(1, k01 * 1.15));   // la caméra monte avec Kulti
         if (!zoomed) world.style.transform = `translateY(${pan}px)`;
-        count.firstChild.textContent = String(sky ? SUMMIT + Math.round((MAX_LEVEL - SUMMIT) * k01) : Math.max(1, Math.round(SUMMIT * k01)));
+        count.firstChild.textContent = String(sky ? Math.round((MAX_LEVEL - SUMMIT) * k01) : Math.max(1, Math.round(SUMMIT * k01)));
         const lit = Math.floor(k01 * LAMPS + 0.001);
-        lampEls.forEach((c, i) => { if (i < lit && c.getAttribute('fill') !== '#ffd54a') { c.setAttribute('fill', '#ffd54a'); c.setAttribute('r', 6); sfx(() => SND.step(i)); } });
+        lampEls.forEach((c, i) => { if (i < lit && c.getAttribute('fill') !== '#ffd54a') { c.setAttribute('fill', '#ffd54a'); c.setAttribute('r', 6); if (c._label) c._label.classList.add('is-lit'); sfx(() => SND.step(i)); } });
     };
     place(0);
     const CLIMB = 4600, t0 = performance.now();
