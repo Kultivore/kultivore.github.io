@@ -6476,7 +6476,7 @@ function renderProfile() {
         : '—';
     const split = levelSplit(data.done);   // 29/11 : le parcours sur 300, les nuages à part (après le sommet)
     $('tileLevels').textContent = `${NUAGES ? split.parcours : finished}${nbsp}/${nbsp}${SUMMIT}`;
-    skyTileLine($('tileLevels').parentElement, split.sky, !!data.summitDone);
+    skyTileLine($('tileLevels').parentElement, split.sky, !!(data.summitDone || data.done[SUMMIT]));
     // Valeur longue (« 100 / 170 », « 120 jours ») : un peu plus petite, pour ne pas déborder de la case (2026-10-28)
     ['tileStreak', 'tileRate', 'tileLevels'].forEach(id => $(id).classList.toggle('is-long', $(id).textContent.length >= 9));
 
@@ -6496,7 +6496,7 @@ function renderProfile() {
         ['📅 Meilleur défi du jour', bestDaily],
         ['✅ Réussies du premier coup', `${data.totals.right} / ${data.totals.tries} réponses`],   // y = réponses données, pas des questions (29/10)
         ...(NUAGES ? [['🗺️ Niveaux du parcours', `${levelSplit(data.done).parcours} / ${SUMMIT}`],
-            ...(data.summitDone ? [['☁️ Au-dessus des nuages', `${levelSplit(data.done).sky} / ${MAX_LEVEL - SUMMIT}`]] : [])]
+            ...(data.summitDone || data.done[SUMMIT] ? [['☁️ Au-dessus des nuages', `${levelSplit(data.done).sky} / ${MAX_LEVEL - SUMMIT}`]] : [])]
             : [['🗺️ Niveaux terminés', `${doneCount} / ${MAX_LEVEL}`]]),
         ...(V11 ? [['✨ Niveaux sans faute', String(data.totals.flawless || 0)]] : []),   // 23/11 (1.1)
         ['🎯 Jours d’objectif atteint', String(Object.keys(data.goalDays).length)],
