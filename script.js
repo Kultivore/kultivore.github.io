@@ -4402,7 +4402,9 @@ async function playSkyPass() {
     winH.textContent = 'Au-dessus des nuages !';
     const winP = el('span');
     winP.textContent = `${MAX_LEVEL - SUMMIT} nouveaux niveaux t’attendent.`;
-    win.append(winH, winP);
+    const winN = el('p', 'sp-win-note');   // 29/11 (demande de l'utilisateur) : là-haut, la difficulté ne monte plus
+    winN.textContent = nbspPunct(`Ici, la difficulté ne monte plus : elle reste moyenne jusqu’au niveau ${MAX_LEVEL}.`);
+    win.append(winH, winP, winN);
     const layers = [skyPassClouds(1, 10, 3), skyPassClouds(2, 8, 7), skyPassClouds(3, 6, 5)];
     const FACT = [5, 9, 14];   // vh par « pas » : les nuages proches défilent plus vite
     const streaks = el('div', 'sp-streaks');   // traits de vitesse, à la fin de la montée
@@ -4542,7 +4544,7 @@ async function playSkyPass() {
     face('fier');
     playSound('unlock');
     landOnMap();
-    await wait(2700);
+    await wait(4200);   // le temps de lire les 3 lignes
     ov.classList.add('is-closing');
     await wait(500);
     live = false;
