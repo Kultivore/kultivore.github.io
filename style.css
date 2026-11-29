@@ -5915,13 +5915,6 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .summit-skycards.is-on .summit-skycard { animation: constPop 0.35s cubic-bezier(0.3, 1.7, 0.5, 1) both; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .summit-skycards.is-on .summit-skycard, .summit-anim.is-flag .summit-const * { animation: none; opacity: 1; transform: none; stroke-dashoffset: 0; } }
 .summit-anim.is-sky .summit-kulti { margin-top: 12px; }
-/* 29/11 : bande d'étoiles au-dessus du niveau 400 (l'espace : un palier pour plus tard) */
-:root { --stars-sky: #1b2a5a; }
-.stars-divider { position: relative; z-index: 1; align-self: stretch; height: 170px; display: grid; place-items: center; margin: 4px 0 0; pointer-events: none; }
-.stars-sky { position: absolute; inset: 0; border-radius: 24px; background: linear-gradient(to bottom, var(--stars-sky), color-mix(in srgb, var(--stars-sky) 55%, var(--nuages-sky)) 70%, transparent); }
-.stars-sky i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: 0.85; box-shadow: 0 0 4px rgba(255, 255, 255, 0.8); }
-.stars-sky i.is-big { width: 5px; height: 5px; background: #ffe58a; box-shadow: 0 0 8px rgba(255, 229, 138, 0.9); }
-.nuages-label.is-stars { background: rgba(255, 255, 255, 0.92); color: #2a3d78; }
 /* 29/11 : récap des nuages : les 12 cartes célestes */
 .rp-skycards { display: grid; grid-template-columns: repeat(6, 40px); gap: 8px; justify-content: center; margin: 8px 0; }
 .rp-skycards span { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.15); color: rgba(255, 255, 255, 0.6); font-weight: 900; }

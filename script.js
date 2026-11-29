@@ -4244,7 +4244,6 @@ function renderMap(opts = {}) {
         if (mapFocusLevel && n === mapFocusLevel) focusNode = btn;   // niveau refait : on revient juste après lui
         if (n % CHEST_EVERY === 0) list.append(chestStop(n));
         if (NUAGES && n === SUMMIT) list.append(nuagesDivider());   // 29/11 : la mer de nuages, entre le sommet et le niveau 301
-        if (NUAGES && n === MAX_LEVEL) list.append(starsDivider());   // 29/11 : au-dessus du 400, une bande d'étoiles (l'espace, plus tard)
     }
     $('mapScreen').classList.toggle('has-nuages', NUAGES);
 
@@ -5287,19 +5286,6 @@ function nuagesDivider() {
     li.append(clouds, label);
     return li;
 }
-function starsDivider() {
-    const li = el('li', 'stars-divider');
-    const sky = el('div', 'stars-sky');
-    for (let i = 0; i < 26; i++) {
-        const st = el('i');
-        st.style.left = `${(i * 37 + 11) % 100}%`;
-        st.style.top = `${(i * 53 + 7) % 78}%`;
-        if (i % 4 === 0) st.classList.add('is-big');
-        sky.append(st);
-    }
-    li.append(sky);
-    return li;
-}
 /** Icônes des côtés situées dans le ciel (au-dessus de la mer de nuages) : celles du ciel, avec leurs anecdotes. */
 function applySkyDecor(skyH) {
     let k = 0;
@@ -5880,7 +5866,7 @@ function drawMapTrail() {
     const base = list.getBoundingClientRect();
     if (!base.height) return;
     const pts = [];
-    [...list.children].filter(li => !li.classList.contains('nuages-divider') && !li.classList.contains('stars-divider')).forEach(li => {
+    [...list.children].filter(li => !li.classList.contains('nuages-divider')).forEach(li => {
         const node = li.querySelector('.node');
         const box = (node || li).getBoundingClientRect();
         const outer = li.getBoundingClientRect();
