@@ -5862,8 +5862,8 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
    mer de nuages entre le sommet (300) et le 301, rangée « Céleste » de la collection, fête du niveau 400.
    ============================================================ */
 :root { --nuages-sky: #c4dcf8; --nuages-sky2: #d6e7fa; --nuages-cloud: #ffffff; --nuages-cloud2: #edf3fb; --nuages-ink: #3a5f97; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --nuages-sky: #1a2850; --nuages-sky2: #22325f; --nuages-cloud: #3f4b6e; --nuages-cloud2: #333e5e; --nuages-ink: #b9d4ff; } }
-:root[data-theme="dark"] { --nuages-sky: #1a2850; --nuages-sky2: #22325f; --nuages-cloud: #3f4b6e; --nuages-cloud2: #333e5e; --nuages-ink: #b9d4ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --nuages-sky: #1b2b54; --nuages-sky2: #192645; --nuages-cloud: #2c3858; --nuages-cloud2: #24304d; --nuages-ink: #a9c6f5; } }
+:root[data-theme="dark"] { --nuages-sky: #1b2b54; --nuages-sky2: #192645; --nuages-cloud: #2c3858; --nuages-cloud2: #24304d; --nuages-ink: #a9c6f5; }
 .map-screen.has-nuages::before {
     content: ''; position: absolute; left: 0; right: 0; top: 0; height: var(--nuages-h, 0px); z-index: 0; pointer-events: none;
     background: linear-gradient(to bottom, var(--nuages-sky), var(--nuages-sky2));
@@ -5931,10 +5931,11 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
     animation: cardShine 4.5s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) { .kcard.is-celeste::after { animation: none; opacity: 0; } }
-/* 29/11 : pastille « ☁️ 19 / 100 » à cheval sur le bord du bas de la case « Niveaux » (la case garde sa taille) */
-.tile.has-sky-pill { position: relative; }
-.tile-sky-pill { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); padding: 1px 8px; border-radius: 999px;
-    background: #e3f0ff; border: 2px solid #8cc4ff; color: #2a6dc4; font-size: 0.7rem; font-weight: 900; line-height: 1.3; white-space: nowrap; }
-:root[data-theme="dark"] .tile-sky-pill { background: #1f3360; border-color: #4f7fc9; color: #b9d4ff; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tile-sky-pill { background: #1f3360; border-color: #4f7fc9; color: #b9d4ff; } }
-.friend-tiles .tile-sky-pill { font-size: 0.62rem; padding: 0 6px; }
+/* 29/11 : case large des nuages, sous les 3 cases du Profil (et du profil d'un ami) : libellé à gauche, chiffre à droite, barre dessous */
+.tile.tile-sky-wide { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; row-gap: 6px; text-align: left; padding: 10px 14px; }
+.tile-sky-wide .tile-label { color: var(--nuages-ink); }
+.tile-sky-wide > b { font-size: 1.1rem; }
+.tile-sky-bar { grid-column: 1 / -1; display: block; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--nuages-ink) 18%, transparent); overflow: hidden; }
+.tile-sky-bar b { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8cc4ff, #3d8bff); }
+.friend-tiles .tile.tile-sky-wide { padding: 8px 12px; }
+.friend-tiles .tile-sky-wide > b { font-size: 1rem; }

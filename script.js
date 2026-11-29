@@ -6481,7 +6481,7 @@ function renderProfile() {
         : '—';
     const split = levelSplit(data.done);   // 29/11 : le parcours sur 300, les nuages à part (après le sommet)
     $('tileLevels').textContent = `${NUAGES ? split.parcours : finished}${nbsp}/${nbsp}${SUMMIT}`;
-    skyPill($('tileLevels').parentElement, split.sky, NUAGES && !!(data.summitDone || data.done[SUMMIT]));   // après le sommet
+    skyWideTile($('tileLevels').closest('.hero-tiles'), split.sky, NUAGES && !!(data.summitDone || data.done[SUMMIT]));   // après le sommet
     // Valeur longue (« 100 / 170 », « 120 jours ») : un peu plus petite, pour ne pas déborder de la case (2026-10-28)
     ['tileStreak', 'tileRate', 'tileLevels'].forEach(id => $(id).classList.toggle('is-long', $(id).textContent.length >= 9));
 
@@ -11881,13 +11881,23 @@ function levelSplit(done) {
     const sky = keys.filter(n => n > SUMMIT).length;
     return { parcours: keys.length - sky, sky };
 }
-/** 29/11 : pastille « ☁️ 19 / 100 » posée sur le bord du bas d'une case « Niveaux » (la case ne grandit pas). */
-function skyPill(tile, sky, show) {
-    let pill = tile.querySelector('.tile-sky-pill');
-    if (!show) { if (pill) pill.remove(); tile.classList.remove('has-sky-pill'); return; }
-    if (!pill) { pill = el('span', 'tile-sky-pill'); tile.append(pill); }
-    tile.classList.add('has-sky-pill');
-    pill.textContent = `☁️ ${sky}\u00a0/\u00a0${MAX_LEVEL - SUMMIT}`;
+/** 29/11 : case large « ☁️ Au-dessus des nuages · 19 / 100 » + barre, sur toute la largeur sous les cases (après le sommet). */
+function skyWideTile(grid, sky, show) {
+    let t = grid.querySelector('.tile-sky-wide');
+    if (!show) { if (t) t.remove(); return; }
+    const total = MAX_LEVEL - SUMMIT;
+    if (!t) {
+        t = el('div', 'tile tile-sky-wide');
+        const l = el('span', 'tile-label');
+        l.textContent = '☁️ Au-dessus des nuages';
+        const b = el('b');
+        const bar = el('i', 'tile-sky-bar');
+        bar.append(el('b'));
+        t.append(l, b, bar);
+        grid.append(t);
+    }
+    t.querySelector(':scope > b').textContent = `${sky}\u00a0/\u00a0${total}`;
+    t.querySelector('.tile-sky-bar b').style.width = `${Math.round(sky / total * 100)}%`;
 }
 function profileSummary() {
     const d = state.data;
@@ -11961,9 +11971,9 @@ function openFriendProfile(f) {
             const b = el('b');
             b.textContent = value;
             t.append(l, b);
-            if (label === '🗺️ Niveaux') skyPill(t, s.sky || 0, NUAGES && s.levels != null && ((s.sky || 0) > 0 || s.levels - (s.sky || 0) >= SUMMIT));   // 29/11
             tiles.append(t);
         });
+        skyWideTile(tiles, s.sky || 0, NUAGES && s.levels != null && ((s.sky || 0) > 0 || s.levels - (s.sky || 0) >= SUMMIT));   // 29/11 : ses niveaux au-dessus des nuages
         body.append(tiles);
 
         // 16/11 (demande de l'utilisateur : on voyait mal ses badges) : deux onglets « Badges » et « Cartes » ; badges rangés par
