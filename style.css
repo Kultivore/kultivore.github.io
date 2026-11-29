@@ -5935,6 +5935,7 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .tile.tile-sky-wide { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 7px 14px; }
 .tile-sky-wide > b { font-size: 1rem; }
 .friend-tiles .tile.tile-sky-wide { padding: 6px 12px; }
+.friend-tiles { grid-template-rows: 1fr 1fr; grid-auto-rows: auto; }   /* les 6 cases restent de même hauteur, le bandeau des nuages garde la sienne */
 .friend-tiles .tile-sky-wide > b { font-size: 1rem; }
 /* 29/11 : mode sombre : liseré lumineux sur la mer de nuages (lueur à l'horizon + bord du haut des nuages éclairé, comme au clair de lune),
    pour mieux voir le passage du parcours aux nuages sans changer la couleur du ciel */
