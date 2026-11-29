@@ -5855,3 +5855,32 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
     .feedback.is-wrong .fb-pct { box-shadow: inset 0 0 0 2px var(--red); }
     .feedback .fb-pct.is-rare { background: #ffd84d; }
 }
+
+/* ============================================================
+   29/11 — « AU-DESSUS DES NUAGES » (niveaux 301-400, nuages.js)
+   Fond de ciel bleu clair au-dessus de la mer de nuages (hauteur --nuages-h calculée par drawMapTrail),
+   mer de nuages entre le sommet (300) et le 301, rangée « Céleste » de la collection, fête du niveau 400.
+   ============================================================ */
+:root { --nuages-sky: #c4dcf8; --nuages-sky2: #d6e7fa; --nuages-cloud: #ffffff; --nuages-cloud2: #edf3fb; --nuages-ink: #3a5f97; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --nuages-sky: #1b2b54; --nuages-sky2: #192645; --nuages-cloud: #2c3858; --nuages-cloud2: #24304d; --nuages-ink: #a9c6f5; } }
+:root[data-theme="dark"] { --nuages-sky: #1b2b54; --nuages-sky2: #192645; --nuages-cloud: #2c3858; --nuages-cloud2: #24304d; --nuages-ink: #a9c6f5; }
+.map-screen.has-nuages::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: var(--nuages-h, 0px); z-index: 0; pointer-events: none;
+    background: linear-gradient(to bottom, var(--nuages-sky), var(--nuages-sky2));
+}
+.map-screen.is-esc.has-nuages::before { display: none; }
+.nuages-divider { position: relative; z-index: 1; align-self: stretch; height: 120px; display: grid; place-items: center; margin: 6px 0; pointer-events: none; }
+.nuages-clouds { position: absolute; inset: 0; }
+.nuages-clouds i { position: absolute; border-radius: 999px; background: var(--nuages-cloud); box-shadow: 0 6px 0 var(--nuages-cloud2); }
+.nuages-clouds i:nth-child(1) { left: -4%;  top: 44px; width: 34%; height: 46px; }
+.nuages-clouds i:nth-child(2) { left: 18%;  top: 28px; width: 24%; height: 52px; }
+.nuages-clouds i:nth-child(3) { left: 36%;  top: 50px; width: 30%; height: 40px; }
+.nuages-clouds i:nth-child(4) { left: 58%;  top: 30px; width: 26%; height: 50px; }
+.nuages-clouds i:nth-child(5) { left: 76%;  top: 46px; width: 30%; height: 44px; }
+.nuages-clouds i:nth-child(6) { left: 8%;   top: 66px; width: 28%; height: 34px; }
+.nuages-clouds i:nth-child(7) { left: 44%;  top: 72px; width: 22%; height: 30px; }
+.nuages-clouds i:nth-child(8) { left: 66%;  top: 68px; width: 28%; height: 32px; }
+.nuages-clouds i:nth-child(9) { left: 28%;  top: 16px; width: 14%; height: 30px; }
+.nuages-label { position: relative; padding: 6px 16px; border-radius: 999px; background: var(--surface); border: 2px solid var(--line); color: var(--nuages-ink); font-weight: 900; font-size: 0.95rem; box-shadow: 0 4px 12px rgba(30, 60, 110, 0.12); }
+.card-theme-head.is-sky { color: var(--nuages-ink); }
+.summit-anim.is-sky { background: linear-gradient(180deg, #0a1736 0%, #23386f 55%, #4a62a3 100%); }

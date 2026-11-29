@@ -10,7 +10,7 @@
    Si tu ajoutes un nouveau fichier au jeu, ajoute-le dans FILES.
    ============================================================ */
 
-const CACHE = 'kultivo-v354';
+const CACHE = 'kultivo-v355';
 const FILES = [
     './',
     './index.html',
@@ -18,6 +18,33 @@ const FILES = [
     './questions.js',
     './pairs.js',
     './order.js',
+    './nuages.js',
+    './emoji/1fa81.svg',
+    './emoji/1fa82.svg',
+    './emoji/1f30c.svg',
+    './emoji/2604.svg',
+    './emoji/1f320.svg',
+    './emoji/1f96c.svg',
+    './emoji/1fab1.svg',
+    './emoji/1f443.svg',
+    './emoji/1f504.svg',
+    './emoji/1f404.svg',
+    './emoji/26d3.svg',
+    './emoji/1f373.svg',
+    './emoji/1f9c8.svg',
+    './emoji/2702.svg',
+    './emoji/1f487.svg',
+    './emoji/34-20e3.svg',
+    './emoji/1f4c4.svg',
+    './emoji/1f46a.svg',
+    './emoji/1f40f.svg',
+    './flags/me.svg',
+    './flags/by.svg',
+    './flags/az.svg',
+    './flags/tz.svg',
+    './flags/md.svg',
+    './flags/ye.svg',
+    './flags/gl.svg',
     './facts.js',
     './cards.js',
     './cosmetiques.js',

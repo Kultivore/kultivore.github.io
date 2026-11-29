@@ -42,7 +42,9 @@ const AUTO_LEVEL_NAMES = true;   // false = garder les noms de niveaux de questi
    questions + 15 niveaux Paires + 15 niveaux Ordre + 15 défis, le dernier
    niveau étant un défi).
    null = automatique : environ 5 questions par niveau. */
-const TOTAL_LEVELS = 300;   // 170 → 190 → 230 (03/11) → 310 → 300 (09/11) : 130 niveaux insérés (LEVEL_LAYOUT_INSERTS)
+// 29/11 : « Au-dessus des nuages » (nuages.js) ajoute les niveaux 301 à 400 À LA FIN, sans rien déplacer (NUAGES_ON)
+const NUAGES_LOT = typeof NUAGES_ON !== 'undefined' && NUAGES_ON;
+const TOTAL_LEVELS = NUAGES_LOT ? 400 : 300;   // 170 → 190 → 230 (03/11) → 310 → 300 (09/11) : 130 niveaux insérés (LEVEL_LAYOUT_INSERTS)
 
 /* Lots de questions : chaque lot remplit ses propres niveaux, pour qu'un ajout futur ne change JAMAIS les niveaux
    déjà joués. 2026-10-20 : sauvegardes remises à zéro → tout le parcours (170 niveaux) refait d'un seul lot, avec une
@@ -83,7 +85,9 @@ const LEVEL_LOTS = [
     // 28/11 : hardFrom 1 → 0 : avec 1, les 10 questions très pointues (d ≥ 4,5) du bloc tombaient TOUTES au dernier niveau
     // (le 279 : 10 questions à 4,55 de moyenne, le 278 : 5 questions) ; avec 0, 1 ou 2 par niveau sur tout le bloc.
     { from: 4750, to: 4799, after: 150, hardFrom: 0, hardCurve: 1,
-      names: ['Haute volée', 'Sentinelles', 'Les sages', 'Esprits affûtés', 'Fines lames', 'Œil d’aigle', 'Cimes lointaines'] }
+      names: ['Haute volée', 'Sentinelles', 'Les sages', 'Esprits affûtés', 'Fines lames', 'Œil d’aigle', 'Cimes lointaines'] },
+    // 29/11 : « Au-dessus des nuages » (nuages.js, ids 5000+) : niveaux 301 à 400, ajoutés À LA FIN (rien n'est déplacé)
+    ...(NUAGES_LOT ? [{ from: 5000, to: 5999, first: 301, last: 400, hardFrom: 0, hardCurve: 1, names: NUAGES_LEVEL_NAMES }] : [])
 ];
 /* Blocs de 10 niveaux insérés APRÈS ces anciens numéros (numérotation d'origine du lot 1, 170 niveaux), vague par vague.
    1re vague (2026-11-03) : après 80 et 90 (parcours de 190) ; 2e vague (même jour) : après 100, 110, 120 et 130 (230) ;
@@ -310,7 +314,9 @@ function finish() {
         Object.keys(LEVEL_NAMES).forEach(k => delete LEVEL_NAMES[k]);
         allAssigned.forEach(({ lvl, name }) => { LEVEL_NAMES[lvl] = name || ('Niveau ' + lvl); });
         // 17/11 : noms dans l'ordre du parcours de 300 niveaux (avant : noms des lots, « Mi-chemin » au 101…)
-        if (PATH_NAMES.length === assigned.length) assigned.forEach((lvl, i) => { LEVEL_NAMES[lvl] = PATH_NAMES[i]; });
+        // 29/11 : seulement les niveaux 1-300 (les niveaux des nuages gardent les noms de leur lot)
+        const base = assigned.filter(lvl => lvl <= 300);
+        if (PATH_NAMES.length === base.length) base.forEach((lvl, i) => { LEVEL_NAMES[lvl] = PATH_NAMES[i]; });
     }
     const lastLevel = TOTAL_LEVELS || assigned[assigned.length - 1];
     for (let lvl = PAIRS_AT; lvl <= lastLevel; lvl += EVERY) LEVEL_NAMES[lvl] = 'Paires à associer';

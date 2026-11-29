@@ -191,6 +191,21 @@ const maxQuestionLevel = Math.max(...QUESTIONS.map(q => q.niveau));
 const MAX_LEVEL = (maxQuestionLevel + 1) % CHALLENGE_EVERY === 0
     ? maxQuestionLevel + 1
     : maxQuestionLevel;
+/* 29/11 : « Au-dessus des nuages » (nuages.js) : le SOMMET du parcours reste le niveau 300 (fête, couronne de Kulti, badge
+   « Parcours complet », récap du parcours, entraînement après le sommet…) ; les niveaux 301 à 400 viennent au-dessus.
+   Sans les nuages : SUMMIT = MAX_LEVEL = 300 et rien ne change. */
+const SUMMIT = Math.min(MAX_LEVEL, 300);
+const NUAGES = MAX_LEVEL > SUMMIT;
+const isNuages = n => NUAGES && n > SUMMIT;
+// 29/11 : les questions des nuages rangées dans les chapitres des livres de l'encyclopédie (nuages.js → ENC_CHAPTERS)
+if (NUAGES && typeof NUAGES_CHAPTERS !== 'undefined' && typeof ENC_CHAPTERS !== 'undefined') {
+    for (const [theme, chapters] of Object.entries(NUAGES_CHAPTERS)) {
+        for (const [name, ids] of Object.entries(chapters)) {
+            const ch = (ENC_CHAPTERS[theme] || []).find(c => c[1] === name);
+            if (ch) ch[2].push(...ids.filter(id => !ch[2].includes(id)));
+        }
+    }
+}
 
 const isChallenge = n => n % CHALLENGE_EVERY === 0;
 
@@ -1179,7 +1194,7 @@ function normalizeData(data) {
     // 11/11 : badge « Parcours complet » donné à tort (dernier niveau d'un parcours plus court, avant les niveaux ajoutés) :
     // retiré UNE fois à ceux qui n'ont pas fini le dernier niveau d'aujourd'hui (personne ne l'a fini). Les pièces déjà reçues restent.
     if (!data.completeFix) {
-        if (data.badges.complete && !data.done[MAX_LEVEL]) { delete data.badges.complete; delete data.claimedBadges.complete; }
+        if (data.badges.complete && !data.done[SUMMIT]) { delete data.badges.complete; delete data.claimedBadges.complete; }
         data.completeFix = true;
     }
     return data;
@@ -2465,7 +2480,8 @@ function badgeStats() {
         goalDays: Object.keys(d.goalDays).length,
         xp: d.xp,
         purchases: d.totals.purchases,
-        mapComplete: !!d.done[MAX_LEVEL],
+        mapComplete: !!d.done[SUMMIT],
+        nuagesDone: NUAGES ? doneLevels.filter(n => n > SUMMIT).length : 0,   // 29/11 : niveaux faits au-dessus des nuages
         themeMastered: themeStats().some(t => t.total >= 5 && t.mastered === t.total),
         leagueWins: leagueWins(),
         themesComplete: completeThemes().length,
@@ -2618,7 +2634,13 @@ function secretStep(kind, key, need, id) {
     if (list.length >= need) secretFound(id);
 }
 const TRAIN_THEMES_COUNT = () => THEME_DECOR.filter(({ theme }) => trainingBank(theme).length).length;
-const activeBadges = () => (BADGES_V2 ? BADGES.concat(BADGES_NEW, SECRET_ON ? BADGES_SECRET : []) : BADGES);
+const activeBadges = () => (BADGES_V2 ? BADGES.concat(BADGES_NEW, SECRET_ON ? BADGES_SECRET : [], NUAGES ? NUAGES_BADGES : []) : BADGES);
+// 29/11 : « Au-dessus des nuages » : 3 badges (15 🪙 comme les autres), compteur = niveaux faits au-dessus du 300
+const NUAGES_BADGES = [
+    { id: 'nu1',   icon: '☁️', name: 'Au-dessus des nuages', desc: 'Terminer un niveau au-dessus des nuages (après le 300)', test: s => s.nuagesDone >= 1 },
+    { id: 'nu50',  icon: '🎈', name: 'Tête dans les nuages', desc: 'Terminer 50 niveaux au-dessus des nuages',               test: s => s.nuagesDone >= 50 },
+    { id: 'nu100', icon: '🌠', name: 'Plus haut que le ciel', desc: 'Terminer les 100 niveaux au-dessus des nuages',         test: s => s.nuagesDone >= 100 }
+];
 /* Familles : [icône, nom, unité de la phrase « Prochain », [[id, objectif court, valeur visée, valeur du joueur]]], du plus facile au plus dur. */
 const BADGE_FAMS = [
     // 11/11 : une famille = un seul compteur (avant : « Défis et modes », « Ligue et duels »… mélangeaient, on ne voyait pas ses duels)
@@ -2660,6 +2682,14 @@ const BADGE_FAMS = [
         ['ev-maghreb-2026', 'événement fini', 1, s => +s.eventsWon.includes('maghreb-2026')],
         ['ev-noel-2026', 'événement fini', 1, s => +s.eventsWon.includes('noel-2026')]]]
 ];
+if (NUAGES) {   // 29/11 : la famille des nuages, juste après le parcours ; « Parcours complet » = le sommet (300)
+    BADGE_FAMS.splice(1, 0, ['☁️', 'Au-dessus des nuages', 'niveaux au-dessus des nuages',
+        [['nu1', '1 niveau', 1, s => s.nuagesDone], ['nu50', '50 niveaux', 50, s => s.nuagesDone], ['nu100', 'les 100', 100, s => s.nuagesDone]]]);
+    const fam = BADGE_FAMS[0][3].find(b => b[0] === 'complete');
+    if (fam) fam[1] = 'le sommet';
+    const c = BADGES.find(b => b.id === 'complete');
+    if (c) c.desc = 'Atteindre le sommet du parcours, au niveau 300';
+}
 
 /** Semaines terminées à la 1re place de la Ligue des amis. */
 const leagueWins = () => Object.values(state.data.podium || {}).filter(place => place === 1).length;
@@ -3272,7 +3302,7 @@ const MISSION_POOL = [
     { id: 'theme',    icon: '🎓', goal: 12, goal2: 20, text: (n, theme) => `Donne ${n} bonnes réponses en ${theme}` },
     { id: 'training', icon: '🎯', goal: 3,  goal2: 5,  text: n => `Termine ${n} entraînements` },
     // 27/11 : après le sommet il n'y a presque plus de « à revoir » → un entraînement terminé compte aussi (missionAfterTraining)
-    { id: 'reviews',  icon: '🔁', goal: 3,  goal2: 4,  text: n => (state.data.done[MAX_LEVEL] ? `Termine ${n} révisions ou entraînements` : `Termine ${n} révisions`) },
+    { id: 'reviews',  icon: '🔁', goal: 3,  goal2: 4,  text: n => (state.data.done[SUMMIT] ? `Termine ${n} révisions ou entraînements` : `Termine ${n} révisions`) },
     { id: 'sprint',   icon: '⚡', goal: 12, goal2: 8, text: n => `Fais ${n} bonnes réponses en un seul sprint`, max: true },
     { id: 'days',     icon: '🔥', goal: 5,  text: n => `Joue ${n} jours différents cette semaine` }
 ];
@@ -4201,7 +4231,9 @@ function renderMap(opts = {}) {
         if (!locked && (!done || n === state.data.unlocked) && !mapFocusLevel) focusNode = btn;
         if (mapFocusLevel && n === mapFocusLevel) focusNode = btn;   // niveau refait : on revient juste après lui
         if (n % CHEST_EVERY === 0) list.append(chestStop(n));
+        if (NUAGES && n === SUMMIT) list.append(nuagesDivider());   // 29/11 : la mer de nuages, entre le sommet et le niveau 301
     }
+    $('mapScreen').classList.toggle('has-nuages', NUAGES);
 
     renderMapFriends();
     placeMapKulti();
@@ -4498,14 +4530,16 @@ function kultiItems(k) {
         id: `kyr-${i}`, theme: '🧠 Kulti', d: 2.5, q: text, a: [String(year)], exp, year, kulti: true }));
     if (k.kind === 'frise') {   // une frise de 4 cartes, à la difficulté du joueur
         const t = pairTarget(Math.min(state.data.unlocked, MAX_LEVEL));
-        const fams = ORDER_FAMILIES.filter(f => f.items.filter(it => Math.abs(it[3] - t) <= 1.2).length >= 4);
-        const family = shuffle(fams.length ? fams : ORDER_FAMILIES)[0];
-        return [{ family, items: pickOrderItems(family, t, 4, (state.data.unlocked - 1) / Math.max(1, MAX_LEVEL - 1)), placed: [], checked: false }];
+        const lv = Math.min(state.data.unlocked, MAX_LEVEL), own = familiesFor(ORDER_FAMILIES, lv);   // 29/11 : familles des nuages au-dessus du 300
+        const fams = own.filter(f => f.items.filter(it => Math.abs(it[3] - t) <= 1.2).length >= 4);
+        const family = shuffle(fams.length ? fams : own)[0];
+        return [{ family, items: pickOrderItems(family, t, 4, levelProgress(lv)), placed: [], checked: false }];
     }
     if (k.kind === 'paires') {   // une grille de 4 paires
         const t = pairTarget(Math.min(state.data.unlocked, MAX_LEVEL));
-        const fams = PAIR_FAMILIES.filter(f => f.pairs.filter(p => Math.abs(p[2] - t) <= 1.2).length >= PAIRS_PER_GRID);
-        const family = shuffle(fams.length ? fams : PAIR_FAMILIES)[0];
+        const own = familiesFor(PAIR_FAMILIES, Math.min(state.data.unlocked, MAX_LEVEL));   // 29/11 : familles des nuages au-dessus du 300
+        const fams = own.filter(f => f.pairs.filter(p => Math.abs(p[2] - t) <= 1.2).length >= PAIRS_PER_GRID);
+        const family = shuffle(fams.length ? fams : own)[0];
         return [{ family, pairs: pickPairs(family, t).slice(0, 4), matched: new Set(), failed: new Set(), order: null }];
     }
     if (k.kind === 'pointue') return weakFirst(all.filter(q => q.d >= 4.5 && !isMastered(q.id))).slice(0, 1).map(one);
@@ -4880,7 +4914,7 @@ function parcoursRecapSlides() {
     const fmt = n => n.toLocaleString('fr-FR');
     const rate = r.tries ? Math.round(r.right / r.tries * 100) : 0;
     const icon = th => (THEME_DECOR.find(t => t.theme === th) || {}).icon || '⭐';
-    const slides = [{ bg: 'linear-gradient(180deg,#070f26,#2d356d)', face: 'fier', crown: true, h: 'Ton aventure Kultivore', p: `Du niveau 1 au niveau ${MAX_LEVEL}. On revoit tout ça ensemble ?` }];
+    const slides = [{ bg: 'linear-gradient(180deg,#070f26,#2d356d)', face: 'fier', crown: true, h: 'Ton aventure Kultivore', p: `Du niveau 1 au niveau ${SUMMIT}. On revoit tout ça ensemble ?` }];
     slides.push({ bg: 'linear-gradient(160deg,#0ea5e9,#2563eb)', big: plural(r.span, 'jour', 'jours'), h: 'pour atteindre le sommet',
         p: `Premier niveau le ${fmtDay(r.first)}, sommet le ${fmtDay(r.summit)}. Tu as joué ${r.played} ${r.played > 1 ? 'de ces' : 'de ces'} ${r.span} jours.`
             + (r.start ? ` Départ au niveau ${r.start}, grâce à ton test de placement.` : '') });
@@ -4918,7 +4952,7 @@ function parcoursRecapSlides() {
         node: recapTiles([[fmt(r.duels), r.duels > 1 ? 'duels gagnés' : 'duel gagné'], [fmt(r.wins), r.wins > 1 ? 'semaines 1er de la ligue' : 'semaine 1er de la ligue'],
             [fmt(r.podiums), r.podiums > 1 ? 'podiums de la semaine' : 'podium de la semaine'], [fmt(r.friends), r.friends > 1 ? 'amis' : 'ami']]) });
     slides.push({ bg: 'linear-gradient(160deg,#8b5cf6,#ec4899)', face: 'fier', crown: true, h: 'Parcours terminé !',
-        node: recapTiles([[String(MAX_LEVEL), 'niveaux'], [fmt(r.tries), 'questions'], [`${rate} %`, 'réussite'], [plural(r.span, 'jour', 'jours').replace(' jours', ' j').replace(' jour', ' j'), 'pour le sommet']]) });
+        node: recapTiles([[String(SUMMIT), 'niveaux'], [fmt(r.tries), 'questions'], [`${rate} %`, 'réussite'], [plural(r.span, 'jour', 'jours').replace(' jours', ' j').replace(' jour', ' j'), 'pour le sommet']]) });
     return slides;
 }
 function openParcoursRecap(fromQueue = false) {
@@ -5002,7 +5036,7 @@ async function drawRecapImage(m) {
     const themeIcon = r && r.theme ? (THEME_DECOR.find(t => t.theme === r.theme[0]) || {}).icon || '⭐' : '';
     const best = P && rp.themes[0];
     const cells = P ? [
-        ['🏔️', fmt(MAX_LEVEL), 'niveaux'],
+        ['🏔️', fmt(SUMMIT), 'niveaux'],
         ['❓', fmt(rp.tries), 'questions'],
         ['✅', rp.tries ? `${Math.round(rp.right / rp.tries * 100)} %` : '—', 'de bonnes réponses'],
         ['⭐', fmt(rp.xp), 'XP gagnés'],
@@ -5076,7 +5110,7 @@ async function shareRecapImage(m) {
     if (!recapShareBlob) return;
     const name = m === 'parcours' ? 'kultivore-parcours.png' : `kultivore-${monthName(m)}.png`;
     const file = new File([recapShareBlob], name, { type: 'image/png' });
-    const text = m === 'parcours' ? `J’ai terminé les ${MAX_LEVEL} niveaux de Kultivore 🏔️ À toi de jouer : ${GAME_URL}` : `Mon mois ${monthOf(m)} sur Kultivore 🧠 À toi de jouer : ${GAME_URL}`;
+    const text = m === 'parcours' ? `J’ai terminé les ${SUMMIT} niveaux de Kultivore 🏔️ À toi de jouer : ${GAME_URL}` : `Mon mois ${monthOf(m)} sur Kultivore 🧠 À toi de jouer : ${GAME_URL}`;
     try {
         if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
     } catch (err) {
@@ -5132,6 +5166,41 @@ const readyChests = () => {
 };
 
 /** Coffre posé sur le parcours, juste au-dessus du niveau n : gris (à gagner), doré (à ouvrir) ou ouvert. */
+/* 29/11 : « Au-dessus des nuages » (nuages.js) : une mer de nuages sépare le sommet (300) des niveaux 301-400, sur fond de ciel
+   (bande .map-screen.has-nuages::before, hauteur calculée par drawMapTrail) ; les icônes des côtés y deviennent celles du ciel. */
+function nuagesDivider() {
+    const li = el('li', 'nuages-divider');
+    const clouds = el('div', 'nuages-clouds');
+    for (let i = 0; i < 9; i++) clouds.append(el('i'));
+    const label = el('div', 'nuages-label');
+    label.textContent = state.data.done[SUMMIT] ? '☁️ Au-dessus des nuages' : '☁️ Au-dessus des nuages, après le sommet';
+    li.append(clouds, label);
+    return li;
+}
+/** Icônes des côtés situées dans le ciel (au-dessus de la mer de nuages) : celles du ciel, avec leurs anecdotes. */
+function applySkyDecor(skyH) {
+    let k = 0;
+    document.querySelectorAll('#mapDecor .decor-badge').forEach(b => {
+        if (b.dataset.event || b.dataset.noel || b.dataset.baby) return;   // un événement ou Noël passe avant
+        if (b.offsetTop < skyH) {
+            b.dataset.sky = '1';
+            delete b.dataset.theme;
+            b.textContent = SKY_DECOR[(k * 5 + 2) % SKY_DECOR.length];
+            b.dataset.fact = String(k++);
+        }
+    });
+}
+function showSkyFact(badge) {
+    $('factTitle').textContent = '☁️ Au-dessus des nuages';
+    const fact = SKY_FACTS[Number(badge.dataset.fact || 0) % SKY_FACTS.length];
+    $('factText').textContent = fact.replace(/« /g, '« ').replace(/ ([»:!?])/g, ' $1');
+    const bubble = $('factBubble');
+    bubble.hidden = false;
+    const r = badge.getBoundingClientRect();
+    const top = r.bottom + 10 + bubble.offsetHeight < window.innerHeight - 90 ? r.bottom + 10 : r.top - 10 - bubble.offsetHeight;
+    bubble.style.top = `${Math.max(70, top)}px`;
+}
+
 function chestStop(n) {
     const ready = chestReady(n);
     const opened = !!state.data.chests[n];
@@ -5140,7 +5209,7 @@ function chestStop(n) {
     const btn = el('button', `chest-node ${ready ? 'is-ready' : opened ? 'is-open' : 'is-locked'}`);
     btn.type = 'button';
     btn.textContent = '🎁';
-    btn.setAttribute('aria-label', ready ? `Coffre à ouvrir (${chestSize(n)} cartes)`
+    btn.setAttribute('aria-label', ready ? (isNuages(n) ? 'Coffre à ouvrir' : `Coffre à ouvrir (${chestSize(n)} cartes)`)
         : opened ? 'Coffre déjà ouvert' : `Coffre : termine le niveau ${n} pour l’ouvrir`);
     btn.addEventListener('click', () => {
         if (chestReady(n)) openChests(readyChests());   // tous les coffres en attente d'un coup
@@ -5167,6 +5236,8 @@ function drawCard(minRarity, exclude, theme = null) {
 /** Ouvre les coffres des niveaux donnés : les cartes sont gagnées (et enregistrées) tout de suite.
     Un seul coffre : cartes montrées une à une. Plusieurs : toutes les cartes d'un coup, en grille. */
 function openChests(levels) {
+    // 29/11 : au-dessus des nuages, plus de cartes de la collection (choix de l'utilisateur) : cartes célestes, pièces et objets
+    if (levels.some(isNuages)) { openSkyChests(levels.filter(isNuages), levels.filter(n => !isNuages(n))); return; }
     const d = state.data;
     for (const n of levels) d.chests[n] = Date.now();
     // Après un placement : les cartes des coffres sautés arrivent petit à petit, dans les coffres suivants
@@ -5179,6 +5250,51 @@ function openChests(levels) {
         : levels[0] % CHALLENGE_EVERY === 0 ? '🎁 Gros coffre !' : '🎁 Coffre')
 ;   // cartes bonus du placement : ajoutées sans le dire (le joueur ne sait pas ce qu'ont les autres)
     openCardBoxes(boxes, title);
+}
+
+/* 29/11 : coffres des nuages. Après un défi (310, 320… 390) : 1 carte céleste parmi celles qui manquent (jamais la légendaire ni la
+   Maître) ; au 400 : toutes celles qui manquent (normalement 3, dont la légendaire et la Maître) → les 12 sont SÛRES au 400.
+   Les autres coffres (305, 315… 395) : 25 pièces et un objet utile de la boutique (indice, coup de pouce, gel, cœur…). */
+const SKY_LOOT = ['hintLetter', 'nudge', 'freeze', 'heart', 'hintStart'];
+const SKY_LOOT_COINS = 25;
+function skyCardPicks(n, taken) {
+    const missing = SKY_CARDS.filter(c => !state.data.cards[c.id] && !taken.includes(c));
+    if (n >= MAX_LEVEL) return missing;
+    const pool = missing.filter(c => c.rarity !== 'legendary' && c.rarity !== 'master');
+    return pool.length ? [pool[Math.floor(Math.random() * pool.length)]] : [];
+}
+function skyLoot(n) {
+    const d = state.data;
+    let id = SKY_LOOT[Math.floor((n - SUMMIT) / CHALLENGE_EVERY) % SKY_LOOT.length];
+    const item = SHOP.find(x => x.id === id);
+    if (item?.max && (d.inv[id] || 0) >= item.max) id = 'hintLetter';   // déjà le maximum (gels) : un indice à la place
+    return { coins: SKY_LOOT_COINS, item: id };
+}
+async function openSkyChests(sky, ground) {
+    const d = state.data;
+    for (const n of sky) d.chests[n] = Date.now();
+    const cards = [], loot = [];
+    for (const n of sky) {
+        if (n % CHALLENGE_EVERY === 0) cards.push(...skyCardPicks(n, cards));
+        else loot.push(skyLoot(n));
+    }
+    if (loot.length) {
+        let coins = 0;
+        const items = {};
+        for (const l of loot) { coins += l.coins; d.inv[l.item] = (d.inv[l.item] || 0) + 1; items[l.item] = (items[l.item] || 0) + 1; }
+        d.coins += coins;
+        saveData();
+        renderHeader();
+        const info = [{ big: `+${coins} 🪙`, label: 'pièces', tone: 'good' },
+            ...Object.entries(items).map(([id, k]) => { const it = SHOP.find(x => x.id === id); return { big: `${it ? it.icon : '🎁'} ${k}`, label: it ? it.short.toLowerCase() : id }; })];
+        await askConfirm({ title: loot.length > 1 ? `🎁 ${loot.length} coffres` : '🎁 Coffre',
+            text: 'Au-dessus des nuages, les coffres donnent des pièces et des objets utiles. Les cartes célestes sont dans les coffres des défis.',
+            info, yes: 'Super !', no: null });
+    }
+    if (cards.length) openCardBoxes([{ size: 0, fixed: cards }], cards.length > 1 ? '🌠 Le coffre tout en haut !' : '🌠 Coffre céleste');
+    else if (ground.length) openChests(ground);
+    else if (!loot.length) showToast('🎁 Coffre ouvert.');
+    renderMap();
 }
 
 /** Tire les cartes de chaque coffre ({ size, rare : au moins une rare ou mieux }), les ajoute à la collection
@@ -5292,7 +5408,7 @@ function synthNoise(start, dur, vol = 0.2, freq = 1200, q = 0.7, sweep) {
 /** 13/11 : le dernier niveau est fait mais la fête n'a jamais été vue (bug du nom « celebrate ») : on la montre à l'ouverture. */
 function summitCatchUp(tries = 0) {
     const d = state.data;
-    if (!d.done[MAX_LEVEL] || (d.summitSeen && d.parcoursRecapSeen)) return;
+    if (!d.done[SUMMIT] || (d.summitSeen && d.parcoursRecapSeen)) return;
     const busy = $('studyScreen')?.hidden === false || $('onboardScreen')?.hidden === false || [...document.querySelectorAll('.modal-overlay')].some(m => !m.hidden) || celebrating;
     if (busy) { if (tries < 40) setTimeout(() => summitCatchUp(tries + 1), 3000); return; }
     if (!d.summitDone) d.summitDone = todayKey();
@@ -5301,8 +5417,9 @@ function summitCatchUp(tries = 0) {
     saveData();
     celebrate(() => showSummitAnim());
 }
-function showSummitAnim() {
-    const ov = celebrationLayer('summitAnim', 'summit-anim');
+function showSummitAnim(opts = {}) {
+    const sky = !!opts.sky && NUAGES;   // 29/11 : niveau 400, tout en haut des nuages (même fête, dans les nuages)
+    const ov = celebrationLayer('summitAnim', 'summit-anim' + (sky ? ' is-sky' : ''));
     let muted = !state.data.sound;
     const sfx = fn => { if (!muted) try { fn(); } catch (err) { /* pas de son */ } };
     const SND = {
@@ -5323,9 +5440,12 @@ function showSummitAnim() {
     const world = el('div', 'summit-world');
     const pathD = 'M60 430 L210 396 L90 352 L220 318 L100 270 L215 236 L112 190 L200 158 L132 118 L176 88 L150 52';
     world.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 300 440" aria-hidden="true">
-        <path d="M-30 440 L40 250 L80 290 L150 40 L220 230 L250 200 L330 440 Z" fill="#2c3e66"/>
+${sky ? `<g fill="#4a5f98"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse cx="250" cy="372" rx="110" ry="40"/><ellipse cx="70" cy="300" rx="78" ry="26"/>
+        <ellipse cx="240" cy="236" rx="72" ry="24"/><ellipse cx="90" cy="160" rx="60" ry="20"/><ellipse cx="210" cy="104" rx="52" ry="17"/></g>
+        <g fill="#6b80bd"><ellipse cx="0" cy="430" rx="110" ry="40"/><ellipse cx="300" cy="420" rx="110" ry="40"/><ellipse cx="150" cy="64" rx="46" ry="15"/></g>`
+        : `<path d="M-30 440 L40 250 L80 290 L150 40 L220 230 L250 200 L330 440 Z" fill="#2c3e66"/>
         <path d="M150 40 L125 92 L139 84 L150 100 L161 84 L175 92 Z" fill="#eef3ff"/>
-        <path d="M-30 440 L30 330 L80 370 L140 300 L200 360 L260 310 L330 440 Z" fill="#1d2a4a"/>
+        <path d="M-30 440 L30 330 L80 370 L140 300 L200 360 L260 310 L330 440 Z" fill="#1d2a4a"/>`}
         <path d="${pathD}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="4" stroke-dasharray="5 8" stroke-linecap="round"/>
         <path class="summit-trail" d="${pathD}" fill="none" stroke="#ffd54a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
         <g class="summit-lamps"></g>
@@ -5352,12 +5472,12 @@ function showSummitAnim() {
     k.setAttribute('aria-hidden', 'true');
     k.innerHTML = `<circle cx="50" cy="50" r="48" fill="#fff"/><g transform="translate(28 27) scale(.245)"><path d="${K_PATH}" fill="#e5484d"/></g>`;
     const rt = el('span');
-    rt.textContent = 'Parcours terminé !';
+    rt.textContent = sky ? 'Ciel conquis !' : 'Parcours terminé !';
     ribbon.append(k, rt);
     const step = (cls, text) => { const e = el('div', `summit-step ${cls}`); if (text) e.textContent = text; return e; };
-    const title = step('summit-title', 'Sommet atteint !');
-    const sub = step('summit-sub', `Les ${MAX_LEVEL} niveaux du parcours, jusqu’au dernier.`);
-    const pill = AVI && AVI['bg-or'] ? step('summit-pill', '🎨 Nouveau fond d’avatar : Or') : null;
+    const title = step('summit-title', sky ? 'Tout là-haut !' : 'Sommet atteint !');
+    const sub = step('summit-sub', sky ? `Les ${MAX_LEVEL} niveaux du parcours, jusqu’au-dessus des nuages.` : `Les ${SUMMIT} niveaux du parcours, jusqu’au dernier.`);
+    const pill = sky ? step('summit-pill', '🌠 Tes dernières cartes célestes t’attendent dans le coffre') : AVI && AVI['bg-or'] ? step('summit-pill', '🎨 Nouveau fond d’avatar : Or') : null;
     const row = step('summit-kulti');
     const face = el('div', 'summit-face');
     face.append(kultiEl('fier', 'kulti-blink'));
@@ -5366,7 +5486,7 @@ function showSummitAnim() {
     crown.alt = '';
     face.append(crown);
     const bubble = el('div', 'medal-bubble');
-    bubble.textContent = 'J’ai même eu une couronne ! Merci à toi !';
+    bubble.textContent = sky ? 'Quelle vue, tout là-haut ! Merci à toi !' : 'J’ai même eu une couronne ! Merci à toi !';
     row.append(face, bubble);
     const go = el('button', 'btn summit-step summit-go');
     go.type = 'button';
@@ -5422,7 +5542,7 @@ function showSummitAnim() {
         trail.style.strokeDashoffset = L * (1 - k01);
         const pan = -(world.offsetHeight - view.offsetHeight) * (1 - Math.min(1, k01 * 1.15));   // la caméra monte avec Kulti
         if (!zoomed) world.style.transform = `translateY(${pan}px)`;
-        count.firstChild.textContent = String(Math.max(1, Math.round(MAX_LEVEL * k01)));
+        count.firstChild.textContent = String(sky ? SUMMIT + Math.round((MAX_LEVEL - SUMMIT) * k01) : Math.max(1, Math.round(SUMMIT * k01)));
         const lit = Math.floor(k01 * LAMPS + 0.001);
         lampEls.forEach((c, i) => { if (i < lit && c.getAttribute('fill') !== '#ffd54a') { c.setAttribute('fill', '#ffd54a'); c.setAttribute('r', 6); sfx(() => SND.step(i)); } });
     };
@@ -5460,7 +5580,7 @@ function showSummitAnim() {
         cancelAnimationFrame(raf);
         cancelAnimationFrame(fxRaf);
         muted = true;
-        celebrations.unshift(() => openParcoursRecap(true));   // 10/11 : le récap du parcours juste après
+        if (!sky) celebrations.unshift(() => openParcoursRecap(true));   // 10/11 : le récap du parcours juste après (pas après le 400)
         closeCelebrationLayer('summitAnim');
     };
     go.addEventListener('click', e => { e.stopPropagation(); close(); });
@@ -5604,7 +5724,7 @@ function drawMapTrail() {
     const base = list.getBoundingClientRect();
     if (!base.height) return;
     const pts = [];
-    [...list.children].forEach(li => {
+    [...list.children].filter(li => !li.classList.contains('nuages-divider')).forEach(li => {
         const node = li.querySelector('.node');
         const box = (node || li).getBoundingClientRect();
         const outer = li.getBoundingClientRect();
@@ -5627,6 +5747,13 @@ function drawMapTrail() {
         svg.append(line);
     }
     list.prepend(svg);
+    const sea = NUAGES && list.querySelector('.nuages-divider');   // 29/11 : le ciel s'arrête au milieu de la mer de nuages
+    if (sea) {
+        const scr = $('mapScreen');
+        const h = Math.round(sea.getBoundingClientRect().top + sea.offsetHeight / 2 - scr.getBoundingClientRect().top);
+        scr.style.setProperty('--nuages-h', `${h}px`);
+        applySkyDecor(h);
+    }
 }
 
 /** Une seule carte en grand : charge, puis se retourne. */
@@ -5767,7 +5894,7 @@ const cardFace = (card, big = false, shiny = false) => (big ? cardFaceV2 : cardF
 /** Numéro de la carte dans son thème (« 5/12 »), dans l'ordre de la collection (communes… puis Maître). */
 function cardNumber(card) {
     const order = Object.keys(CARD_RARITIES);
-    const list = CARDS.filter(c => c.theme === card.theme).sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity));
+    const list = (card.theme === 'Céleste' ? SKY_CARDS : CARDS).filter(c => c.theme === card.theme).sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity));
     const i = list.indexOf(card);
     return i >= 0 ? `${i + 1}/${list.length}` : '★';
 }
@@ -5933,7 +6060,33 @@ function openLockedMaster(card) {
 }
 
 /** 17/11 : cartes comptées dans « x / y » : les 180 + les cartes d'escale (pas celles des événements). */
-const countedCards = () => CARDS.concat(EVENT_CARDS.filter(c => c.theme === 'Escales'));
+const countedCards = () => CARDS.concat(EVENT_CARDS.filter(c => c.theme === 'Escales'), NUAGES ? SKY_CARDS : []);   // 29/11 : + cartes célestes
+/** 29/11 : rangée « ☁️ Céleste » (12 cartes, gagnées dans les coffres au-dessus des nuages). has = profil d'un ami. */
+function skyCardsSection(container, btnFn, has = null) {
+    if (!NUAGES) return;
+    const owned = has || (c => !!state.data.cards[c.id]);
+    const n = SKY_CARDS.filter(owned).length;
+    if (has && !n) return;
+    const head = el('div', 'card-theme-head is-sky');
+    head.textContent = `☁️ Céleste · ${n}/${SKY_CARDS.length}${n === SKY_CARDS.length ? ' ✓' : ''}`;
+    head.classList.toggle('is-complete', n === SKY_CARDS.length);
+    const row = el('div', 'card-row');
+    row.style.setProperty('--per-row', String(SKY_CARDS.length));
+    row.style.setProperty('--per-row-phone', String(Math.ceil(SKY_CARDS.length / 2)));
+    for (const card of SKY_CARDS) {
+        if (owned(card)) { row.append(btnFn(card)); continue; }
+        const box = el(has ? 'div' : 'button', `kcard is-missing rarity-${card.rarity}${card.rarity === 'master' ? ' is-locked' : ''}`);
+        box.textContent = card.rarity === 'master' ? '🔒' : '?';
+        if (!has) {
+            box.type = 'button';
+            box.addEventListener('click', () => showToast(card.rarity === 'master' || card.rarity === 'legendary'
+                ? '🌠 Celle-ci t’attend dans le coffre du niveau 400, tout en haut des nuages.'
+                : '☁️ Les cartes célestes se gagnent dans les coffres des défis, au-dessus des nuages (niveaux 310 à 390).'));
+        }
+        row.append(box);
+    }
+    container.append(head, row);
+}
 /** Profil : la collection, rangée par thème (cartes manquantes en gris). */
 function renderCollection() {
     const owned = countedCards().filter(c => state.data.cards[c.id]).length;
@@ -6007,6 +6160,13 @@ function renderCollection() {
         btn.addEventListener('click', () => openCardView(card));
         return btn;
     }, true);
+    skyCardsSection(grid, card => {   // 29/11 : cartes célestes (au-dessus des nuages)
+        const btn = el('button', 'kcard-btn');
+        btn.type = 'button';
+        btn.append(cardFace(card, false, false));
+        btn.addEventListener('click', () => openCardView(card));
+        return btn;
+    });
     if (shown.length) {
         const head = el('div', 'card-theme-head is-event');
         head.textContent = '🎉 Événements';
@@ -7311,7 +7471,13 @@ function startSession(requestedMode, level = 0) {
 /* ---------- Niveaux Paires ---------- */
 
 /** Difficulté visée par un niveau Paires : environ 1,1 au niveau 3, 4,4 au niveau 113. */
-const pairTarget = level => 1 + 3.5 * level / MAX_LEVEL;   // 4,5 au dernier niveau
+const pairTarget = level => isNuages(level)   // 29/11 : au-dessus des nuages, ~3,1 → 3,7 (comme les niveaux 160-230)
+    ? 3.1 + 0.6 * (level - SUMMIT) / Math.max(1, MAX_LEVEL - SUMMIT)
+    : 1 + 3.5 * level / SUMMIT;   // 4,5 au sommet (niveau 300)
+/** 0 au début du parcours, 1 au sommet ; au-dessus des nuages 0,6 (familles nouvelles : cartes un peu plus écartées). */
+const levelProgress = level => isNuages(level) ? 0.6 : Math.min(1, (level - 1) / Math.max(1, SUMMIT - 1));
+/** 29/11 : les familles « nuages » (nuages.js) sont réservées aux niveaux 301-400, qui n'utilisent qu'elles. */
+const familiesFor = (all, level) => { const own = all.filter(f => !!f.nuages === isNuages(level)); return own.length ? own : all; };
 
 /** Choisit 3 familles (de thèmes différents si possible) ayant assez de paires du bon niveau. */
 function buildPairGrids(level) {
@@ -7319,14 +7485,15 @@ function buildPairGrids(level) {
     const nearCount = f => f.pairs.filter(p => Math.abs(p[2] - t) <= 1.2).length;
     // Tirage pondéré : une famille avec des paires ratées a plus de chances de sortir
     const missedIn = f => f.pairs.filter(pr => pairMiss(pairKey(f, pr[0])) > 0).length;
-    const adapted = PAIR_FAMILIES.filter(f => nearCount(f) >= PAIRS_PER_GRID);
+    const own = familiesFor(PAIR_FAMILIES, level);   // 29/11 : familles des nuages seulement au-dessus du 300
+    const adapted = own.filter(f => nearCount(f) >= PAIRS_PER_GRID);
     const eligible = weightedPick(adapted, f => 1 + missedIn(f), adapted.length);
     const families = [];
     for (const f of eligible) {
         if (families.length < PAIRS_GRIDS && !families.some(g => g.theme === f.theme)) families.push(f);
     }
     // Pas assez de familles adaptées : on complète avec les plus proches du niveau
-    const fallback = [...PAIR_FAMILIES].sort((a, b) => nearCount(b) - nearCount(a));
+    const fallback = [...own].sort((a, b) => nearCount(b) - nearCount(a));
     for (const f of [...eligible, ...fallback]) {
         if (families.length < PAIRS_GRIDS && !families.includes(f)) families.push(f);
     }
@@ -8546,15 +8713,18 @@ function endSession(win) {
         }
 
         // 10/11 : DERNIER niveau réussi pour la 1re fois = fête du sommet (même si des niveaux facultatifs restent derrière)
-        const summitNow = state.level === MAX_LEVEL && !state.data.summitDone;
+        const summitNow = state.level === SUMMIT && !state.data.summitDone;
+        const skyTopNow = NUAGES && state.level === MAX_LEVEL && !state.data.skyTopDone;   // 29/11 : le niveau 400, tout en haut des nuages
         state.data.done[state.level] = true;
         if (summitNow) { state.data.summitDone = todayKey(); state.data.summitSeen = true; }
+        if (skyTopNow) state.data.skyTopDone = todayKey();
         const unlockedBefore = state.data.unlocked;
         state.data.unlocked = Math.max(state.data.unlocked, Math.min(state.level + 1, MAX_LEVEL));
         if (state.data.unlocked > unlockedBefore) kultiHop = state.data.unlocked;   // Kulti ira ouvrir ce niveau sur le parcours
 
-        const next = state.level < MAX_LEVEL
-            ? `Le niveau ${state.level + 1} est débloqué.`
+        const next = NUAGES && state.level === SUMMIT ? `Tu as atteint le sommet ! Le niveau ${SUMMIT + 1} t’attend au-dessus des nuages.`
+            : state.level < MAX_LEVEL ? `Le niveau ${state.level + 1} est débloqué.`
+            : NUAGES ? `Tu as atteint le niveau ${MAX_LEVEL}, tout en haut, au-dessus des nuages !`
             : `Tu as atteint le niveau ${MAX_LEVEL}, le sommet du parcours !`;
         setEnd({
             emoji: challenge ? '🏆' : '🎉',
@@ -8568,6 +8738,7 @@ function endSession(win) {
             onPrimary: returnToMap
         });
         if (summitNow) celebrate(() => showSummitAnim());
+        if (skyTopNow) celebrate(() => showSummitAnim({ sky: true }));   // 29/11
     }
 
     playSound('win');
@@ -8587,7 +8758,8 @@ function buildOrderRounds(level) {
     const nearCount = f => f.items.filter(it => Math.abs(it[3] - t) <= 1.2).length;
     // Tirage pondéré : une famille avec des cartes mal placées a plus de chances de sortir
     const missedIn = f => f.items.filter(it => orderMiss(orderKey(f, it[0])) > 0).length;
-    const adapted = ORDER_FAMILIES.filter(f => nearCount(f) >= n);
+    const own = familiesFor(ORDER_FAMILIES, level);   // 29/11 : familles des nuages seulement au-dessus du 300
+    const adapted = own.filter(f => nearCount(f) >= n);
     // 2026-10-30 : avant, poids = 1 + cartes ratées → quelques erreurs suffisaient à faire revenir toujours les mêmes familles.
     // Désormais le bonus d'erreurs est plafonné (×2 au plus) et les familles des 2 dernières frises jouées passent derrière.
     const recent = state.data.orderRecent || [];
@@ -8596,11 +8768,11 @@ function buildOrderRounds(level) {
     for (const f of eligible) {
         if (families.length < ORDER_ROUNDS && !families.some(g => g.theme === f.theme)) families.push(f);
     }
-    const fallback = [...ORDER_FAMILIES].sort((a, b) => nearCount(b) - nearCount(a));
+    const fallback = [...own].sort((a, b) => nearCount(b) - nearCount(a));
     for (const f of [...eligible, ...fallback]) {
         if (families.length < ORDER_ROUNDS && !families.includes(f)) families.push(f);
     }
-    const progress = (level - 1) / Math.max(1, MAX_LEVEL - 1);   // 0 au début, 1 à la fin
+    const progress = levelProgress(level);   // 0 au début, 1 au sommet (29/11 : au-dessus des nuages, 0,6)
     state.data.orderRecent = [...families.map(f => f.id), ...recent.filter(id => !families.some(f => f.id === id))].slice(0, 6);
     return families.map((family, i) => ({ family, items: pickOrderItems(family, t, sizes[i] || n, progress), placed: [], checked: false }));
 }
@@ -10261,7 +10433,7 @@ const TRAIN_TIER_NAMES = ['Découverte', 'Curieux', 'Initié', 'Amateur', 'Confi
 const XP_TRAINING = 2;
 // 24/11 (1.1) : parcours TERMINÉ → l'entraînement peut rapporter l'XP d'un niveau (4 à 6 par bonne réponse) contre 1 goutte, comme
 // un niveau ; sans goutte, il reste gratuit à 2 XP. Pas de goutte « gagnée » en fin de session à XP complète (sinon ce serait gratuit).
-const summitReached = () => !!state.data.done[MAX_LEVEL];
+const summitReached = () => !!state.data.done[SUMMIT];   // 29/11 : le sommet (300), même avec les niveaux des nuages au-dessus
 const trainFullOffer = () => V11 && summitReached();
 
 /* 16/11 : difficulté RÉELLE de 72 questions d'entraînement beaucoup plus ratées que leur note (stats Supabase question_stats du 16/11 :
@@ -10570,7 +10742,7 @@ function endTraining() {
     const theme = state.trainTheme;
     state.data.totals.trainings = (state.data.totals.trainings || 0) + 1;
     missionEvent('training');
-    if (state.data.done[MAX_LEVEL]) missionEvent('reviews');   // 27/11 : parcours fini → l'entraînement compte comme une révision
+    if (state.data.done[SUMMIT]) missionEvent('reviews');   // 27/11 : parcours fini → l'entraînement compte comme une révision
     const tier = trainTierOf(theme);
     const won = updateTrainingTier(theme);   // palier en cours réussi pendant cette session ?
     const pr = trainingProgress(theme);
@@ -11614,7 +11786,7 @@ function openFriendProfile(f) {
 
         // 16/11 (demande de l'utilisateur : on voyait mal ses badges) : deux onglets « Badges » et « Cartes » ; badges rangés par
         // famille, avec leur nom court (comme dans mon profil), au lieu d'une rangée d'icônes seules
-        const allB = BADGES.concat(BADGES_NEW, BADGES_SECRET || []);
+        const allB = BADGES.concat(BADGES_NEW, BADGES_SECRET || [], NUAGES ? NUAGES_BADGES : []);
         const badges = allB.filter(b => s.badges.includes(b.id));
         const tabs = el('div', 'friend-tabs');
         const pages = {};
@@ -11733,6 +11905,7 @@ function openFriendProfile(f) {
         // Cartes d'événement (Citrouille 2026…) : à part, hors du compte des 180
         const evCards = EVENT_CARDS.filter(c => c.theme !== 'Escales' && has(c));   // 17/11 : cartes d'escale à part
         if (typeof escCardsSection === 'function') escCardsSection(cl, card => cardBtn(card, false), false, has);
+        skyCardsSection(cl, card => cardBtn(card, false), has);   // 29/11
         if (evCards.length) {
             const head = el('div', 'card-theme-head is-event');
             head.textContent = '🎉 Événements';
@@ -13589,7 +13762,7 @@ function bindEvents() {
     // Petits décors du parcours : un tap = une anecdote sur le thème ; un tap n'importe où la referme
     $('mapDecor').addEventListener('click', e => {
         const badge = e.target.closest('.decor-badge');
-        if (badge) badge.dataset.baby ? showBabyFact(badge) : badge.dataset.noel ? showNoelFact(badge) : badge.dataset.event ? showEventFact(badge) : showFact(badge.dataset.theme, badge);
+        if (badge) badge.dataset.sky ? showSkyFact(badge) : badge.dataset.baby ? showBabyFact(badge) : badge.dataset.noel ? showNoelFact(badge) : badge.dataset.event ? showEventFact(badge) : showFact(badge.dataset.theme, badge);
         if (badge) secretStep('facts', String([...$('mapDecor').querySelectorAll('.decor-badge')].indexOf(badge)), 15, 'sDecor');   // 13/11 : badge secret « Curieux de nature » (15 décors différents)
     });
     document.addEventListener('pointerdown', e => {
@@ -13832,8 +14005,9 @@ function initBac() {
             const sum = await askConfirm({ title: '🧪 Bac à sable', text: '🏔️ Faire comme si tu avais fini le parcours (dans la copie) ? Pour essayer l’entraînement « après le sommet » (XP complète contre 1 goutte).', yes: 'Oui, sommet atteint', no: 'Plus d’options' });
             if (sum) {
                 const d = state.data;
-                for (let n = 1; n <= MAX_LEVEL; n++) d.done[n] = d.done[n] || todayKey();
-                d.unlocked = MAX_LEVEL;
+                for (let n = 1; n <= SUMMIT; n++) d.done[n] = d.done[n] || todayKey();
+                d.unlocked = NUAGES ? SUMMIT + 1 : MAX_LEVEL;   // 29/11 : avec les nuages, on arrive au niveau 301
+                d.summitDone = d.summitDone || todayKey();
                 d.summitSeen = true; d.parcoursRecapSeen = true;
                 saveData(); renderMap(); renderHeader();
                 showToast('🏔️ Sommet atteint (copie) : va dans S’entraîner.');
@@ -13884,8 +14058,12 @@ function initBac() {
         if (more2) { recapSlides = []; openRecap(monthKeyOf(todayKey())); return; }
         const more3 = await askConfirm({ title: '🧪 Bac à sable', text: 'Voir le gel de série puis le nouveau titre ?', yes: 'Gel + titre', no: 'Plus d’options' });
         if (more3) { celebrate(() => showFreezeAnim(state.data.streak || 1)); const t = titleFor(state.data.xp); celebrate(() => showTitleAnim({ from: 'Curieux', to: t.current.name, next: t.next })); return; }
-        const summit = await askConfirm({ title: '🧪 Bac à sable', text: `Voir la fête du sommet (niveau ${MAX_LEVEL} réussi) ?`, yes: 'Voir la fête', no: 'Plus d’options' });
+        const summit = await askConfirm({ title: '🧪 Bac à sable', text: `Voir la fête du sommet (niveau ${SUMMIT} réussi) ?`, yes: 'Voir la fête', no: 'Plus d’options' });
         if (summit) { celebrate(() => showSummitAnim()); return; }
+        if (NUAGES) {   // 29/11
+            const top = await askConfirm({ title: '🧪 Bac à sable', text: `Voir la fête du niveau ${MAX_LEVEL}, tout en haut des nuages ?`, yes: 'Voir la fête', no: 'Plus d’options' });
+            if (top) { celebrate(() => showSummitAnim({ sky: true })); return; }
+        }
         const rp = await askConfirm({ title: '🧪 Bac à sable', text: 'Voir le récap du parcours (avec les chiffres de cette partie) ?', yes: 'Voir le récap', no: 'Plus d’options' });
         if (rp) { if (!state.data.summitDone) state.data.summitDone = todayKey(); openParcoursRecap(); return; }
         const coll = await askConfirm({ title: '🧪 Bac à sable', text: 'Voir la fête « collection complète » (thème Histoire) ?', yes: 'Voir la fête', no: 'Plus d’options' });
