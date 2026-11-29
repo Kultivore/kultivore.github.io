@@ -156,7 +156,7 @@ function adventSection() {
     const allOk = adventAllSoFar(ad, day || 25);
     if (ad.bonus) foot.textContent = nbspPunct('🎉 Tu as ouvert les 24 cases : bravo, et joyeux Noël !');
     else if (allOk) foot.textContent = nbspPunct('🎁 Ouvre une case chaque jour, sans en rater une : une grosse surprise t’attend le 24 ! Une case ratée est perdue.');
-    else foot.textContent = nbspPunct('Chaque case ne s’ouvre que le jour même : une case ratée est perdue. (La grosse surprise du 24 était pour ceux qui n’en ratent aucune.)');
+    else foot.textContent = nbspPunct('Chaque case ne s’ouvre que le jour même : une case ratée est perdue. Continue, la case du 24 t’attend !');   // 29/11 : on ne dit plus que la grosse surprise est perdue (demande de l'utilisateur)
     if (allOk && !ad.bonus) foot.classList.add('is-promise');
     card.append(hero, status, grid, foot);
     return card;
