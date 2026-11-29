@@ -6092,6 +6092,7 @@ function openCardView(card, onBack = null, friendShiny = false) {
     $('chestStage').replaceChildren(cardFace(card, true, onBack ? friendShiny : isShiny(card)));
     const count = onBack ? 0 : (state.data.cards[card.id] || 0);
     $('chestNote').textContent = onBack ? (friendShiny ? '✨ Carte brillante' : '')
+        : card.theme === 'Céleste' ? ''   // 29/11 : gagnée une seule fois au-dessus des nuages (jamais brillante)
         : card.rarity === 'master' ? `🏆 Gagnée en réussissant le palier ${TRAIN_TIERS} de l’entraînement.`
         : card.theme === 'Escales' ? ''   // 17/11 : « Gagnée en terminant l'Escale… » est déjà écrit sur la carte
         : card.rarity === 'event' ? '🎉 Carte d’événement : on ne pouvait la gagner que cette semaine-là.'
@@ -6479,9 +6480,8 @@ function renderProfile() {
         ? `${Math.round((data.totals.right / data.totals.tries) * 100)}${nbsp}%`
         : '—';
     const split = levelSplit(data.done);   // 29/11 : le parcours sur 300, les nuages à part (après le sommet)
-    const skyOn = NUAGES && !!(data.summitDone || data.done[SUMMIT]);   // après le sommet, la case suit les nuages (le parcours est fini)
-    $('tileLevels').parentElement.querySelector('.tile-label').textContent = skyOn ? '☁️ Nuages' : '🗺️ Niveaux';
-    $('tileLevels').textContent = skyOn ? `${split.sky}${nbsp}/${nbsp}${MAX_LEVEL - SUMMIT}` : `${NUAGES ? split.parcours : finished}${nbsp}/${nbsp}${SUMMIT}`;
+    $('tileLevels').textContent = `${NUAGES ? split.parcours : finished}${nbsp}/${nbsp}${SUMMIT}`;
+    skyPill($('tileLevels').parentElement, split.sky, NUAGES && !!(data.summitDone || data.done[SUMMIT]));   // après le sommet
     // Valeur longue (« 100 / 170 », « 120 jours ») : un peu plus petite, pour ne pas déborder de la case (2026-10-28)
     ['tileStreak', 'tileRate', 'tileLevels'].forEach(id => $(id).classList.toggle('is-long', $(id).textContent.length >= 9));
 
@@ -11881,6 +11881,14 @@ function levelSplit(done) {
     const sky = keys.filter(n => n > SUMMIT).length;
     return { parcours: keys.length - sky, sky };
 }
+/** 29/11 : pastille « ☁️ 19 / 100 » posée sur le bord du bas d'une case « Niveaux » (la case ne grandit pas). */
+function skyPill(tile, sky, show) {
+    let pill = tile.querySelector('.tile-sky-pill');
+    if (!show) { if (pill) pill.remove(); tile.classList.remove('has-sky-pill'); return; }
+    if (!pill) { pill = el('span', 'tile-sky-pill'); tile.append(pill); }
+    tile.classList.add('has-sky-pill');
+    pill.textContent = `☁️ ${sky}\u00a0/\u00a0${MAX_LEVEL - SUMMIT}`;
+}
 function profileSummary() {
     const d = state.data;
     return {
@@ -11942,9 +11950,7 @@ function openFriendProfile(f) {
         [
             ['🔥 Série', s.streak == null ? '—' : plural(s.streak, 'jour', 'jours').replace(' ', nbsp)],   // 16/11 : « — » si l'info manque
             ['✅ Réussite', s.rate == null ? '—' : `${s.rate}${nbsp}%`],
-            ...(NUAGES && s.levels != null && ((s.sky || 0) > 0 || s.levels - (s.sky || 0) >= SUMMIT)   // 29/11 : après le sommet, ses niveaux au-dessus des nuages
-                ? [['☁️ Nuages', `${s.sky || 0}${nbsp}/${nbsp}${MAX_LEVEL - SUMMIT}`]]
-                : [['🗺️ Niveaux', s.levels == null ? '—' : `${NUAGES ? Math.min(SUMMIT, s.levels - (s.sky || 0)) : s.levels}${nbsp}/${nbsp}${SUMMIT}`]]),
+            ['🗺️ Niveaux', s.levels == null ? '—' : `${NUAGES ? Math.min(SUMMIT, s.levels - (s.sky || 0)) : s.levels}${nbsp}/${nbsp}${SUMMIT}`],
             ['🌋 Record', s.bestStreak == null ? '—' : plural(s.bestStreak, 'jour', 'jours').replace(' ', nbsp)],
             ['⚡ Sprint', s.sprint == null ? '—' : String(s.sprint)],
             ['📅 Semaine', `${friendWeekXp(f, weekStart())}${nbsp}XP`]
@@ -11955,6 +11961,7 @@ function openFriendProfile(f) {
             const b = el('b');
             b.textContent = value;
             t.append(l, b);
+            if (label === '🗺️ Niveaux') skyPill(t, s.sky || 0, NUAGES && s.levels != null && ((s.sky || 0) > 0 || s.levels - (s.sky || 0) >= SUMMIT));   // 29/11
             tiles.append(t);
         });
         body.append(tiles);
