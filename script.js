@@ -14510,11 +14510,18 @@ function initBac() {
    Sur le site, la ligne des Escales remplace l'ancienne annonce des escales (escNews ne s'affiche plus). */
 const V13 = BAC;
 const NOTES_DAY = V13 ? '2026-11-30' : '2026-11-24';   // 24/11 : mise à jour 1.1 (avant : 12/11, l'encyclopédie des savoirs)
+/* 29/11 (demande de l'utilisateur : « un peu petit ») : les grandes nouveautés, puis « Et aussi » (§ = titre de partie,
+   4e élément 'small' = ligne courte). Sur le SITE, une 2e page explique les Escales (textes validés le 17/11, ESC_PATCH_NOTES d'escales.js). */
 const PATCH_NOTES = V13 ? [
-    ['☁️', 'Au-dessus des nuages', '100 nouveaux niveaux après le niveau 300, avec de nouvelles questions, de nouvelles paires et frises, et 12 cartes célestes à collectionner.'],
-    ...(!IS_APP ? [['🧳', 'Les Escales', 'Nouvel onglet en haut du Parcours : de petits voyages de 15 niveaux au Japon, en Italie et aux États-Unis. Ton premier billet est offert !']] : []),
+    ['☁️', 'Au-dessus des nuages', '100 nouveaux niveaux après le niveau 300, de difficulté moyenne (elle ne monte plus), et 12 cartes célestes à collectionner.'],
+    ...(!IS_APP ? [['🧳', 'Nouveau : les Escales', 'De petits voyages au Japon, en Italie et aux États-Unis. Tout est expliqué à la page suivante !']] : []),
     ['🧩', 'Tes collections d’avatar', 'Dans Mon avatar, l’onglet « Collections » met une collection complète d’un seul tap.'],
-    ['👥', 'Et les autres joueurs ?', 'Après une réponse, découvre quelle part des joueurs l’a trouvée.']
+    ['👥', 'Et les autres joueurs ?', 'Après une réponse, découvre quelle part des joueurs l’a trouvée.'],
+    ['§', 'Et aussi'],
+    ['📚', 'Encyclopédie', 'Les questions des nuages rejoignent tes livres et tes salles.', 'small'],
+    ['✅', 'Plus de bonnes réponses acceptées', '« Louis 14e », « Leonardo da Vinci », un petit mot oublié… et des questions plus claires.', 'small'],
+    ['🎯', 'Entraînement', 'Une question maîtrisée le reste, et « ratées à refaire » ne compte que tes vraies erreurs.', 'small'],
+    ['⚡', 'Plus fluide', 'Le parcours s’affiche plus vite quand tu changes d’onglet.', 'small']
 ] : [
     ['🍽️', 'Kulti a de l’appétit', 'De nouveaux titres (Grignoteur, Fin gourmet, Dévoreur de livres, Ogre de culture…) et des petites phrases gourmandes. Ton XP ne change pas, seuls les noms changent.'],
     ...(IS_APP ? [['🎁', 'Des coffres dans les escales', 'Après les niveaux 5, 10 et 15 de chaque escale, un coffre t’offre une collection d’avatar du pays. Escale déjà finie ? Tes coffres t’attendent.'],
@@ -14532,24 +14539,38 @@ function maybeShowPatchNotes() {
         setTimeout(maybeShowPatchNotes, 3000);   // une autre fenêtre est ouverte : on réessaie plus tard
         return;
     }
+    // 29/11 : sur le site, 2e page « Les Escales » (les joueurs de l'appli les ont déjà)
+    const escPage = V13 && !IS_APP && typeof ESCALES_ON !== 'undefined' && ESCALES_ON && typeof ESC_PATCH_NOTES !== 'undefined';
+    patchPages = escPage ? [['✨ Quoi de neuf ?', PATCH_NOTES], ['🧳 Les Escales', ESC_PATCH_NOTES.map((n, i) => (i ? n : [n[0], 'Où les trouver ?', n[2]]))]] : [['✨ Quoi de neuf ?', PATCH_NOTES]];
+    showPatchPage(0);
+    $('patchModal').hidden = false;
+}
+let patchPages = [], patchPageAt = 0;
+function showPatchPage(i) {
+    patchPageAt = i;
+    const [title, notes] = patchPages[i];
+    $('patchTitle').textContent = title;
     const list = $('patchList');
     list.replaceChildren();
-    for (const [icon, title, text] of PATCH_NOTES) {
-        const item = el('div', 'patch-item');
+    list.scrollTop = 0;
+    for (const [icon, head, text, size] of notes) {
+        if (icon === '§') { const h = el('h3', 'patch-sec'); h.textContent = head; list.append(h); continue; }
+        const item = el('div', size === 'small' ? 'patch-item is-small' : 'patch-item');
         const ic = el('span', 'patch-icon');
         ic.textContent = icon;
         const body = el('div');
         const b = el('b');
-        b.textContent = title;
+        b.textContent = head;
         const p = el('p');
-        p.textContent = text;
+        p.textContent = nbspPunct(text);
         body.append(b, p);
         item.append(ic, body);
         list.append(item);
     }
-    $('patchModal').hidden = false;
+    $('patchOk').textContent = i < patchPages.length - 1 ? 'Suivant ›' : 'C’est parti !';
 }
 function closePatchNotes() {
+    if (patchPageAt < patchPages.length - 1) { showPatchPage(patchPageAt + 1); return; }   // page suivante (les Escales, sur le site)
     $('patchModal').hidden = true;
     if (demoLundi) return;   // démo : la fenêtre reviendra pour de vrai lundi
     state.data.patchSeen = NOTES_DAY;
@@ -14579,7 +14600,7 @@ function closeTopOverlay() {
     const advPop = document.querySelector('.advent-pop.is-done');   // case du calendrier ouverte : retour = « Récupérer »
     if (advPop) { advPop.querySelector('.advent-pop-btn').click(); return true; }
     if (open('questModal')) { $('questModal').hidden = true; return true; }
-    if (open('patchModal')) { closePatchNotes(); return true; }
+    if (open('patchModal')) { patchPageAt = patchPages.length - 1; closePatchNotes(); return true; }   // retour = fermer (pas page suivante)
     if (open('avatarModal')) { closeAvatarModal(); return true; }
     if (open('titlesModal')) { $('titlesModal').hidden = true; return true; }
     if (open('friendModal')) { const bk = $('friendModal').classList.contains('is-enc-full') && $('friendBody').querySelector(':scope > .duel-back'); if (bk) bk.click(); else $('friendModal').hidden = true; return true; }

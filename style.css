@@ -2922,6 +2922,11 @@ body.event-halloween .challenges-tab[data-sub="event"] { color: var(--r-event); 
 .patch-icon { flex: none; font-size: 1.4rem; line-height: 1.2; }
 .patch-item b { display: block; }
 .patch-item p { margin: 2px 0 0; font-size: 0.9rem; color: var(--muted); font-weight: 700; line-height: 1.35; }
+.patch-sec { margin: 10px 0 2px; font-size: 0.8rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }   /* 29/11 : « Et aussi » */
+.patch-item.is-small { padding: 5px 0; }
+.patch-item.is-small .patch-icon { font-size: 1.1rem; }
+.patch-item.is-small b { font-size: 0.92rem; }
+.patch-item.is-small p { font-size: 0.84rem; }
 
 /* ============================================================
    Objets d'avatar (26/10/2026) : cadres, fonds, dessins — classe = id de l'objet (cosmetiques.js)
