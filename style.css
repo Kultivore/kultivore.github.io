@@ -5862,8 +5862,8 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
    mer de nuages entre le sommet (300) et le 301, rangée « Céleste » de la collection, fête du niveau 400.
    ============================================================ */
 :root { --nuages-sky: #c4dcf8; --nuages-sky2: #d6e7fa; --nuages-cloud: #ffffff; --nuages-cloud2: #edf3fb; --nuages-ink: #3a5f97; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --nuages-sky: #1b2b54; --nuages-sky2: #192645; --nuages-cloud: #2c3858; --nuages-cloud2: #24304d; --nuages-ink: #a9c6f5; } }
-:root[data-theme="dark"] { --nuages-sky: #1b2b54; --nuages-sky2: #192645; --nuages-cloud: #2c3858; --nuages-cloud2: #24304d; --nuages-ink: #a9c6f5; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --nuages-sky: #17306a; --nuages-sky2: #24498c; --nuages-cloud: #5d6d99; --nuages-cloud2: #47567f; --nuages-ink: #b9d4ff; } }
+:root[data-theme="dark"] { --nuages-sky: #17306a; --nuages-sky2: #24498c; --nuages-cloud: #5d6d99; --nuages-cloud2: #47567f; --nuages-ink: #b9d4ff; }
 .map-screen.has-nuages::before {
     content: ''; position: absolute; left: 0; right: 0; top: 0; height: var(--nuages-h, 0px); z-index: 0; pointer-events: none;
     background: linear-gradient(to bottom, var(--nuages-sky), var(--nuages-sky2));
@@ -5922,8 +5922,12 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .rp-skycards img { width: 28px; height: 28px; }
 /* 29/11 : bouton « Partager » des récaps : fond blanc, texte de couleur (le bouton bleu du thème bleu le rendait illisible) */
 .recap-share-btn, .pal-elec .recap-share-btn:not(.btn-ghost) { background: #fff; color: var(--share-ink, #7c3aed); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15); }
-/* 29/11 : sous la case « Niveaux » : les niveaux au-dessus des nuages */
-.tile-sky { font-size: 0.72rem; font-weight: 800; color: #2a6dc4; white-space: nowrap; margin-top: 1px; }
-:root[data-theme="dark"] .tile-sky { color: #8cc4ff; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tile-sky { color: #8cc4ff; } }
-.friend-tiles .tile-sky { font-size: 0.66rem; }
+/* 29/11 : cartes célestes : reflet bleu ciel permanent (elles ne se gagnent qu'une fois, donc jamais « brillantes ») */
+.kcard.is-celeste { overflow: hidden; box-shadow: 0 0 10px rgba(110, 180, 255, 0.55); }
+.kcard.is-celeste::after {
+    content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(115deg, transparent 34%, rgba(255, 255, 255, 0.7) 45%, rgba(130, 195, 255, 0.55) 51%, transparent 63%);
+    background-size: 250% 100%;
+    animation: cardShine 4.5s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .kcard.is-celeste::after { animation: none; opacity: 0; } }

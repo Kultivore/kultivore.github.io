@@ -6033,7 +6033,11 @@ function cardFaceV1(card, big = false, shiny = false) {
     return box;
 }
 // 26/10 (choix de l'utilisateur) : style moderne en grand ; en petit (collection, coffres, boutique) l'ancien, plus léger
-const cardFace = (card, big = false, shiny = false) => (big ? cardFaceV2 : cardFaceV1)(card, big, shiny);
+const cardFace = (card, big = false, shiny = false) => {
+    const box = (big ? cardFaceV2 : cardFaceV1)(card, big, shiny);
+    if (card.theme === 'Céleste') box.classList.add('is-celeste');   // 29/11 : reflet céleste permanent (gagnées une seule fois : jamais brillantes)
+    return box;
+};
 
 /** Numéro de la carte dans son thème (« 5/12 »), dans l'ordre de la collection (communes… puis Maître). */
 function cardNumber(card) {
@@ -6475,8 +6479,9 @@ function renderProfile() {
         ? `${Math.round((data.totals.right / data.totals.tries) * 100)}${nbsp}%`
         : '—';
     const split = levelSplit(data.done);   // 29/11 : le parcours sur 300, les nuages à part (après le sommet)
-    $('tileLevels').textContent = `${NUAGES ? split.parcours : finished}${nbsp}/${nbsp}${SUMMIT}`;
-    skyTileLine($('tileLevels').parentElement, split.sky, !!(data.summitDone || data.done[SUMMIT]));
+    const skyOn = NUAGES && !!(data.summitDone || data.done[SUMMIT]);   // après le sommet, la case suit les nuages (le parcours est fini)
+    $('tileLevels').parentElement.querySelector('.tile-label').textContent = skyOn ? '☁️ Nuages' : '🗺️ Niveaux';
+    $('tileLevels').textContent = skyOn ? `${split.sky}${nbsp}/${nbsp}${MAX_LEVEL - SUMMIT}` : `${NUAGES ? split.parcours : finished}${nbsp}/${nbsp}${SUMMIT}`;
     // Valeur longue (« 100 / 170 », « 120 jours ») : un peu plus petite, pour ne pas déborder de la case (2026-10-28)
     ['tileStreak', 'tileRate', 'tileLevels'].forEach(id => $(id).classList.toggle('is-long', $(id).textContent.length >= 9));
 
@@ -11876,13 +11881,6 @@ function levelSplit(done) {
     const sky = keys.filter(n => n > SUMMIT).length;
     return { parcours: keys.length - sky, sky };
 }
-/** Petite ligne « ☁️ 20 / 100 » sous une case « Niveaux » (rien sans les nuages ou avant le sommet). */
-function skyTileLine(tile, sky, show) {
-    let sub = tile.querySelector('.tile-sky');
-    if (!NUAGES || !show) { if (sub) sub.remove(); return; }
-    if (!sub) { sub = el('small', 'tile-sky'); tile.append(sub); }
-    sub.textContent = `☁️ ${sky}\u00a0/\u00a0${MAX_LEVEL - SUMMIT}`;
-}
 function profileSummary() {
     const d = state.data;
     return {
@@ -11944,7 +11942,9 @@ function openFriendProfile(f) {
         [
             ['🔥 Série', s.streak == null ? '—' : plural(s.streak, 'jour', 'jours').replace(' ', nbsp)],   // 16/11 : « — » si l'info manque
             ['✅ Réussite', s.rate == null ? '—' : `${s.rate}${nbsp}%`],
-            ['🗺️ Niveaux', s.levels == null ? '—' : `${NUAGES ? Math.min(SUMMIT, s.levels - (s.sky || 0)) : s.levels}${nbsp}/${nbsp}${SUMMIT}`],
+            ...(NUAGES && s.levels != null && ((s.sky || 0) > 0 || s.levels - (s.sky || 0) >= SUMMIT)   // 29/11 : après le sommet, ses niveaux au-dessus des nuages
+                ? [['☁️ Nuages', `${s.sky || 0}${nbsp}/${nbsp}${MAX_LEVEL - SUMMIT}`]]
+                : [['🗺️ Niveaux', s.levels == null ? '—' : `${NUAGES ? Math.min(SUMMIT, s.levels - (s.sky || 0)) : s.levels}${nbsp}/${nbsp}${SUMMIT}`]]),
             ['🌋 Record', s.bestStreak == null ? '—' : plural(s.bestStreak, 'jour', 'jours').replace(' ', nbsp)],
             ['⚡ Sprint', s.sprint == null ? '—' : String(s.sprint)],
             ['📅 Semaine', `${friendWeekXp(f, weekStart())}${nbsp}XP`]
@@ -11955,7 +11955,6 @@ function openFriendProfile(f) {
             const b = el('b');
             b.textContent = value;
             t.append(l, b);
-            if (label === '🗺️ Niveaux') skyTileLine(t, s.sky || 0, (s.sky || 0) > 0);   // 29/11 : « ☁️ 20 / 100 » dessous
             tiles.append(t);
         });
         body.append(tiles);
