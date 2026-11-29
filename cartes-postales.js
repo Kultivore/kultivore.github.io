@@ -196,3 +196,21 @@ window.ENC_POST_PH = {
   24261: ["monuments/pc/pc-24261.jpg", 520, 390, "Photo : ernstol · CC BY-SA 3.0 · Wikimedia Commons"],
   24262: ["monuments/pc/pc-24262.jpg", 492, 520, "Photo : Christian Wolf (www.c-w-design.de) · CC BY-SA 3.0 de · Wikimedia Commons"]
 };
+/* 29/11 : photos des monuments « Au-dessus des nuages » (Wikimedia Commons, licences libres) */
+Object.assign(window.ENC_POST_PH, {
+  5089: ["monuments/pc/pc-5089.jpg", 520, 285, "Photo : Antoine Taveneaux · CC BY-SA 3.0 · Wikimedia Commons"],
+  5090: ["monuments/pc/pc-5090.jpg", 520, 346, "Photo : Berthold Werner · CC BY-SA 4.0 · Wikimedia Commons"],
+  5091: ["monuments/pc/pc-5091.jpg", 520, 347, "Photo : Manu25 · CC BY-SA 4.0 · Wikimedia Commons"],
+  5092: ["monuments/pc/pc-5092.jpg", 385, 520, "Photo : P e z i · CC BY-SA 3.0 · Wikimedia Commons", "Notre-Dame de Paris"],
+  5196: ["monuments/pc/pc-5196.jpg", 312, 520, "Photo : Arthur Weidmann · CC BY-SA 4.0 · Wikimedia Commons"],
+  5197: ["monuments/pc/pc-5197.jpg", 520, 390, "Photo : Aliva Sahoo · CC BY-SA 4.0 · Wikimedia Commons"],
+  5198: ["monuments/pc/pc-5198.jpg", 390, 520, "Photo : 29cm from Hong Kong · CC BY-SA 2.0 · Wikimedia Commons"],
+  5199: ["monuments/pc/pc-5199.jpg", 520, 390, "Photo : Andreas Praefcke · CC BY-SA 3.0 · Wikimedia Commons"],
+  5265: ["monuments/pc/pc-5265.jpg", 520, 367, "Photo : Юрий Д.К. · CC BY 4.0 · Wikimedia Commons"],
+  5266: ["monuments/pc/pc-5266.jpg", 347, 520, "Photo : Wikibusters · CC BY-SA 4.0 · Wikimedia Commons"],
+  5267: ["monuments/pc/pc-5267.jpg", 520, 357, "Photo : Mark Fosh · CC BY 2.0 · Wikimedia Commons"],
+  5356: ["monuments/pc/pc-5356.jpg", 520, 347, "Photo : Lynx1211 · CC BY-SA 4.0 · Wikimedia Commons"],
+  5357: ["monuments/pc/pc-5357.jpg", 520, 347, "Photo : NP023 · CC BY-SA 4.0 · Wikimedia Commons"],
+  5358: ["monuments/pc/pc-5358.jpg", 520, 359, "Photo : C.Stadler/Bwag · CC BY-SA 4.0 · Wikimedia Commons"],
+  5451: ["monuments/pc/pc-5451.jpg", 520, 520, "Photo : Wikiemirati · CC BY-SA 4.0 · Wikipédia"]
+});

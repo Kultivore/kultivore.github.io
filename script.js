@@ -4336,16 +4336,23 @@ function skyPassCheck(tries = 0, armed = false) {
     if (!armed) { skyPassTimer = setTimeout(() => skyPassCheck(tries, true), 1000); return; }   // 1 s sur le parcours, rien d'ouvert
     playSkyPass();
 }
+const SKY_PASS_P = 130;   // vh : hauteur du motif de nuages, répété (on peut monter sans fin)
 function skyPassClouds(layer, count, seed) {
+    const P = SKY_PASS_P;
     const box = el('div', `sp-layer sp-l${layer}`);
+    box.style.top = `-${P}vh`;
+    box.style.height = `${2 * P}vh`;
     for (let i = 0; i < count; i++) {
-        const c = el('i');
         const side = layer === 3 ? (i % 2 ? 62 : -22) : ((i * 37 + seed * 17) % 100) - 18;   // devant Kulti : seulement sur les côtés
-        c.style.left = `${side + ((i * 11 + seed) % 14)}%`;
-        c.style.top = `${(i / count) * 250 + ((i * 7 + seed) % 9)}vh`;
-        c.style.width = `${(layer === 3 ? 38 : 30) + ((i * 13 + seed * 5) % 16)}%`;
-        c.style.height = `${(layer === 1 ? 40 : 52) + ((i * 29 + seed) % 24)}px`;
-        box.append(c);
+        const top = (i / count) * P + ((i * 7 + seed) % 9);
+        for (const k of [-1, 0, 1]) {   // 3 copies : le motif se répète sans couture quand on le fait boucler
+            const c = el('i');
+            c.style.left = `${side + ((i * 11 + seed) % 14)}%`;
+            c.style.top = `${top + k * P}vh`;
+            c.style.width = `${(layer === 3 ? 38 : 30) + ((i * 13 + seed * 5) % 16)}%`;
+            c.style.height = `${(layer === 1 ? 40 : 52) + ((i * 29 + seed) % 24)}px`;
+            box.append(c);
+        }
     }
     return box;
 }
@@ -4359,6 +4366,15 @@ async function playSkyPass() {
         placeMapKulti();
         const node = document.querySelector(`.stop[data-level="${target}"] .node`);
         if (node) node.scrollIntoView({ block: 'center' });
+        if (node && !reduced && target === SUMMIT + 1 && !d.done[target]) {   // le 301 a l'air encore fermé : Kulti va l'ouvrir (pas de clignotement)
+            node.dataset.preLock = node.className;
+            node.classList.remove('is-current');
+            node.classList.add('is-locked');
+            const lk = el('span', 'node-lock');
+            lk.textContent = '🔒';
+            lk.dataset.pre = '1';
+            node.append(lk);
+        }
         setTimeout(updateToCurrentBtn, 50);
     };
     if (reduced) { landOnMap(); return; }
@@ -4369,7 +4385,9 @@ async function playSkyPass() {
     ov.setAttribute('role', 'dialog');
     ov.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
     const kb = el('div', 'sp-kulti');
-    const face = mood => kb.replaceChildren(kultiEl(mood, 'kulti-blink', false, 'crown'));
+    const kw = el('div', 'sp-kw');   // l'enveloppe tremble pendant le vol (kb, lui, saute)
+    kb.append(kw);
+    const face = mood => kw.replaceChildren(kultiEl(mood, 'kulti-blink', false, 'crown'));
     face('content');
     const title = el('div', 'sp-title');
     title.textContent = '☁️ Dans la mer de nuages…';
@@ -4383,8 +4401,38 @@ async function playSkyPass() {
     const winP = el('span');
     winP.textContent = `${MAX_LEVEL - SUMMIT} nouveaux niveaux t’attendent.`;
     win.append(winH, winP);
-    ov.append(el('div', 'sp-sky'), el('div', 'sp-fog'), skyPassClouds(1, 10, 3), skyPassClouds(2, 8, 7), kb, skyPassClouds(3, 6, 5), title, dots, hint, win);
+    const layers = [skyPassClouds(1, 10, 3), skyPassClouds(2, 8, 7), skyPassClouds(3, 6, 5)];
+    const FACT = [5, 9, 14];   // vh par « pas » : les nuages proches défilent plus vite
+    const streaks = el('div', 'sp-streaks');   // traits de vitesse, à la fin de la montée
+    const SB = [];
+    for (let i = 0; i < 16; i++) {
+        const s = el('i');
+        s.style.left = `${3 + ((i * 37) % 94)}%`;
+        s.style.height = `${9 + ((i * 7) % 11)}vh`;
+        SB.push((i * 53) % 140);
+        streaks.append(s);
+    }
+    const flash = el('div', 'sp-flash');
+    ov.append(el('div', 'sp-sky'), el('div', 'sp-fog'), layers[0], layers[1], streaks, kb, layers[2], flash, title, dots, hint, win);
     document.body.append(ov);
+    // moteur : u = nombre de « pas » montés ; pendant les tapotements u rejoint goal en douceur, ensuite u avance à la vitesse vel
+    let u = 0, goal = 0, vel = 0, glow = 0.12, mode = 'tap', last = performance.now(), sy = 0, live = true;
+    const frame = t => {
+        if (!live) return;
+        const dt = Math.max(0, Math.min(50, t - last));
+        last = t;
+        if (mode === 'tap') u += (goal - u) * (1 - Math.exp(-dt / 140));
+        else u += vel * dt / 1000;
+        if (!Number.isFinite(u)) u = goal;   // sécurité
+        if (mode === 'out') vel *= Math.exp(-dt / 350);
+        layers.forEach((L, i) => { L.style.transform = `translate3d(0, ${((u * FACT[i]) % SKY_PASS_P).toFixed(2)}vh, 0)`; });
+        sy = (sy + vel * 24 * dt / 1000) % 140;
+        streaks.style.opacity = String(Math.max(0, Math.min(0.9, (vel - 6) / 16)));
+        if (vel > 6) streaks.childNodes.forEach((s, i) => { s.style.transform = `translate3d(0, ${(((SB[i] + sy) % 140) - 20).toFixed(1)}vh, 0)`; });
+        ov.style.setProperty('--spg', glow.toFixed(3));
+        requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
     // 1. l'écran monte tout seul jusqu'à la mer de nuages, qui remplit l'écran
     const sea = document.querySelector('.nuages-divider');
     if (sea) {
@@ -4419,7 +4467,8 @@ async function playSkyPass() {
             if (step >= SKY_PASS_STEPS) return;
             clearTimeout(idle);
             step++;
-            ov.style.setProperty('--sp', String(step));
+            goal = step;
+            glow = 0.12 + step * 0.045;   // la lumière du ciel approche
             dots.children[step - 1].classList.add('is-on');
             jump(320);
             playSound('hop', step);
@@ -4431,25 +4480,70 @@ async function playSkyPass() {
         ov.addEventListener('pointerdown', tap);
         idle = setTimeout(auto, 8000);
     });
-    // 3. les 10 tapotements faits : l'animation reprend la main, Kulti monte de plus en plus vite jusqu'à sortir des nuages
+    // 3. les 10 tapotements faits : l'animation reprend la main. Kulti saute de plus en plus vite, puis s'envole
+    //    (traits de vitesse, souffle qui monte) et file de plus en plus vite jusqu'à sortir des nuages (~5,5 s en tout).
     ov.classList.add('is-rush');
     hint.classList.add('is-gone');
-    const RUSH = [380, 320, 270, 230, 195, 170, 150, 135, 120, 110, 100, 95];
-    for (let i = 0; i < RUSH.length; i++) {
-        ov.style.setProperty('--sp', String(SKY_PASS_STEPS + i + 1));
-        ov.style.setProperty('--rush', `${RUSH[i]}ms`);
-        jump(RUSH[i]);
-        playSound('hop', SKY_PASS_STEPS + i);
-        await wait(RUSH[i]);
-    }
-    // 4. on sort des nuages : le ciel, « Au-dessus des nuages ! »
+    u = goal;
+    mode = 'rush';
+    const RUSH_MS = 5400, V0 = 2.3, VMAX = 36, FLY_AT = 8.5;   // pas par seconde : du rythme des tapotements à plus de 15 fois plus vite
+    const whoosh = dur => {   // souffle qui monte (de plus en plus fort et aigu) pendant le vol
+        if (!state.data.sound) return;
+        try {
+            const ctx = audio(), t = ctx.currentTime, len = Math.ceil(ctx.sampleRate * (dur + 0.4));
+            const buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+            const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+            src.buffer = buf;
+            f.type = 'bandpass';
+            f.Q.value = 0.9;
+            f.frequency.setValueAtTime(350, t);
+            f.frequency.exponentialRampToValueAtTime(3200, t + dur);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(0.18, t + dur * 0.92);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.35);
+            src.connect(f).connect(g).connect(ctx.destination);
+            src.start(t);
+            src.stop(t + dur + 0.4);
+        } catch (e) { /* pas de son disponible */ }
+    };
+    const t0 = performance.now();
+    let hops = 0, nextHop = t0, flying = false;
+    await new Promise(res => {
+        const f = t => {
+            const k = Math.max(0, Math.min(1, (t - t0) / RUSH_MS));   // l'heure de la 1re image peut précéder t0 : sans max(0), vel = NaN et les nuages se figent
+            vel = V0 * Math.pow(VMAX / V0, Math.pow(k, 1.6));
+            glow = Math.min(1, 0.57 + k * 0.5);
+            if (!flying && vel >= FLY_AT) {   // trop vite pour sauter : Kulti s'envole
+                flying = true;
+                kb.classList.remove('is-jump');
+                kb.classList.add('is-fly');
+                whoosh((RUSH_MS - (t - t0)) / 1000 + 0.5);
+            }
+            if (!flying && t >= nextHop) {
+                const ms = Math.round(1000 / vel);
+                jump(ms);
+                playSound('hop', Math.min(22, SKY_PASS_STEPS + hops));
+                hops++;
+                nextHop = t + ms;
+            }
+            if (k < 1) requestAnimationFrame(f); else res();
+        };
+        requestAnimationFrame(f);
+    });
+    await wait(260);   // tout en haut, à pleine vitesse
+    // 4. on sort des nuages : éclair de lumière, le ciel, « Au-dessus des nuages ! »
+    ov.classList.add('is-flash');
+    await wait(230);
+    mode = 'out';
     ov.classList.add('is-out');
     face('fier');
     playSound('unlock');
     landOnMap();
-    await wait(2600);
+    await wait(2700);
     ov.classList.add('is-closing');
     await wait(500);
+    live = false;
     ov.remove();
     skyPassOn = false;
     // 5. Kulti ouvre le niveau 301 (saut sur place, cadenas qui s'envole)
@@ -4483,7 +4577,9 @@ async function playKultiHop(from, to) {
     const node = toStop?.querySelector('.node');
     if (!fromStop || !kb || !node) return;
     // Le niveau a l'air encore fermé pendant l'animation
-    const nodeClass = node.className;
+    const nodeClass = node.dataset.preLock || node.className;   // 29/11 : déjà fermé par la traversée des nuages
+    delete node.dataset.preLock;
+    node.querySelector('.node-lock[data-pre]')?.remove();
     node.classList.remove('is-current');
     node.classList.add('is-locked');
     const lock = el('span', 'node-lock');
