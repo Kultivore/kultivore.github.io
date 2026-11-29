@@ -5933,7 +5933,6 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 @media (prefers-reduced-motion: reduce) { .kcard.is-celeste::after { animation: none; opacity: 0; } }
 /* 29/11 : case large des nuages, sous les 3 cases du Profil (et du profil d'un ami) : libellé à gauche, chiffre à droite, barre dessous */
 .tile.tile-sky-wide { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 7px 14px; }
-.tile-sky-wide .tile-label { color: var(--nuages-ink); }
 .tile-sky-wide > b { font-size: 1rem; }
 .friend-tiles .tile.tile-sky-wide { padding: 6px 12px; }
 .friend-tiles .tile-sky-wide > b { font-size: 1rem; }
