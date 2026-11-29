@@ -14502,8 +14502,16 @@ function initBac() {
 
 /* « Quoi de neuf ? » (2026-11-09 : 10 paliers d'entraînement, texte validé par l'utilisateur, sans la ligne sur la correction).
    NOTES_DAY = date de la dernière annonce (indépendante de PATCH_DAY, qui active encore la mise à jour du 26/10). */
-const NOTES_DAY = '2026-11-24';   // 24/11 : mise à jour 1.1 (avant : 12/11, l'encyclopédie des savoirs)
-const PATCH_NOTES = [
+/* 29/11 : MISE À JOUR 1.3 (V13 = BAC ; le jour de la sortie : V13 = true, avec NUAGES_ON, AV_OUTFITS_ON, QPCT_ON et ESCALES_ON).
+   Sur le site, la ligne des Escales remplace l'ancienne annonce des escales (escNews ne s'affiche plus). */
+const V13 = BAC;
+const NOTES_DAY = V13 ? '2026-11-30' : '2026-11-24';   // 24/11 : mise à jour 1.1 (avant : 12/11, l'encyclopédie des savoirs)
+const PATCH_NOTES = V13 ? [
+    ['☁️', 'Au-dessus des nuages', '100 nouveaux niveaux après le niveau 300, avec de nouvelles questions, de nouvelles paires et frises, et 12 cartes célestes à collectionner.'],
+    ...(!IS_APP ? [['🧳', 'Les Escales', 'Nouvel onglet en haut du Parcours : de petits voyages de 15 niveaux au Japon, en Italie et aux États-Unis. Ton premier billet est offert !']] : []),
+    ['🧩', 'Tes collections d’avatar', 'Dans Mon avatar, l’onglet « Collections » met une collection complète d’un seul tap.'],
+    ['👥', 'Et les autres joueurs ?', 'Après une réponse, découvre quelle part des joueurs l’a trouvée.']
+] : [
     ['🍽️', 'Kulti a de l’appétit', 'De nouveaux titres (Grignoteur, Fin gourmet, Dévoreur de livres, Ogre de culture…) et des petites phrases gourmandes. Ton XP ne change pas, seuls les noms changent.'],
     ...(IS_APP ? [['🎁', 'Des coffres dans les escales', 'Après les niveaux 5, 10 et 15 de chaque escale, un coffre t’offre une collection d’avatar du pays. Escale déjà finie ? Tes coffres t’attendent.'],
         ['🔔', 'Un petit rappel', 'Si tu le veux, Kultivore te prévient le soir quand ta série est en danger, et quand tes gouttes sont pleines.']] : []),

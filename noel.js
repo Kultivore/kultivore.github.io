@@ -36,10 +36,14 @@ function showNoelFact(badge) {
     const top = r.bottom + 10 + bubble.offsetHeight < window.innerHeight - 90 ? r.bottom + 10 : r.top - 10 - bubble.offsetHeight;
     bubble.style.top = `${Math.max(70, top)}px`;
 }
-/** Neige qui tombe (rien si « réduire les animations »). */
+/** Neige qui tombe (rien si « réduire les animations »). 29/11 (choix de l'utilisateur) : SEULEMENT pendant la Semaine de Noël
+    (21 → 27 décembre) ; le reste du mois, le décor, le calendrier et le bonnet de Kulti restent, sans neige. */
+const NOEL_SNOW_FROM = `${NOEL_YEAR}-12-21`, NOEL_SNOW_TO = `${NOEL_YEAR}-12-27`;
 function noelSnow() {
     let box = document.getElementById('noelSnow');
-    const on = document.body.classList.contains('deco-noel') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const day = noelDayKey();
+    const on = document.body.classList.contains('deco-noel') && day >= NOEL_SNOW_FROM && day <= NOEL_SNOW_TO
+        && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (!on) { if (box) box.remove(); return; }
     if (box) return;
     box = el('div', 'noel-snow');
@@ -733,4 +737,5 @@ document.addEventListener('DOMContentLoaded', () => {
     $('closeAdventBtn').addEventListener('click', () => { $('adventModal').hidden = true; });
     $('adventModal').addEventListener('click', e => { if (e.target === $('adventModal')) $('adventModal').hidden = true; });
     setTimeout(() => { noelSnow(); renderBoostChip(); }, 500);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) noelSnow(); });   // appli laissée ouverte du 20 au 21 décembre
 });

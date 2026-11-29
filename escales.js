@@ -1024,6 +1024,7 @@ const ESC_PATCH_NOTES = [
 function escNews() {
     const d = state.data;
     if (!ESCALES_ON || d.escNews || !d.onboarded || !d.tourDone) return;
+    if (typeof V13 !== 'undefined' && V13) { d.escNews = todayKey(); return; }   // 29/11 : la 1.3 annonce les escales dans son « Quoi de neuf ? »
     const oldPlayer = Object.keys(d.activeDays || {}).some(k => k < ESC_NEWS_DAY);
     if (!oldPlayer) { d.escNews = todayKey(); saveData(); return; }   // nouveau joueur : le tutoriel lui montre les Escales
     if (document.querySelector('.modal-overlay:not([hidden]), .tour:not([hidden])') || !$('studyScreen').hidden) { setTimeout(escNews, 4000); return; }
