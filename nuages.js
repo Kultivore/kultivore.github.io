@@ -13,7 +13,7 @@
    - SKY_CARDS : 12 cartes célestes, toutes gagnées dans les coffres des nuages (310, 320… 390 ; les 3 dernières au 400).
    ============================================================ */
 
-const NUAGES_ON = (() => { try { return new URLSearchParams(location.search).get('bac') === '1'; } catch (err) { return false; } })();
+const NUAGES_ON = true;   // 1.3 (29/11) : pour tous (avant : seulement ?bac=1)
 const NUAGES_FROM = 301;
 
 const NUAGES_LEVEL_NAMES = ["Mer de nuages", "Premier envol", "Brume légère", "Percée", "Ciel ouvert", "Plein ciel", "Air pur", "Vent d’altitude", "Courants d’air", "Haut perché", "Envolée", "Sur un nuage", "Cumulus", "Tête en l’air", "Cerf-volant", "Montgolfière", "Planeur", "Vol plané", "Ailes déployées", "Rose des vents", "Arc-en-ciel", "Grand azur", "Ciel limpide", "Ciel immense", "Jet-stream", "Sillage blanc", "Vol d’aigle", "Ciel sans fin", "Altitude de croisière", "Couloir aérien", "Mur du son", "Bout du monde", "Ciel de traîne", "Hublot", "Mi-ciel", "Lumière dorée", "Heure dorée", "Ciel d’or", "Soleil bas", "Ciel de feu", "Rayon vert", "Crépuscule", "Entre chien et loup", "Première étoile", "Ciel mauve", "Lune montante", "Nuit tombante", "Étoile du berger", "Clair de lune", "Voie lactée", "Constellations", "Pluie d’étoiles", "Étoiles filantes", "Nuit étoilée", "Ciel d’encre", "Aurore boréale", "Ciel polaire", "Stratosphère", "Haute atmosphère", "Silence du ciel", "Orbite basse", "Satellites", "Poussière d’étoiles", "Comète", "Frontière du ciel", "Ligne de Kármán", "Seuil des étoiles", "Avant les étoiles", "Le toit du ciel", "Aux portes des étoiles"];

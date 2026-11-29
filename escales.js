@@ -15,7 +15,7 @@
    Sauvegarde : data.escales = { <id> : { open: jour, done: { n: jour }, stamp: jour } }.
    ============================================================ */
 // 18/11 : aussi dans l'APPLI Android (testeurs), pas encore sur le site
-const ESCALES_ON = BAC || (typeof IS_APP !== 'undefined' && IS_APP);
+const ESCALES_ON = true;   // 1.3 (29/11) : aussi sur le site (avant : bac à sable et appli seulement)
 const ESCALES = [
     { id: 'japon', name: 'Japon', at: 'au Japon', icon: '🗾', flag: '🇯🇵', hat: 'japon', cls: 'esc-japon', blurb: 'Mont Fuji, sushis, mangas, samouraïs…',
       stages: ['Premiers pas', 'Tokyo · pop culture', 'Kyoto · traditions'], decor: ['🌸', '⛩️', '🍣', '🗻', '🎎', '🍵', '🏯', '🎏', '🍜', '🦌'],
