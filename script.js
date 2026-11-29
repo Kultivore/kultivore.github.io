@@ -1914,6 +1914,7 @@ async function checkStreakDanger(demo = null) {
     // `demo` (lien « ?demo=gel » ou « ?demo=gel-ok ») : faux chiffres, rien n'est enregistré ni acheté
     const data = demo ? { ...state.data, ...demo, inv: { ...state.data.inv, freeze: demo.freeze } } : state.data;
     if (!demo && (!data.onboarded || data.streak < 2 || data.streakWarnDay === todayKey() || !$('tour').hidden)) return;
+    if (!demo && document.getElementById('skyPass')) { setTimeout(() => checkStreakDanger(), 3000); return; }   // 29/11 : après la traversée des nuages
     const missed = demo ? demo.missed : missedDays();
     if (missed <= 0 || missed === Infinity) return;
     const item = SHOP.find(i => i.id === 'freeze');
@@ -4333,6 +4334,7 @@ function skyPassCheck(tries = 0, armed = false) {
         if (tries < 400) skyPassTimer = setTimeout(() => skyPassCheck(tries + 1), 700);
         return;
     }
+    if (performance.now() < 4500) { skyPassTimer = setTimeout(() => skyPassCheck(tries), 4600 - performance.now()); return; }   // les fenêtres d'accueil (Quoi de neuf ?, série en danger…) passent d'abord
     if (!armed) { skyPassTimer = setTimeout(() => skyPassCheck(tries, true), 1000); return; }   // 1 s sur le parcours, rien d'ouvert
     playSkyPass();
 }
@@ -10250,7 +10252,7 @@ function refreshLostUi() {
 function lostNotice(tries = 0) {
     if (!accountLost()) return;
     try { if (localStorage.getItem('kultivo_lost_told')) return; } catch (err) { return; }
-    const busy = !state.data.onboarded || !$('studyScreen').hidden || document.querySelector('.modal-overlay:not([hidden]), #tour:not([hidden]), #streakAnim:not([hidden])');
+    const busy = !state.data.onboarded || !$('studyScreen').hidden || document.querySelector('#skyPass, .modal-overlay:not([hidden]), #tour:not([hidden]), #streakAnim:not([hidden])');
     if (busy) { if (tries < 40) setTimeout(() => lostNotice(tries + 1), 3000); return; }
     try { localStorage.setItem('kultivo_lost_told', '1'); } catch (err) { /* tant pis */ }
     askConfirm({
@@ -14368,7 +14370,7 @@ function movedNotice(tries = 0) {
     let pending = false;
     try { pending = localStorage.getItem('kultivo_pwa_notice2') === '1' && !localStorage.getItem('kultivo_pwa_seen2'); } catch (err) { return; }
     if (!pending) return;
-    const busy = !state.data.onboarded || !$('studyScreen').hidden || document.querySelector('.modal-overlay:not([hidden]), #tour:not([hidden]), #streakAnim:not([hidden])');
+    const busy = !state.data.onboarded || !$('studyScreen').hidden || document.querySelector('#skyPass, .modal-overlay:not([hidden]), #tour:not([hidden]), #streakAnim:not([hidden])');
     if (busy) { if (tries < 40) setTimeout(() => movedNotice(tries + 1), 3000); return; }
     try { localStorage.setItem('kultivo_pwa_seen2', '1'); localStorage.removeItem('kultivo_pwa_notice2'); } catch (err) { /* tant pis */ }
     askConfirm({
@@ -14509,7 +14511,7 @@ const NOTES_DAY = V13 ? '2026-11-30' : '2026-11-24';   // 24/11 : mise à jour 1
 const PATCH_NOTES = V13 ? [
     ['☁️', 'Au-dessus des nuages', '100 nouveaux niveaux après le niveau 300, avec de nouvelles questions, de nouvelles paires et frises, et 12 cartes célestes à collectionner.'],
     ...(!IS_APP ? [['🧳', 'Les Escales', 'Nouvel onglet en haut du Parcours : de petits voyages de 15 niveaux au Japon, en Italie et aux États-Unis. Ton premier billet est offert !']] : []),
-    ['🧩', 'Tes collections d’avatar', 'Dans Mon avatar, l’onglet « Collections » met une collection complète d’un seul tap.'],
+    ['🧩', 'Tes collections d’avatar', 'Dans Mon avatar, l’onglet « Collections » met une collection complète d’un seul tap.'],
     ['👥', 'Et les autres joueurs ?', 'Après une réponse, découvre quelle part des joueurs l’a trouvée.']
 ] : [
     ['🍽️', 'Kulti a de l’appétit', 'De nouveaux titres (Grignoteur, Fin gourmet, Dévoreur de livres, Ogre de culture…) et des petites phrases gourmandes. Ton XP ne change pas, seuls les noms changent.'],
@@ -14524,7 +14526,7 @@ function maybeShowPatchNotes() {
     if ((d.patchSeen === NOTES_DAY && !demoLundi) || !d.onboarded) return;
     const oldPlayer = demoLundi || Object.keys(d.activeDays || {}).some(k => k < NOTES_DAY);
     if (!oldPlayer) { d.patchSeen = NOTES_DAY; saveData(); return; }   // nouveau joueur : rien à annoncer
-    if (document.querySelector('.modal-overlay:not([hidden]), .tour:not([hidden])') || !$('studyScreen').hidden) {
+    if (document.querySelector('#skyPass, .modal-overlay:not([hidden]), .tour:not([hidden])') || !$('studyScreen').hidden) {
         setTimeout(maybeShowPatchNotes, 3000);   // une autre fenêtre est ouverte : on réessaie plus tard
         return;
     }
