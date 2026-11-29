@@ -5932,10 +5932,20 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 }
 @media (prefers-reduced-motion: reduce) { .kcard.is-celeste::after { animation: none; opacity: 0; } }
 /* 29/11 : case large des nuages, sous les 3 cases du Profil (et du profil d'un ami) : libellé à gauche, chiffre à droite, barre dessous */
-.tile.tile-sky-wide { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; row-gap: 6px; text-align: left; padding: 10px 14px; }
+.tile.tile-sky-wide { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 7px 14px; }
 .tile-sky-wide .tile-label { color: var(--nuages-ink); }
-.tile-sky-wide > b { font-size: 1.1rem; }
-.tile-sky-bar { grid-column: 1 / -1; display: block; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--nuages-ink) 18%, transparent); overflow: hidden; }
-.tile-sky-bar b { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8cc4ff, #3d8bff); }
-.friend-tiles .tile.tile-sky-wide { padding: 8px 12px; }
+.tile-sky-wide > b { font-size: 1rem; }
+.friend-tiles .tile.tile-sky-wide { padding: 6px 12px; }
 .friend-tiles .tile-sky-wide > b { font-size: 1rem; }
+/* 29/11 : mode sombre : liseré lumineux sur la mer de nuages (lueur à l'horizon + bord du haut des nuages éclairé, comme au clair de lune),
+   pour mieux voir le passage du parcours aux nuages sans changer la couleur du ciel */
+:root[data-theme="dark"] .nuages-divider::before { content: ''; position: absolute; left: -6%; right: -6%; top: -26px; height: 64px; pointer-events: none;
+    background: radial-gradient(ellipse 62% 100% at 50% 72%, rgba(125, 180, 255, 0.30), transparent 72%); }
+:root[data-theme="dark"] .nuages-clouds i { box-shadow: inset 0 3px 0 rgba(165, 205, 255, 0.42), 0 6px 0 var(--nuages-cloud2); }
+:root[data-theme="dark"] .nuages-clouds i:nth-child(-n+5) { box-shadow: inset 0 3px 0 rgba(165, 205, 255, 0.5); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .nuages-divider::before { content: ''; position: absolute; left: -6%; right: -6%; top: -26px; height: 64px; pointer-events: none;
+    background: radial-gradient(ellipse 62% 100% at 50% 72%, rgba(125, 180, 255, 0.30), transparent 72%); }
+    :root:not([data-theme="light"]) .nuages-clouds i { box-shadow: inset 0 3px 0 rgba(165, 205, 255, 0.42), 0 6px 0 var(--nuages-cloud2); }
+    :root:not([data-theme="light"]) .nuages-clouds i:nth-child(-n+5) { box-shadow: inset 0 3px 0 rgba(165, 205, 255, 0.5); }
+}

@@ -11881,7 +11881,7 @@ function levelSplit(done) {
     const sky = keys.filter(n => n > SUMMIT).length;
     return { parcours: keys.length - sky, sky };
 }
-/** 29/11 : case large « ☁️ Au-dessus des nuages · 19 / 100 » + barre, sur toute la largeur sous les cases (après le sommet). */
+/** 29/11 : bandeau fin « ☁️ Au-dessus des nuages · 19 / 100 », sur toute la largeur sous les cases (après le sommet). */
 function skyWideTile(grid, sky, show) {
     let t = grid.querySelector('.tile-sky-wide');
     if (!show) { if (t) t.remove(); return; }
@@ -11890,14 +11890,10 @@ function skyWideTile(grid, sky, show) {
         t = el('div', 'tile tile-sky-wide');
         const l = el('span', 'tile-label');
         l.textContent = '☁️ Au-dessus des nuages';
-        const b = el('b');
-        const bar = el('i', 'tile-sky-bar');
-        bar.append(el('b'));
-        t.append(l, b, bar);
+        t.append(l, el('b'));
         grid.append(t);
     }
     t.querySelector(':scope > b').textContent = `${sky}\u00a0/\u00a0${total}`;
-    t.querySelector('.tile-sky-bar b').style.width = `${Math.round(sky / total * 100)}%`;
 }
 function profileSummary() {
     const d = state.data;
