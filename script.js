@@ -4863,10 +4863,10 @@ function showRecapSlide(i) {
     sl.append(h);
     if (s.node) sl.append(s.node());
     if (s.p) { const p = el('p'); p.textContent = s.p; sl.append(p); }
-    if (RECAP_SHARE && recapIdx === recapSlides.length - 1 && recapMonth !== 'nuages') {
+    if (RECAP_SHARE && recapIdx === recapSlides.length - 1) {
         const share = el('button', 'btn recap-share-btn');
         share.type = 'button';
-        share.textContent = recapMonth === 'parcours' ? '📤 Partager mon parcours' : '📤 Partager mon mois';
+        share.textContent = recapMonth === 'parcours' ? '📤 Partager mon parcours' : recapMonth === 'nuages' ? '📤 Partager mon ciel' : '📤 Partager mon mois';
         share.addEventListener('click', e => { e.stopPropagation(); openRecapShare(recapMonth); });
         sl.append(share);
     }
@@ -4970,10 +4970,8 @@ function parcoursRecapSlides() {
 }
 /* 29/11 : récap « Au-dessus des nuages » (après la fête du niveau 400, et pour toujours dans Records) : les 100 niveaux du ciel,
    avec les vrais chiffres des questions des nuages (ids 5000+). Pas de bouton de partage (l'image est faite pour le parcours). */
-function skyRecapSlides() {
+function skyRecap() {
     const d = state.data;
-    const fmt = n => n.toLocaleString('fr-FR');
-    const icon = th => (THEME_DECOR.find(t => t.theme === th) || {}).icon || '⭐';
     let tries = 0, right = 0, seen = 0, resisted = null;
     const byTheme = {};
     for (const q of NUAGES_QUESTIONS) {
@@ -4996,6 +4994,13 @@ function skyRecapSlides() {
     const owned = SKY_CARDS.filter(c => d.cards[c.id]).length;
     const badges = NUAGES_BADGES.filter(b => d.badges[b.id]).length;
     const themes = Object.values(byTheme).filter(t => t.tries >= 3).map(t => ({ ...t, rate: Math.round(t.right / t.tries * 100) })).sort((a, b) => b.rate - a.rate);
+    return { tries, right, seen, resisted, rate, start, end, span, owned, badges, themes };
+}
+function skyRecapSlides() {
+    const d = state.data;
+    const fmt = n => n.toLocaleString('fr-FR');
+    const icon = th => (THEME_DECOR.find(t => t.theme === th) || {}).icon || '⭐';
+    const { tries, seen, resisted, rate, start, end, span, owned, badges, themes } = skyRecap();
     const SKY = 'linear-gradient(180deg,#5fa9f5,#2a6dc4)';
     const slides = [{ bg: SKY, face: 'fier', crown: true, h: 'Au-dessus des nuages', p: `Du niveau ${SUMMIT + 1} au niveau ${MAX_LEVEL}. On revoit ces 100 niveaux ensemble ?` }];
     slides.push({ bg: 'linear-gradient(160deg,#38bdf8,#0369a1)', big: plural(span, 'jour', 'jours'), h: 'dans les nuages',
@@ -5065,9 +5070,11 @@ const RECAP_SHARE = true;   // ouvert à tous le 27/10 (essayé dans le bac à s
 const GAME_URL = 'https://kultivore.github.io/';   // 19/11 : nouvelle adresse (avant : aymericchevailler45-pixel.github.io/Kultivo/)
 const loadImg = src => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; });
 async function drawRecapImage(m) {
+    const S = m === 'nuages';   // 29/11 : récap des nuages (niveaux 301 à 400)
     const P = m === 'parcours';   // récap du parcours (10/11)
-    const r = P ? null : monthRecap(m);
+    const r = P || S ? null : monthRecap(m);
     const rp = P ? parcoursRecap() : null;
+    const rs = S ? skyRecap() : null;
     const W = 1080, H = 1920;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
@@ -5075,8 +5082,17 @@ async function drawRecapImage(m) {
     try { await document.fonts.load('900 80px Nunito'); await document.fonts.load('800 40px Nunito'); } catch (err) { /* police par défaut */ }
     const font = (w, px) => `${w} ${px}px KCoin, Nunito, "Segoe UI", Roboto, sans-serif`;
     const grad = g.createLinearGradient(0, 0, W * 0.4, H);
-    grad.addColorStop(0, '#8b5cf6'); grad.addColorStop(1, '#ec4899');
+    if (S) { grad.addColorStop(0, '#7cc0ff'); grad.addColorStop(0.45, '#3f8ee2'); grad.addColorStop(1, '#2a6dc4'); }
+    else { grad.addColorStop(0, '#8b5cf6'); grad.addColorStop(1, '#ec4899'); }
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    if (S) {   // quelques nuages blancs, derrière tout le reste
+        g.fillStyle = 'rgba(255,255,255,0.22)';
+        [[120, 640, 1], [960, 560, 0.8], [180, 1620, 1.2], [930, 1700, 1]].forEach(([cx, cy, k]) => {
+            [[0, 0, 150, 60], [-110, 22, 100, 46], [115, 18, 110, 50], [20, -45, 95, 55]].forEach(([dx, dy, rx, ry]) => {
+                g.beginPath(); g.ellipse(cx + dx * k, cy + dy * k, rx * k, ry * k, 0, 0, Math.PI * 2); g.fill();
+            });
+        });
+    }
     // petits points en fond
     g.fillStyle = 'rgba(255,255,255,0.08)';
     for (let y = 30; y < H; y += 60) for (let x = (y / 60) % 2 ? 60 : 30; x < W; x += 60) { g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); }
@@ -5102,16 +5118,16 @@ async function drawRecapImage(m) {
     g.textAlign = 'center';
     g.font = font(800, 54);
     g.fillStyle = 'rgba(255,255,255,0.85)';
-    g.fillText(P ? 'Mon parcours' : 'Mon mois', W / 2, 330);
+    g.fillText(S ? 'Au-dessus des nuages' : P ? 'Mon parcours' : 'Mon mois', W / 2, 330);
     g.fillStyle = '#fff';
     g.font = font(900, 110);
-    g.fillText(P ? 'Sommet atteint !' : monthOf(m), W / 2, 450);
+    g.fillText(S ? 'Ciel conquis !' : P ? 'Sommet atteint !' : monthOf(m), W / 2, 450);
     // Kulti fier
     try {
         const svg = kultiSVG('fier').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="420" ');
         const k = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
         g.drawImage(k, W / 2 - 210, 480, 420, 420);
-        if (P && KULTI_HATS.crown) {   // Kulti couronné
+        if ((P || S) && KULTI_HATS.crown) {   // Kulti couronné
             const hat = KULTI_HATS.crown.replace(/<svg [^>]*>/, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="420" height="420" style="overflow:visible">');
             const hi = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(hat));
             g.drawImage(hi, W / 2 - 210, 480, 420, 420);
@@ -5121,7 +5137,15 @@ async function drawRecapImage(m) {
     const fmt = n => n.toLocaleString('fr-FR');
     const themeIcon = r && r.theme ? (THEME_DECOR.find(t => t.theme === r.theme[0]) || {}).icon || '⭐' : '';
     const best = P && rp.themes[0];
-    const cells = P ? [
+    const bestS = S && rs.themes[0];
+    const cells = S ? [
+        ['☁️', fmt(MAX_LEVEL - SUMMIT), 'niveaux dans le ciel'],
+        ['❓', fmt(rs.tries), rs.tries > 1 ? 'réponses là-haut' : 'réponse là-haut'],
+        ['✅', rs.tries ? `${rs.rate} %` : '—', 'de bonnes réponses'],
+        ['🌠', `${rs.owned} / ${SKY_CARDS.length}`, 'cartes célestes'],
+        [bestS ? (THEME_DECOR.find(t => t.theme === bestS.theme) || {}).icon || '🎯' : '🎯', bestS ? bestS.theme : '—', 'mon thème star'],
+        ['📅', fmt(rs.span), rs.span > 1 ? 'jours dans les nuages' : 'jour dans les nuages']
+    ] : P ? [
         ['🏔️', fmt(SUMMIT), 'niveaux'],
         ['❓', fmt(rp.tries), 'questions'],
         ['✅', rp.tries ? `${Math.round(rp.right / rp.tries * 100)} %` : '—', 'de bonnes réponses'],
@@ -5159,7 +5183,7 @@ async function drawRecapImage(m) {
     if (pseudo) g.fillText(`@${pseudo}`, W / 2, 1764);
     const sy = pseudo ? 1830 : 1806;
     g.font = font(900, 46);
-    const sign = 'ultivo · joue avec moi !';
+    const sign = 'ultivore · joue avec moi !';   // 29/11 : le nom du jeu depuis le 19/11
     const kw = 182 * 0.2, sw = g.measureText(sign).width, sx = W / 2 - (kw + 4 + sw) / 2;
     g.save();
     g.translate(sx, sy - 188 * 0.2 + 2);
@@ -5194,9 +5218,9 @@ async function openRecapShare(m) {
 }
 async function shareRecapImage(m) {
     if (!recapShareBlob) return;
-    const name = m === 'parcours' ? 'kultivore-parcours.png' : `kultivore-${monthName(m)}.png`;
+    const name = m === 'nuages' ? 'kultivore-nuages.png' : m === 'parcours' ? 'kultivore-parcours.png' : `kultivore-${monthName(m)}.png`;
     const file = new File([recapShareBlob], name, { type: 'image/png' });
-    const text = m === 'parcours' ? `J’ai terminé les ${SUMMIT} niveaux de Kultivore 🏔️ À toi de jouer : ${GAME_URL}` : `Mon mois ${monthOf(m)} sur Kultivore 🧠 À toi de jouer : ${GAME_URL}`;
+    const text = m === 'nuages' ? `J’ai conquis le ciel de Kultivore : les ${MAX_LEVEL} niveaux ☁️ À toi de jouer : ${GAME_URL}` : m === 'parcours' ? `J’ai terminé les ${SUMMIT} niveaux de Kultivore 🏔️ À toi de jouer : ${GAME_URL}` : `Mon mois ${monthOf(m)} sur Kultivore 🧠 À toi de jouer : ${GAME_URL}`;
     try {
         if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
     } catch (err) {
