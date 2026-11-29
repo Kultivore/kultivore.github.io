@@ -5954,3 +5954,54 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
     background: radial-gradient(ellipse 62% 100% at 50% 72%, rgba(255, 232, 160, 0.55), transparent 72%); }
 :root .nuages-clouds i { box-shadow: inset 0 -8px 0 rgba(150, 182, 225, 0.32), 0 6px 0 var(--nuages-cloud2); }
 :root .nuages-clouds i:nth-child(-n+5) { box-shadow: inset 0 -6px 0 rgba(150, 182, 225, 0.28); }
+/* 29/11 : la traversée des nuages (calque plein écran, au-dessus de tout, impossible à passer) */
+:root { --sp-fog: #e9f2fd; --sp-fog2: #f7fbff; --sp-cloud: #ffffff; --sp-cloud-back: #dce8f7; --sp-under: rgba(150, 182, 225, 0.35); --sp-rim: transparent;
+    --sp-sky: linear-gradient(180deg, #8fc3ff 0%, #c4dcf8 100%); --sp-glow: rgba(255, 232, 160, 0.7); --sp-ink: #2a4f8f; }
+:root[data-theme="dark"] { --sp-fog: #1f2b4d; --sp-fog2: #26345a; --sp-cloud: #2c3858; --sp-cloud-back: #24304d; --sp-under: rgba(0, 0, 0, 0.2); --sp-rim: rgba(165, 205, 255, 0.42);
+    --sp-sky: linear-gradient(180deg, #121c3c 0%, #1b2b54 100%); --sp-glow: rgba(125, 180, 255, 0.45); --sp-ink: #d6e6ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sp-fog: #1f2b4d; --sp-fog2: #26345a; --sp-cloud: #2c3858; --sp-cloud-back: #24304d; --sp-under: rgba(0, 0, 0, 0.2);
+    --sp-rim: rgba(165, 205, 255, 0.42); --sp-sky: linear-gradient(180deg, #121c3c 0%, #1b2b54 100%); --sp-glow: rgba(125, 180, 255, 0.45); --sp-ink: #d6e6ff; } }
+.sky-pass { position: fixed; inset: 0; z-index: 320; overflow: hidden; touch-action: none; user-select: none; color: var(--sp-ink); --sp: 0; }
+.sky-pass > * { position: absolute; }
+.sp-sky { inset: 0; background: var(--sp-sky); opacity: 0; transition: opacity 0.7s; }
+.sky-pass.is-fog .sp-sky { opacity: 1; }   /* le ciel attend sous le brouillard : à la sortie, on ne voit jamais le parcours en transparence */
+.sp-sky::after { content: ''; position: absolute; left: -20%; right: -20%; top: 18%; height: 46%; background: radial-gradient(ellipse 55% 60% at 50% 50%, var(--sp-glow), transparent 70%); }
+.sp-fog { inset: 0; background: linear-gradient(180deg, var(--sp-fog2), var(--sp-fog)); opacity: 0; transition: opacity 0.7s; }
+.sky-pass.is-fog .sp-fog { opacity: 1; }
+.sp-fog::after { content: ''; position: absolute; left: -20%; right: -20%; top: -30%; height: 70%; background: radial-gradient(ellipse 60% 60% at 50% 30%, var(--sp-glow), transparent 70%); opacity: calc(var(--sp) * 0.22); transition: opacity 0.6s; }   /* la lumière du ciel approche */
+.sp-layer { left: 0; right: 0; top: -150vh; height: 250vh; opacity: 0; transition: opacity 0.7s, transform 0.55s cubic-bezier(0.3, 0.7, 0.4, 1); }
+.sky-pass.is-fog .sp-layer { opacity: 1; }
+.sp-l1 { transform: translateY(calc(var(--sp) * 5vh)); }
+.sp-l2 { transform: translateY(calc(var(--sp) * 9vh)); }
+.sp-l3 { transform: translateY(calc(var(--sp) * 14vh)); }
+.sky-pass.is-rush .sp-layer { transition: opacity 0.7s, transform var(--rush, 200ms) linear; }   /* la fin de la montée : de plus en plus vite */
+.sp-layer i { position: absolute; border-radius: 999px; background: var(--sp-cloud); box-shadow: inset 0 -9px 0 var(--sp-under); }
+.sp-layer i::before, .sp-layer i::after { content: ''; position: absolute; border-radius: 50%; background: inherit; box-shadow: inset 0 3px 0 var(--sp-rim); }
+.sp-layer i::before { width: 52%; aspect-ratio: 1; left: 12%; bottom: 30%; }
+.sp-layer i::after { width: 38%; aspect-ratio: 1; right: 12%; bottom: 34%; }   /* nuages en « choux-fleurs » : une base + deux bosses */
+.sp-l1 i { background: var(--sp-cloud-back); }
+.sp-kulti { left: 50%; top: 50%; width: 104px; height: 104px; margin: -52px 0 0 -52px; opacity: 0; transform: scale(0.6); transition: opacity 0.4s, transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.sp-kulti .kulti { width: 100%; height: 100%; }
+.sky-pass.is-ready .sp-kulti { opacity: 1; transform: none; }
+.sp-kulti.is-jump { animation: spJump var(--jump, 320ms) cubic-bezier(0.3, 0.7, 0.4, 1); }
+@keyframes spJump { 0% { transform: none; } 45% { transform: translateY(-46px); } 80% { transform: translateY(3px) scale(1.06, 0.94); } 100% { transform: none; } }
+.sp-title { left: 16px; right: 16px; top: max(14vh, 70px); z-index: 2; text-shadow: 0 0 12px var(--sp-fog2), 0 0 4px var(--sp-fog2); text-align: center; font-weight: 900; font-size: 1.35rem; opacity: 0; transform: translateY(-10px); transition: opacity 0.5s, transform 0.5s; }
+.sp-dots { left: 0; right: 0; top: calc(max(14vh, 70px) + 44px); display: flex; justify-content: center; gap: 6px; z-index: 2; opacity: 0; transition: opacity 0.5s; }
+.sp-dots i { width: 11px; height: 11px; border-radius: 50%; background: color-mix(in srgb, var(--sp-ink) 22%, transparent); transition: background 0.3s, transform 0.3s; }
+.sp-dots i.is-on { background: #3d8bff; transform: scale(1.2); }
+.sp-hint { left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 32px); bottom: max(12vh, 70px); padding: 8px 16px; border-radius: 999px; background: color-mix(in srgb, var(--sp-fog2) 88%, transparent); text-align: center; z-index: 2; font-weight: 900; font-size: 1.15rem; opacity: 0; transition: opacity 0.5s, font-size 0.4s; }
+.sp-hint.is-small { font-size: 0.95rem; }
+.sp-finger { display: inline-block; animation: spFinger 1.2s ease-in-out infinite; }
+@keyframes spFinger { 0%, 100% { transform: translateY(6px); } 50% { transform: translateY(-8px); } }
+.sky-pass.is-ready .sp-title, .sky-pass.is-ready .sp-dots, .sky-pass.is-ready .sp-hint { opacity: 1; transform: none; }
+.sp-win { left: 16px; right: 16px; top: max(16vh, 80px); display: flex; flex-direction: column; gap: 6px; text-align: center; opacity: 0; transform: scale(0.7); transition: opacity 0.5s 0.5s, transform 0.5s 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.sp-win b { font-size: 1.7rem; font-weight: 900; }
+.sp-win span { font-weight: 800; opacity: 0.85; }
+.sky-pass.is-out .sp-title, .sky-pass.is-out .sp-dots, .sky-pass.is-out .sp-hint { opacity: 0; transition-delay: 0s; }
+.sky-pass.is-out .sp-fog { opacity: 0; transition: opacity 0.9s; }
+.sky-pass.is-out .sp-sky { opacity: 1; }
+.sky-pass.is-out .sp-layer { opacity: 0; transform: translateY(110vh); transition: opacity 0.9s, transform 0.9s ease-in; }
+.sky-pass.is-out .sp-kulti { transform: translateY(-10px) scale(1.15); }
+.sky-pass.is-out .sp-win { opacity: 1; transform: none; }
+.sky-pass.is-closing { opacity: 0; transition: opacity 0.5s; }
+.sp-hint.is-gone { opacity: 0 !important; }

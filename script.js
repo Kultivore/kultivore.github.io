@@ -4162,6 +4162,7 @@ let mapBuiltSig = '';
 let mapFocusN = 0;
 const mapSig = () => `${todayKey()}|${MAX_LEVEL}|${state.data.unlocked}|${currentEvent()?.id || ''}|${noelHat ? noelHat() : ''}`;
 function mapReuse() {
+    if (skyPassPending()) mapFocusLevel = SUMMIT;   // 29/11 : la traversée des nuages part du 300
     $('placementBtn').hidden = !canTakePlacement();
     renderMapFriends();
     placeMapKulti();
@@ -4173,9 +4174,11 @@ function mapReuse() {
     setTimeout(updateToCurrentBtn, 50);
     if (!state.data.tipChest && readyChests().length) maybeShowChestTip();
     else if (!state.data.tipReviews && currentReviewsLabel()) maybeShowReviewsTip();
+    skyPassCheck();
 }
 function renderMap(opts = {}) {
     if (opts.reuse && !mapDirty && mapBuiltSig === mapSig() && $('mapPath').children.length) { mapReuse(); return; }
+    if (skyPassPending()) mapFocusLevel = SUMMIT;   // 29/11 : la traversée des nuages part du 300
     $('placementBtn').hidden = !canTakePlacement();
     const list = $('mapPath');
     list.replaceChildren();
@@ -4258,6 +4261,7 @@ function renderMap(opts = {}) {
     setTimeout(updateToCurrentBtn, 50);
     if (!state.data.tipChest && readyChests().length) maybeShowChestTip();
     else if (!state.data.tipReviews && currentReviewsLabel()) maybeShowReviewsTip();
+    skyPassCheck();   // 29/11 : la traversée des nuages, si elle attend
 }
 
 /* ---------- 2 · Kulti sur le parcours (2026-10-27) ----------
@@ -4269,7 +4273,7 @@ const kultiSleepy = () => new Date().getHours() >= 20 && state.data.lastDay !== 
 function placeMapKulti() {
     document.querySelectorAll('.map-kulti').forEach(k => k.remove());
     document.querySelectorAll('.stop.has-kulti-right').forEach(s => s.classList.remove('has-kulti-right'));
-    const n = Math.min(state.data.unlocked, MAX_LEVEL);
+    const n = skyPassPending() ? SUMMIT : Math.min(state.data.unlocked, MAX_LEVEL);   // 29/11 : avant la traversée des nuages, Kulti attend au 300
     const stop = document.querySelector(`.stop[data-level="${n}"]`);
     if (!stop) return;
     const right = (parseFloat(stop.style.getPropertyValue('--x')) || 0) <= 0;   // niveau à gauche (ou au milieu) → Kulti à droite
@@ -4303,17 +4307,167 @@ function placeMapKulti() {
     if (right) stop.classList.add('has-kulti-right');
     stop.append(btn);
 }
+/* ---------- La traversée des nuages (29/11, idée de l'utilisateur) ----------
+   UNE fois, quand le niveau 300 est fait : après la fête du sommet et son récap (ou, pour ceux qui l'avaient déjà fini, à la
+   1re ouverture du parcours après la mise à jour). Le parcours s'ouvre sur le 300 ; au bout d'1 s sur le parcours sans rien
+   d'ouvert, l'écran monte tout seul dans la mer de nuages, qui remplit l'écran ; le joueur TAPOTE l'écran 10 fois (points qui
+   se remplissent ; tout seul au bout de 8 s sans geste) ; puis l'animation reprend la main : Kulti monte de plus en plus vite et
+   sort des nuages ; « Au-dessus des nuages ! », puis Kulti ouvre le 301. Impossible à passer (ni ✕ ni retour). skyPassSeen n'est posé qu'à la sortie : appli fermée avant = elle recommence. */
+const SKY_PASS_STEPS = 10;   // tapotements
+const skyPassPending = () => NUAGES && !!state.data.done[SUMMIT] && !state.data.skyPassSeen;
+let skyPassTimer = 0;
+let skyPassOn = false;
+function skyPassBusy() {
+    return $('mapScreen').hidden || $('mapScreen').classList.contains('is-esc') || $('studyScreen')?.hidden === false
+        || $('onboardScreen')?.hidden === false || celebrating || !!document.querySelector(KULTI_HOP_WAIT);
+}
+function skyPassCheck(tries = 0, armed = false) {
+    clearTimeout(skyPassTimer);
+    if (skyPassOn || !skyPassPending()) return;
+    const d = state.data;
+    if (!d.summitSeen || !d.parcoursRecapSeen) {   // la fête du sommet et le récap passent d'abord
+        if (tries < 400) skyPassTimer = setTimeout(() => skyPassCheck(tries + 1), 1500);
+        return;
+    }
+    if (skyPassBusy()) {   // autre onglet, fenêtre, fête… : on attend
+        if (tries < 400) skyPassTimer = setTimeout(() => skyPassCheck(tries + 1), 700);
+        return;
+    }
+    if (!armed) { skyPassTimer = setTimeout(() => skyPassCheck(tries, true), 1000); return; }   // 1 s sur le parcours, rien d'ouvert
+    playSkyPass();
+}
+function skyPassClouds(layer, count, seed) {
+    const box = el('div', `sp-layer sp-l${layer}`);
+    for (let i = 0; i < count; i++) {
+        const c = el('i');
+        const side = layer === 3 ? (i % 2 ? 62 : -22) : ((i * 37 + seed * 17) % 100) - 18;   // devant Kulti : seulement sur les côtés
+        c.style.left = `${side + ((i * 11 + seed) % 14)}%`;
+        c.style.top = `${(i / count) * 250 + ((i * 7 + seed) % 9)}vh`;
+        c.style.width = `${(layer === 3 ? 38 : 30) + ((i * 13 + seed * 5) % 16)}%`;
+        c.style.height = `${(layer === 1 ? 40 : 52) + ((i * 29 + seed) % 24)}px`;
+        box.append(c);
+    }
+    return box;
+}
+async function playSkyPass() {
+    const d = state.data;
+    const target = Math.min(d.unlocked, MAX_LEVEL);
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const landOnMap = () => {   // sous le calque : le parcours se place sur le niveau en cours, Kulti y est
+        d.skyPassSeen = todayKey();
+        saveData();
+        placeMapKulti();
+        const node = document.querySelector(`.stop[data-level="${target}"] .node`);
+        if (node) node.scrollIntoView({ block: 'center' });
+        setTimeout(updateToCurrentBtn, 50);
+    };
+    if (reduced) { landOnMap(); return; }
+    skyPassOn = true;
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const ov = el('div', 'sky-pass');
+    ov.id = 'skyPass';
+    ov.setAttribute('role', 'dialog');
+    ov.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    const kb = el('div', 'sp-kulti');
+    const face = mood => kb.replaceChildren(kultiEl(mood, 'kulti-blink', false, 'crown'));
+    face('content');
+    const title = el('div', 'sp-title');
+    title.textContent = '☁️ Dans la mer de nuages…';
+    const dots = el('div', 'sp-dots');
+    for (let i = 0; i < SKY_PASS_STEPS; i++) dots.append(el('i'));
+    const hint = el('div', 'sp-hint');
+    hint.innerHTML = '<span class="sp-finger">👆</span> Tapote l’écran pour faire monter Kulti';
+    const win = el('div', 'sp-win');
+    const winH = el('b');
+    winH.textContent = 'Au-dessus des nuages !';
+    const winP = el('span');
+    winP.textContent = `${MAX_LEVEL - SUMMIT} nouveaux niveaux t’attendent.`;
+    win.append(winH, winP);
+    ov.append(el('div', 'sp-sky'), el('div', 'sp-fog'), skyPassClouds(1, 10, 3), skyPassClouds(2, 8, 7), kb, skyPassClouds(3, 6, 5), title, dots, hint, win);
+    document.body.append(ov);
+    // 1. l'écran monte tout seul jusqu'à la mer de nuages, qui remplit l'écran
+    const sea = document.querySelector('.nuages-divider');
+    if (sea) {
+        const y0 = window.scrollY;
+        const y1 = sea.getBoundingClientRect().top + window.scrollY + sea.offsetHeight / 2 - window.innerHeight / 2;
+        const t0 = performance.now();
+        await new Promise(res => {
+            const f = t => {
+                const k = Math.min(1, (t - t0) / 1300);
+                const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+                window.scrollTo(0, y0 + (y1 - y0) * e);
+                if (k > 0.35) ov.classList.add('is-fog');
+                if (k < 1) requestAnimationFrame(f); else res();
+            };
+            requestAnimationFrame(f);
+        });
+    }
+    ov.classList.add('is-fog');
+    await wait(700);
+    ov.classList.add('is-ready');
+    playSound('tap');
+    // 2. le joueur tapote l'écran (10 fois, compteur de points) : Kulti monte d'un petit saut à chaque fois
+    let step = 0, idle = 0;
+    const jump = ms => {
+        kb.style.setProperty('--jump', `${ms}ms`);
+        kb.classList.remove('is-jump');
+        void kb.offsetWidth;
+        kb.classList.add('is-jump');
+    };
+    await new Promise(done => {
+        const tap = () => {
+            if (step >= SKY_PASS_STEPS) return;
+            clearTimeout(idle);
+            step++;
+            ov.style.setProperty('--sp', String(step));
+            dots.children[step - 1].classList.add('is-on');
+            jump(320);
+            playSound('hop', step);
+            if (step === 1) hint.classList.add('is-small');
+            if (step >= SKY_PASS_STEPS) { setTimeout(done, 350); return; }
+            idle = setTimeout(auto, step ? 1600 : 8000);
+        };
+        const auto = () => { tap(); };   // personne ne tapote : Kulti monte tout seul, doucement (8 s au début, puis 1,6 s)
+        ov.addEventListener('pointerdown', tap);
+        idle = setTimeout(auto, 8000);
+    });
+    // 3. les 10 tapotements faits : l'animation reprend la main, Kulti monte de plus en plus vite jusqu'à sortir des nuages
+    ov.classList.add('is-rush');
+    hint.classList.add('is-gone');
+    const RUSH = [380, 320, 270, 230, 195, 170, 150, 135, 120, 110, 100, 95];
+    for (let i = 0; i < RUSH.length; i++) {
+        ov.style.setProperty('--sp', String(SKY_PASS_STEPS + i + 1));
+        ov.style.setProperty('--rush', `${RUSH[i]}ms`);
+        jump(RUSH[i]);
+        playSound('hop', SKY_PASS_STEPS + i);
+        await wait(RUSH[i]);
+    }
+    // 4. on sort des nuages : le ciel, « Au-dessus des nuages ! »
+    ov.classList.add('is-out');
+    face('fier');
+    playSound('unlock');
+    landOnMap();
+    await wait(2600);
+    ov.classList.add('is-closing');
+    await wait(500);
+    ov.remove();
+    skyPassOn = false;
+    // 5. Kulti ouvre le niveau 301 (saut sur place, cadenas qui s'envole)
+    if (target === SUMMIT + 1 && !d.done[target]) setTimeout(() => playKultiHop(target, target), 200);
+}
+
 /* ---------- Kulti ouvre le niveau suivant (2026-10-28, aperçu : apercu-propositions.html) ----------
    Niveau réussi → au retour sur le parcours, Kulti saute 3 fois jusqu'au niveau débloqué, secoue le cadenas, qui s'envole,
    et le niveau s'allume. Une fois par niveau débloqué, avec son (réglage `sound`). Un tap la termine tout de suite. */
 let kultiHop = 0;          // niveau qui vient d'être débloqué (pas sauvegardé : appli fermée = pas d'animation)
 let kultiHopRun = 0;
-const KULTI_HOP_WAIT = '.modal-overlay:not([hidden]), #titleAnim:not([hidden]), #medalAnim:not([hidden]), #collectionAnim:not([hidden]), #summitAnim:not([hidden]), #streakAnim:not([hidden]), #freezeAnim:not([hidden]), #tour:not([hidden]), .recap-story:not([hidden])';
+const KULTI_HOP_WAIT = '#skyPass, .modal-overlay:not([hidden]), #titleAnim:not([hidden]), #medalAnim:not([hidden]), #collectionAnim:not([hidden]), #summitAnim:not([hidden]), #streakAnim:not([hidden]), #freezeAnim:not([hidden]), #tour:not([hidden]), .recap-story:not([hidden])';
 function startKultiHop(tries = 0) {
     const to = kultiHop;
     if (!to || $('mapScreen').hidden) return;
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced || to !== Math.min(state.data.unlocked, MAX_LEVEL) || to < 2) { kultiHop = 0; return; }
+    if (skyPassPending() && to === SUMMIT + 1) { kultiHop = 0; return; }   // 29/11 : c'est la traversée des nuages qui ouvrira le 301
     if (document.querySelector(KULTI_HOP_WAIT)) {   // une fenêtre ou une fête est ouverte : on attend qu'elle se ferme
         if (tries < 60) setTimeout(() => startKultiHop(tries + 1), 400);
         return;
@@ -4343,7 +4497,7 @@ async function playKultiHop(from, to) {
     fromStop.style.zIndex = '6';   // Kulti passe devant les niveaux du dessus pendant les sauts
     const start = kb.getBoundingClientRect();
     const dx = target.left - start.left, dy = target.top - start.top;
-    const face = mood => kb.firstElementChild.replaceWith(kultiEl(mood, 'kulti-blink', false, currentEvent()?.bank || (noelHat() ? 'noel' : null)));
+    const face = mood => kb.firstElementChild.replaceWith(kultiEl(mood, 'kulti-blink', false, currentEvent()?.bank || (noelHat() ? 'noel' : state.data.summitDone ? 'crown' : null)));   // 29/11 : garde sa couronne en sautant
     face('content');
     let done = false;
     const finish = () => {
@@ -5061,6 +5215,7 @@ function closeRecap() {
     if (sh) sh.hidden = true;
     if (recapMonth === 'parcours' && !state.data.parcoursRecapSeen) { state.data.parcoursRecapSeen = true; saveData(); if (typeof renderMonthRecapBtn === 'function') renderMonthRecapBtn(); updateNavNotifications(); }   // 13/11 : vu jusqu'au bout (ou fermé)
     if (recapFromQueue) { recapFromQueue = false; nextCelebration(); }   // récap du parcours ouvert depuis la file des fêtes
+    if (recapMonth === 'parcours') setTimeout(skyPassCheck, 300);   // 29/11 : puis la traversée des nuages
 }
 
 /* Partage du récap, façon Spotify Wrapped (2026-10-27, à essayer d'abord dans le bac à sable : `RECAP_SHARE`) :
@@ -14191,7 +14346,14 @@ function initBac() {
             const sky = await askConfirm({ title: '🧪 Bac à sable', text: above
                 ? `☁️ Tu es au-dessus des nuages (niveau ${Math.min(state.data.unlocked, MAX_LEVEL)}). Voir la fête du niveau ${MAX_LEVEL}, tout en haut ?`
                 : '☁️ Aller au niveau 301, au-dessus des nuages ? Dans la copie, les 300 premiers niveaux sont comptés comme faits.',
-                yes: above ? 'Voir la fête' : 'Y aller', no: 'Plus d’options' });
+                yes: above ? 'Voir la fête' : 'Y aller', no: 'Plus d’options', alt: above ? '☁️ Revoir la traversée' : '' });
+            if (sky === 'alt') {   // 29/11 : la traversée des nuages, encore une fois
+                state.data.skyPassSeen = false;
+                saveData();
+                showScreen('map');
+                renderMap();
+                return;
+            }
             if (sky && above) { celebrate(() => showSummitAnim({ sky: true })); return; }
             if (!sky && SKY_CARDS.some(c => !state.data.cards[c.id])) {   // 29/11 : voir les cartes célestes sans finir les 100 niveaux
                 const gift = await askConfirm({ title: '🧪 Bac à sable', text: '🌠 Recevoir les 12 cartes célestes dans la copie, pour les voir dans ta collection ?', yes: 'Les recevoir', no: 'Plus d’options' });
@@ -14288,6 +14450,7 @@ function closePatchNotes() {
 
 function closeTopOverlay() {
     const open = id => !$(id).hidden;
+    if ($('skyPass')) return true;   // 29/11 : la traversée des nuages ne se passe pas (le retour ne fait rien)
     if ($('streakAnim') && !$('streakAnim').hidden) { closeStreakAnim(); return true; }
     if ($('freezeAnim') && !$('freezeAnim').hidden && $('freezeAnim')._done) { $('freezeAnim')._done(); return true; }
     if (closeCelebrationLayer('titleAnim') || closeCelebrationLayer('freezeAnim') || closeCelebrationLayer('medalAnim')) return true;
@@ -14395,6 +14558,7 @@ function init() {
         else if (demo === 'gel-ok') setTimeout(() => checkStreakDanger({ streak: 12, missed: 1, freeze: 2 }), 1500);
         else setTimeout(checkStreakDanger, 1500);   // série en danger après un jour manqué ?
         setTimeout(summitCatchUp, 2600);   // 13/11 : fête du sommet jamais vue (elle plantait à la fin du niveau 300)
+        setTimeout(skyPassCheck, 3000);   // 29/11 : traversée des nuages pas encore vue
     }
     hideSplash();
     setTimeout(movedNotice, 3000);
