@@ -14510,18 +14510,14 @@ function initBac() {
    Sur le site, la ligne des Escales remplace l'ancienne annonce des escales (escNews ne s'affiche plus). */
 const V13 = BAC;
 const NOTES_DAY = V13 ? '2026-11-30' : '2026-11-24';   // 24/11 : mise à jour 1.1 (avant : 12/11, l'encyclopédie des savoirs)
-/* 29/11 (demande de l'utilisateur : « un peu petit ») : les grandes nouveautés, puis « Et aussi » (§ = titre de partie,
-   4e élément 'small' = ligne courte). Sur le SITE, une 2e page explique les Escales (textes validés le 17/11, ESC_PATCH_NOTES d'escales.js). */
+/* 29/11 : version COURTE (choix de l'utilisateur, après un essai plus long avec « Et aussi ») : les 3 grandes nouveautés, une ligne
+   courte chacune. Sur le SITE, une 2e page explique les Escales (textes validés le 17/11, ESC_PATCH_NOTES d'escales.js).
+   showPatchPage sait encore afficher un titre de partie (['§', titre]) et des lignes plus petites (4e élément 'small'). */
 const PATCH_NOTES = V13 ? [
-    ['☁️', 'Au-dessus des nuages', '100 nouveaux niveaux après le niveau 300, de difficulté moyenne (elle ne monte plus), et 12 cartes célestes à collectionner.'],
-    ...(!IS_APP ? [['🧳', 'Nouveau : les Escales', 'De petits voyages au Japon, en Italie et aux États-Unis. Tout est expliqué à la page suivante !']] : []),
-    ['🧩', 'Tes collections d’avatar', 'Dans Mon avatar, l’onglet « Collections » met une collection complète d’un seul tap.'],
-    ['👥', 'Et les autres joueurs ?', 'Après une réponse, découvre quelle part des joueurs l’a trouvée.'],
-    ['§', 'Et aussi'],
-    ['📚', 'Encyclopédie', 'Les questions des nuages rejoignent tes livres et tes salles.', 'small'],
-    ['✅', 'Plus de bonnes réponses acceptées', '« Louis 14e », « Leonardo da Vinci », un petit mot oublié… et des questions plus claires.', 'small'],
-    ['🎯', 'Entraînement', 'Une question maîtrisée le reste, et « ratées à refaire » ne compte que tes vraies erreurs.', 'small'],
-    ['⚡', 'Plus fluide', 'Le parcours s’affiche plus vite quand tu changes d’onglet.', 'small']
+    ['☁️', 'Au-dessus des nuages', '100 nouveaux niveaux après le 300, où la difficulté ne monte plus, et 12 cartes célestes.'],
+    ...(!IS_APP ? [['🧳', 'Nouveau : les Escales', 'De petits voyages au Japon, en Italie et aux États-Unis : tout est expliqué page suivante !']] : []),
+    ['🧩', 'Tes collections d’avatar', 'L’onglet « Collections » de Mon avatar met une collection entière d’un seul tap.'],
+    ['👥', 'Et les autres joueurs ?', 'Après une réponse, vois quelle part des joueurs l’a trouvée.']
 ] : [
     ['🍽️', 'Kulti a de l’appétit', 'De nouveaux titres (Grignoteur, Fin gourmet, Dévoreur de livres, Ogre de culture…) et des petites phrases gourmandes. Ton XP ne change pas, seuls les noms changent.'],
     ...(IS_APP ? [['🎁', 'Des coffres dans les escales', 'Après les niveaux 5, 10 et 15 de chaque escale, un coffre t’offre une collection d’avatar du pays. Escale déjà finie ? Tes coffres t’attendent.'],
