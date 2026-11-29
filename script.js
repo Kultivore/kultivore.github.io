@@ -5221,7 +5221,7 @@ async function shareRecapImage(m) {
     if (!recapShareBlob) return;
     const name = m === 'nuages' ? 'kultivore-nuages.png' : m === 'parcours' ? 'kultivore-parcours.png' : `kultivore-${monthName(m)}.png`;
     const file = new File([recapShareBlob], name, { type: 'image/png' });
-    const text = m === 'nuages' ? `J’ai conquis le ciel de Kultivore : les ${MAX_LEVEL} niveaux ☁️ À toi de jouer : ${GAME_URL}` : m === 'parcours' ? `J’ai terminé les ${SUMMIT} niveaux de Kultivore 🏔️ À toi de jouer : ${GAME_URL}` : `Mon mois ${monthOf(m)} sur Kultivore 🧠 À toi de jouer : ${GAME_URL}`;
+    const text = m === 'nuages' ? `J’ai conquis le ciel de Kultivore : ${MAX_LEVEL - SUMMIT} niveaux au-dessus des nuages ☁️ À toi de jouer : ${GAME_URL}` : m === 'parcours' ? `J’ai terminé les ${SUMMIT} niveaux de Kultivore 🏔️ À toi de jouer : ${GAME_URL}` : `Mon mois ${monthOf(m)} sur Kultivore 🧠 À toi de jouer : ${GAME_URL}`;
     try {
         if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
     } catch (err) {
@@ -6474,7 +6474,9 @@ function renderProfile() {
     $('tileRate').textContent = data.totals.tries > 0
         ? `${Math.round((data.totals.right / data.totals.tries) * 100)}${nbsp}%`
         : '—';
-    $('tileLevels').textContent = `${finished}${nbsp}/${nbsp}${MAX_LEVEL}`;
+    const split = levelSplit(data.done);   // 29/11 : le parcours sur 300, les nuages à part (après le sommet)
+    $('tileLevels').textContent = `${NUAGES ? split.parcours : finished}${nbsp}/${nbsp}${SUMMIT}`;
+    skyTileLine($('tileLevels').parentElement, split.sky, !!data.summitDone);
     // Valeur longue (« 100 / 170 », « 120 jours ») : un peu plus petite, pour ne pas déborder de la case (2026-10-28)
     ['tileStreak', 'tileRate', 'tileLevels'].forEach(id => $(id).classList.toggle('is-long', $(id).textContent.length >= 9));
 
@@ -6493,7 +6495,9 @@ function renderProfile() {
         ['⚡ Meilleur sprint', data.best.sprint > 0 ? plural(data.best.sprint, 'bonne réponse', 'bonnes réponses') : '—'],
         ['📅 Meilleur défi du jour', bestDaily],
         ['✅ Réussies du premier coup', `${data.totals.right} / ${data.totals.tries} réponses`],   // y = réponses données, pas des questions (29/10)
-        ['🗺️ Niveaux terminés', `${doneCount} / ${MAX_LEVEL}`],
+        ...(NUAGES ? [['🗺️ Niveaux du parcours', `${levelSplit(data.done).parcours} / ${SUMMIT}`],
+            ...(data.summitDone ? [['☁️ Au-dessus des nuages', `${levelSplit(data.done).sky} / ${MAX_LEVEL - SUMMIT}`]] : [])]
+            : [['🗺️ Niveaux terminés', `${doneCount} / ${MAX_LEVEL}`]]),
         ...(V11 ? [['✨ Niveaux sans faute', String(data.totals.flawless || 0)]] : []),   // 23/11 (1.1)
         ['🎯 Jours d’objectif atteint', String(Object.keys(data.goalDays).length)],
         ['🏆 Semaines 1er de la ligue', String(leagueWins())],
@@ -11866,6 +11870,19 @@ function setPlayerLevel(level) {
 }
 
 /** Ce que les amis voient de mon profil (jamais la sauvegarde complète, qui reste privée). */
+/** 29/11 : niveaux faits, séparés en parcours (1 à SUMMIT) et au-dessus des nuages (SUMMIT + 1 à MAX_LEVEL). */
+function levelSplit(done) {
+    const keys = Object.keys(done).filter(n => done[n]).map(Number);
+    const sky = keys.filter(n => n > SUMMIT).length;
+    return { parcours: keys.length - sky, sky };
+}
+/** Petite ligne « ☁️ 20 / 100 » sous une case « Niveaux » (rien sans les nuages ou avant le sommet). */
+function skyTileLine(tile, sky, show) {
+    let sub = tile.querySelector('.tile-sky');
+    if (!NUAGES || !show) { if (sub) sub.remove(); return; }
+    if (!sub) { sub = el('small', 'tile-sky'); tile.append(sub); }
+    sub.textContent = `☁️ ${sky}\u00a0/\u00a0${MAX_LEVEL - SUMMIT}`;
+}
 function profileSummary() {
     const d = state.data;
     return {
@@ -11874,6 +11891,7 @@ function profileSummary() {
         streak: currentStreak(),
         bestStreak: Math.max(d.best.streak, currentStreak()),
         levels: Object.values(d.done).filter(Boolean).length,
+        ...(NUAGES ? { sky: levelSplit(d.done).sky } : {}),   // 29/11 : niveaux au-dessus des nuages
         unlocked: d.unlocked,   // niveau en cours (avatar sur le parcours des amis)
         look: d.avatar ? { bg: d.avatar.bg || null, frame: d.avatar.frame || null, tone: d.avatar.tone || null } : null,   // fond et cadre (26/10), vif / pastel (13/11)
         event: (ev => ev ? { id: ev.id, found: Object.keys(eventData(ev).found).length } : null)(currentEvent()),
@@ -11926,7 +11944,7 @@ function openFriendProfile(f) {
         [
             ['🔥 Série', s.streak == null ? '—' : plural(s.streak, 'jour', 'jours').replace(' ', nbsp)],   // 16/11 : « — » si l'info manque
             ['✅ Réussite', s.rate == null ? '—' : `${s.rate}${nbsp}%`],
-            ['🗺️ Niveaux', s.levels == null ? '—' : `${s.levels}${nbsp}/${nbsp}${MAX_LEVEL}`],
+            ['🗺️ Niveaux', s.levels == null ? '—' : `${NUAGES ? Math.min(SUMMIT, s.levels - (s.sky || 0)) : s.levels}${nbsp}/${nbsp}${SUMMIT}`],
             ['🌋 Record', s.bestStreak == null ? '—' : plural(s.bestStreak, 'jour', 'jours').replace(' ', nbsp)],
             ['⚡ Sprint', s.sprint == null ? '—' : String(s.sprint)],
             ['📅 Semaine', `${friendWeekXp(f, weekStart())}${nbsp}XP`]
@@ -11937,6 +11955,7 @@ function openFriendProfile(f) {
             const b = el('b');
             b.textContent = value;
             t.append(l, b);
+            if (label === '🗺️ Niveaux') skyTileLine(t, s.sky || 0, (s.sky || 0) > 0);   // 29/11 : « ☁️ 20 / 100 » dessous
             tiles.append(t);
         });
         body.append(tiles);

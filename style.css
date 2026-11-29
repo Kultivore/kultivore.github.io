@@ -5922,3 +5922,8 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .rp-skycards img { width: 28px; height: 28px; }
 /* 29/11 : bouton « Partager » des récaps : fond blanc, texte de couleur (le bouton bleu du thème bleu le rendait illisible) */
 .recap-share-btn, .pal-elec .recap-share-btn:not(.btn-ghost) { background: #fff; color: var(--share-ink, #7c3aed); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15); }
+/* 29/11 : sous la case « Niveaux » : les niveaux au-dessus des nuages */
+.tile-sky { font-size: 0.72rem; font-weight: 800; color: #2a6dc4; white-space: nowrap; margin-top: 1px; }
+:root[data-theme="dark"] .tile-sky { color: #8cc4ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tile-sky { color: #8cc4ff; } }
+.friend-tiles .tile-sky { font-size: 0.66rem; }
