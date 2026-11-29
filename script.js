@@ -4866,6 +4866,7 @@ function showRecapSlide(i) {
         const share = el('button', 'btn recap-share-btn');
         share.type = 'button';
         share.textContent = recapMonth === 'parcours' ? '📤 Partager mon parcours' : recapMonth === 'nuages' ? '📤 Partager mon ciel' : '📤 Partager mon mois';
+        if (recapMonth === 'nuages') share.style.setProperty('--share-ink', '#2a6dc4');   // 29/11 : texte bleu ciel sur le bouton blanc
         share.addEventListener('click', e => { e.stopPropagation(); openRecapShare(recapMonth); });
         sl.append(share);
     }
@@ -5176,21 +5177,22 @@ async function drawRecapImage(m) {
         g.fillText(label, x + cw / 2, y + 204);
     });
     // pseudo + signature « Kultivore · joue avec moi ! » (le K du logo) + lien
-    const pseudo = cloudUser && league?.userId === cloudUser.id && league.pseudo;
+    const pseudo = cloudUser && league?.userId === cloudUser.id && league.pseudo && !(BAC && league.pseudo === 'Moi') && league.pseudo;
     g.fillStyle = '#fff';
     g.font = font(900, 48);
     if (pseudo) g.fillText(`@${pseudo}`, W / 2, 1764);
     const sy = pseudo ? 1830 : 1806;
     g.font = font(900, 46);
-    const sign = 'ultivore · joue avec moi !';   // 29/11 : le nom du jeu depuis le 19/11
-    const kw = 182 * 0.2, sw = g.measureText(sign).width, sx = W / 2 - (kw + 4 + sw) / 2;
+    const sign = 'ultivore · Dévore la culture';   // 29/11 : le slogan (avant : « joue avec moi ! »)
+    const ks = 33 / 188;   // K du logo à la hauteur d'une majuscule (≈ 33 px pour 46 px)
+    const kw = 186 * ks, kgap = -1, sw = g.measureText(sign).width, sx = W / 2 - (kw + kgap + sw) / 2;
     g.save();
-    g.translate(sx, sy - 188 * 0.2 + 2);
-    g.scale(0.2, 0.2);
+    g.translate(sx, sy - 188 * ks);
+    g.scale(ks, ks);
     g.fill(new Path2D(K_PATH));
     g.restore();
     g.textAlign = 'left';
-    g.fillText(sign, sx + kw + 4, sy);
+    g.fillText(sign, sx + kw + kgap, sy);
     g.textAlign = 'center';
     g.font = font(800, 32);
     g.fillStyle = 'rgba(255,255,255,0.85)';

@@ -5920,3 +5920,5 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .rp-skycards span { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.15); color: rgba(255, 255, 255, 0.6); font-weight: 900; }
 .rp-skycards span.is-has { background: rgba(255, 255, 255, 0.92); }
 .rp-skycards img { width: 28px; height: 28px; }
+/* 29/11 : bouton « Partager » des récaps : fond blanc, texte de couleur (le bouton bleu du thème bleu le rendait illisible) */
+.recap-share-btn, .pal-elec .recap-share-btn:not(.btn-ghost) { background: #fff; color: var(--share-ink, #7c3aed); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15); }
