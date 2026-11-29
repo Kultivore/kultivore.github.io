@@ -1387,7 +1387,7 @@ const encPostPhoto = q => q.photo || window.ENC_POST_PH?.[q.id]?.[0] || null;
 function encIsParis(q) {
     if (/Versailles|Trianon|Hameau de la Reine|Fontainebleau|Chantilly|Saint-Denis|Vaux/i.test(`${q.q} ${q.a[0]}`)) return false;
     return /Paris|parisien|Montmartre|Champs-Élysées|île de la Cité/i.test(`${q.q} ${q.a.join(' ')}`)
-        || /tour Eiffel|Louvre|Arc de triomphe|Sacré-Cœur|Notre-Dame de Paris|Panthéon de Paris|Invalides|Concorde|Opéra Garnier|Moulin-Rouge|Centre Pompidou|Sainte-Chapelle/i.test(q.a[0])
+        || /tour Eiffel|Louvre|Arc de triomphe|Sacré-Cœur|Notre-Dame de Paris|Panthéon de Paris|Invalides|Concorde|Opéra Garnier|Moulin[- ]Rouge|Centre Pompidou|Sainte-Chapelle|Conciergerie|colonne Vendôme/i.test(q.a[0])
         || /(^|[.,;] )(À|à) Paris\b|^Paris\b/.test(q.exp || '');
 }
 const ENC_POST_COVERS = { paris: [2300], fr: [2311, 2333, 2318, 2331] };   // couvertures qui « disent » l'album

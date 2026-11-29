@@ -46,3 +46,5 @@ window.ENC_SCI = {
     ]
   }
 };
+/* 29/11 : questions « Au-dessus des nuages » (ids 5000-5485) */
+(g => { for (const t in g) for (const id in g[t]) { const n = window.ENC_SCI[t].nodes.find(x => x.id === id); if (n) n.q.push(...g[t][id]); } })({"corps":{"os":[5022,5379],"cerveau":[5025],"peau":[5123],"sang":[5126],"muscles":[5383]},"espace":{"naines":[5019],"etoiles":[5121,5376],"soleil":[5122]}});

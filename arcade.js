@@ -355,3 +355,5 @@ window.ENC_ARC = {
   16264: ["Disneyland Paris", "jo"],
   16265: ["Europa-Park", "jo"]
 };
+/* 29/11 : questions « Au-dessus des nuages » (ids 5000-5485) */
+Object.assign(window.ENC_ARC, {"5075":["Jeu des sept familles","so"],"5076":["Canasta","so"],"5077":["Anatoli Karpov","ec"],"5078":["Huit américain","so"],"5079":["Detroit: Become Human","jv"],"5181":["Taquin","ec"],"5182":["Osselets","jo"],"5183":["Pouilleux","so"],"5184":["Simon","co"],"5252":["Dames chinoises","so"],"5253":["Kinder Surprise","jo"],"5340":["Ardoise magique","jo"],"5341":["Poker","so"],"5342":["Majorette","jo"],"5343":["Jeu de rôle","so"],"5432":["Cerceau","jo"],"5435":["Billes","jo"],"5436":["Slime","jo"]});

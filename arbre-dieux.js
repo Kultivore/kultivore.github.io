@@ -94,3 +94,5 @@ window.ENC_GODS = {
     ]
   }
 };
+/* 29/11 : questions « Au-dessus des nuages » (ids 5000-5485) */
+(g => { for (const t in g) for (const id in g[t]) { const n = window.ENC_GODS[t].nodes.find(x => x.id === id); if (n) n.q.push(...g[t][id]); } })({"grece":{"zeus":[5087],"cronos":[5264]}});
