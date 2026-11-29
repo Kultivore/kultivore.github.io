@@ -87,7 +87,7 @@ const LEVEL_LOTS = [
     { from: 4750, to: 4799, after: 150, hardFrom: 0, hardCurve: 1,
       names: ['Haute volée', 'Sentinelles', 'Les sages', 'Esprits affûtés', 'Fines lames', 'Œil d’aigle', 'Cimes lointaines'] },
     // 29/11 : « Au-dessus des nuages » (nuages.js, ids 5000+) : niveaux 301 à 400, ajoutés À LA FIN (rien n'est déplacé)
-    ...(NUAGES_LOT ? [{ from: 5000, to: 5999, first: 301, last: 400, hardFrom: 0, hardCurve: 1, names: NUAGES_LEVEL_NAMES }] : [])
+    ...(NUAGES_LOT ? [{ from: 5000, to: 5999, first: 301, last: 400, hardFrom: 0, hardCurve: 1, flat: true, names: NUAGES_LEVEL_NAMES }] : [])
 ];
 /* Blocs de 10 niveaux insérés APRÈS ces anciens numéros (numérotation d'origine du lot 1, 170 niveaux), vague par vague.
    1re vague (2026-11-03) : après 80 et 90 (parcours de 190) ; 2e vague (même jour) : après 100, 110, 120 et 130 (230) ;
@@ -221,7 +221,11 @@ function assignLot(QS, firstLevel, lastLotLevel, HARD_FROM, HARD_CURVE = 1, lot 
     const byDifficulty = (a, b) => difficultyOf(a) - difficultyOf(b) || a.id - b.id;
     let hardPool = QS.filter(q => difficultyOf(q) >= HARD).sort(byDifficulty);
     const ranked = QS.filter(q => difficultyOf(q) < HARD).sort(byDifficulty);
-    const keyed = ranked.map((q, i) => ({ q, key: i / Math.max(1, ranked.length - 1) + noise(q.id) * JITTER }));
+    // 29/11 : lot « plat » (nuages, niveaux 301-400) : la difficulté NE MONTE PAS → chaque niveau reçoit une question de chaque
+    // tranche de difficulté (1re, 71e, 141e… la plus facile), même moyenne partout (choix de l'utilisateur)
+    let flatL = 0;
+    if (lot.flat) for (let l = firstLevel; l <= lastLotLevel; l++) if (!isSpecial(l)) flatL++;
+    const keyed = ranked.map((q, i) => ({ q, key: lot.flat ? (i % flatL) + i / ranked.length : i / Math.max(1, ranked.length - 1) + noise(q.id) * JITTER }));
     keyed.sort((a, b) => a.key - b.key || a.q.id - b.q.id);
     let pool = keyed.map(k => k.q);
 

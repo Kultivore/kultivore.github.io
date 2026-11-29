@@ -5254,7 +5254,8 @@ function openChests(levels) {
 
 /* 29/11 : coffres des nuages. Après un défi (310, 320… 390) : 1 carte céleste parmi celles qui manquent (jamais la légendaire ni la
    Maître) ; au 400 : toutes celles qui manquent (normalement 3, dont la légendaire et la Maître) → les 12 sont SÛRES au 400.
-   Les autres coffres (305, 315… 395) : 25 pièces et un objet utile de la boutique (indice, coup de pouce, gel, cœur…). */
+   Les autres coffres (305, 315… 395) : un objet utile de la boutique (305, 325… : indice, coup de pouce, gel, cœur, plus de lettres)
+   OU 25 pièces (315, 335…), jamais les deux (choix de l'utilisateur). */
 const SKY_LOOT = ['hintLetter', 'nudge', 'freeze', 'heart', 'hintStart'];
 const SKY_LOOT_COINS = 25;
 function skyCardPicks(n, taken) {
@@ -5265,10 +5266,12 @@ function skyCardPicks(n, taken) {
 }
 function skyLoot(n) {
     const d = state.data;
-    let id = SKY_LOOT[Math.floor((n - SUMMIT) / CHALLENGE_EVERY) % SKY_LOOT.length];
+    const k = Math.floor((n - SUMMIT) / CHALLENGE_EVERY);   // 305 → 0, 315 → 1, 325 → 2…
+    if (k % 2 === 1) return { coins: SKY_LOOT_COINS, item: null };
+    let id = SKY_LOOT[(k / 2) % SKY_LOOT.length];
     const item = SHOP.find(x => x.id === id);
     if (item?.max && (d.inv[id] || 0) >= item.max) id = 'hintLetter';   // déjà le maximum (gels) : un indice à la place
-    return { coins: SKY_LOOT_COINS, item: id };
+    return { coins: 0, item: id };
 }
 async function openSkyChests(sky, ground) {
     const d = state.data;
@@ -5281,14 +5284,14 @@ async function openSkyChests(sky, ground) {
     if (loot.length) {
         let coins = 0;
         const items = {};
-        for (const l of loot) { coins += l.coins; d.inv[l.item] = (d.inv[l.item] || 0) + 1; items[l.item] = (items[l.item] || 0) + 1; }
+        for (const l of loot) { coins += l.coins; if (l.item) { d.inv[l.item] = (d.inv[l.item] || 0) + 1; items[l.item] = (items[l.item] || 0) + 1; } }
         d.coins += coins;
         saveData();
         renderHeader();
-        const info = [{ big: `+${coins} 🪙`, label: 'pièces', tone: 'good' },
+        const info = [...(coins ? [{ big: `+${coins} 🪙`, label: 'pièces', tone: 'good' }] : []),
             ...Object.entries(items).map(([id, k]) => { const it = SHOP.find(x => x.id === id); return { big: `${it ? it.icon : '🎁'} ${k}`, label: it ? it.short.toLowerCase() : id }; })];
         await askConfirm({ title: loot.length > 1 ? `🎁 ${loot.length} coffres` : '🎁 Coffre',
-            text: 'Au-dessus des nuages, les coffres donnent des pièces et des objets utiles. Les cartes célestes sont dans les coffres des défis.',
+            text: 'Au-dessus des nuages, ce coffre donne des pièces ou un objet utile. Les cartes célestes sont dans les coffres des défis.',
             info, yes: 'Super !', no: null });
     }
     if (cards.length) openCardBoxes([{ size: 0, fixed: cards }], cards.length > 1 ? '🌠 Le coffre tout en haut !' : '🌠 Coffre céleste');
@@ -7471,8 +7474,8 @@ function startSession(requestedMode, level = 0) {
 /* ---------- Niveaux Paires ---------- */
 
 /** Difficulté visée par un niveau Paires : environ 1,1 au niveau 3, 4,4 au niveau 113. */
-const pairTarget = level => isNuages(level)   // 29/11 : au-dessus des nuages, ~3,1 → 3,7 (comme les niveaux 160-230)
-    ? 3.1 + 0.6 * (level - SUMMIT) / Math.max(1, MAX_LEVEL - SUMMIT)
+const pairTarget = level => isNuages(level)   // 29/11 : au-dessus des nuages, difficulté CONSTANTE (comme les niveaux 160-230)
+    ? 3.4
     : 1 + 3.5 * level / SUMMIT;   // 4,5 au sommet (niveau 300)
 /** 0 au début du parcours, 1 au sommet ; au-dessus des nuages 0,6 (familles nouvelles : cartes un peu plus écartées). */
 const levelProgress = level => isNuages(level) ? 0.6 : Math.min(1, (level - 1) / Math.max(1, SUMMIT - 1));
@@ -13997,79 +14000,35 @@ function initBac() {
     pill.addEventListener('click', async () => {
         let realLv = 0;
         try { realLv = JSON.parse(localStorage.getItem('cultureG_v2') || 'null')?.unlocked || 0; } catch (e) { /* illisible */ }
-        const more = await askConfirm({ title: '🧪 Bac à sable', text: `Une copie de ta partie : tout ce que tu fais ici reste ici. Rien n’est envoyé en ligne, ton vrai jeu ne change pas. ${realLv ? `Copie : niveau ${Math.min(state.data.unlocked, MAX_LEVEL)} (vraie partie : niveau ${Math.min(realLv, MAX_LEVEL)}).` : 'Ta vraie partie n’est pas sur ce navigateur : ouvre le bac à sable dans le navigateur où tu joues.'}`,
-            yes: '+1 000 🪙 pour tester', no: 'Plus d’options' });
-        if (more) { state.data.coins += 1000; saveData(); renderHeader(); if (!$('shopScreen').hidden) renderShop(); return; }
-        // 24/11 (1.1) : pour essayer l'entraînement « après le sommet » sans finir les 300 niveaux (dans la copie seulement)
-        if (V11 && !summitReached()) {
-            const sum = await askConfirm({ title: '🧪 Bac à sable', text: '🏔️ Faire comme si tu avais fini le parcours (dans la copie) ? Pour essayer l’entraînement « après le sommet » (XP complète contre 1 goutte).', yes: 'Oui, sommet atteint', no: 'Plus d’options' });
-            if (sum) {
+        // 29/11 : menu simplifié (demande de l'utilisateur) : nuages, Noël, pièces, nouvelle copie, retour au vrai jeu
+        if (NUAGES) {
+            const above = state.data.unlocked > SUMMIT;
+            const sky = await askConfirm({ title: '🧪 Bac à sable', text: above
+                ? `☁️ Tu es au-dessus des nuages (niveau ${Math.min(state.data.unlocked, MAX_LEVEL)}). Voir la fête du niveau ${MAX_LEVEL}, tout en haut ?`
+                : '☁️ Aller au niveau 301, au-dessus des nuages ? Dans la copie, les 300 premiers niveaux sont comptés comme faits.',
+                yes: above ? 'Voir la fête' : 'Y aller', no: 'Plus d’options' });
+            if (sky && above) { celebrate(() => showSummitAnim({ sky: true })); return; }
+            if (sky) {
                 const d = state.data;
-                for (let n = 1; n <= SUMMIT; n++) d.done[n] = d.done[n] || todayKey();
-                d.unlocked = NUAGES ? SUMMIT + 1 : MAX_LEVEL;   // 29/11 : avec les nuages, on arrive au niveau 301
+                for (let n = 1; n <= SUMMIT; n++) { d.done[n] = d.done[n] || todayKey(); if (n % CHEST_EVERY === 0) d.chests[n] = d.chests[n] || Date.now(); }
+                d.unlocked = SUMMIT + 1;
                 d.summitDone = d.summitDone || todayKey();
                 d.summitSeen = true; d.parcoursRecapSeen = true;
-                saveData(); renderMap(); renderHeader();
-                showToast('🏔️ Sommet atteint (copie) : va dans S’entraîner.');
-                return;
-            }
-        }
-        // 23/11 (1.1) : appli d'essai « Kultivore TEST » : voir les notifications tout de suite (dans 1 minute)
-        if (typeof window.kultivoNotifTest === 'function') {
-            const nt = await askConfirm({ title: '🧪 Bac à sable', text: '🔔 Essayer les notifications ? Elles arrivent dans 1 minute : sors de l’appli (bouton d’accueil) pour bien les voir.', yes: 'Essayer', no: 'Plus d’options' });
-            if (nt) {
-                const serie = await askConfirm({ title: '🔔 Quelle notification ?', text: 'Le rappel du soir (« Kulti a faim ! ») ou les gouttes rechargées (ta 5e goutte arrive dans 1 minute) ?', yes: 'Rappel du soir', no: 'Gouttes rechargées' });
-                window.kultivoNotifTest(serie ? 'serie' : 'gouttes');
+                saveData();
+                mapFocusLevel = SUMMIT + 1;
+                showScreen('map');
+                renderMap();
+                renderHeader();
+                showToast('☁️ Te voilà au niveau 301, au-dessus des nuages (copie).');
                 return;
             }
         }
         // 16/11 : Noël (calendrier de l'Avent, tournée du Père Noël, rayon de la boutique) : choisir un jour de décembre
         const noel = await askConfirm({ title: '🧪 Bac à sable', text: `🎄 Essayer Noël : choisir un faux jour de décembre (calendrier, tournée, boutique).${noelSimDay() ? ` Jour simulé : ${shortDate(noelSimDay())}.` : ''}`, yes: 'Choisir le jour', no: 'Plus d’options' });
         if (noel) { openNoelBacMenu(); return; }
-        // 17/11 : animations des escales (avion au départ, tampon à la fin)
-        if (typeof escDemo === 'function') {
-            const esc = await askConfirm({ title: '🧪 Bac à sable', text: '🧳 Voir les animations d’une escale : l’avion au départ, puis la fin avec le tampon ? (ta vraie escale ne change pas)', yes: 'Voir les animations', no: 'Plus d’options' });
-            if (esc) { escDemo(); return; }
-        }
-        // 13/11 : défi de Kulti « Vrai ou faux » tout de suite (pour voir la nouvelle mise en page)
-        const tf = await askConfirm({ title: '🧪 Bac à sable', text: 'Faire un défi de Kulti « Vrai ou faux » ?', yes: 'Lancer le défi', no: 'Plus d’options' });
-        if (tf) {
-            state.data.kulti = { day: todayKey(), kind: 'tf', done: true };
-            state.kultiItems = kultiItems(state.data.kulti);
-            saveData();
-            startSession('kulti');
-            return;
-        }
-        // 11/11 : en 2e, pour la trouver facilement (demande de l'utilisateur)
-        const anim = await askConfirm({ title: '🧪 Bac à sable', text: 'Voir l’animation du jour de série (avec ta série actuelle) ?', yes: 'Voir l’animation', no: 'Plus d’options' });
-        if (anim) { showStreakAnim(Math.max(2, state.data.streak || 1)); return; }
-        const place = await askConfirm({ title: '🧪 Bac à sable', text: 'Refaire le test de placement (7 étapes, jusqu’au niveau 141) ? Ta copie ne recule pas : tu verras seulement le niveau obtenu.', yes: 'Faire le test', no: 'Plus d’options' });
-        if (place) { showScreen('map'); openPlacementModal(); return; }
-        const tips = await askConfirm({ title: '🧪 Bac à sable', text: 'Revoir les bulles d’explication (Halloween, Défis, Profil, Classement) ?', yes: 'Revoir les bulles', no: 'Plus d’options' });
-        if (tips) {
-            const d = state.data;
-            EVENTS.forEach(ev => { d[ev.tip] = false; d[`${ev.tip}Page`] = false; });
-            ['tipChallenges', 'tipTraining', 'tipTraining2', 'tipProfile', 'tipLeague', 'tipLeagueIntro', 'tipDrops'].forEach(k => { d[k] = false; });
-            saveData();
-            showToast('Bulles remises : va dans Défis pour les voir.');
-            return;
-        }
-        const more2 = await askConfirm({ title: '🧪 Bac à sable', text: 'Voir les autres petites fêtes ?', yes: 'Récap du mois en cours', no: 'Plus d’options' });
-        if (more2) { recapSlides = []; openRecap(monthKeyOf(todayKey())); return; }
-        const more3 = await askConfirm({ title: '🧪 Bac à sable', text: 'Voir le gel de série puis le nouveau titre ?', yes: 'Gel + titre', no: 'Plus d’options' });
-        if (more3) { celebrate(() => showFreezeAnim(state.data.streak || 1)); const t = titleFor(state.data.xp); celebrate(() => showTitleAnim({ from: 'Curieux', to: t.current.name, next: t.next })); return; }
-        const summit = await askConfirm({ title: '🧪 Bac à sable', text: `Voir la fête du sommet (niveau ${SUMMIT} réussi) ?`, yes: 'Voir la fête', no: 'Plus d’options' });
-        if (summit) { celebrate(() => showSummitAnim()); return; }
-        if (NUAGES) {   // 29/11
-            const top = await askConfirm({ title: '🧪 Bac à sable', text: `Voir la fête du niveau ${MAX_LEVEL}, tout en haut des nuages ?`, yes: 'Voir la fête', no: 'Plus d’options' });
-            if (top) { celebrate(() => showSummitAnim({ sky: true })); return; }
-        }
-        const rp = await askConfirm({ title: '🧪 Bac à sable', text: 'Voir le récap du parcours (avec les chiffres de cette partie) ?', yes: 'Voir le récap', no: 'Plus d’options' });
-        if (rp) { if (!state.data.summitDone) state.data.summitDone = todayKey(); openParcoursRecap(); return; }
-        const coll = await askConfirm({ title: '🧪 Bac à sable', text: 'Voir la fête « collection complète » (thème Histoire) ?', yes: 'Voir la fête', no: 'Plus d’options' });
-        if (coll) { celebrate(() => showCollectionAnim('Histoire', see => { if (see) { showScreen('profile'); setProfileTab('cards'); } })); return; }
-        const hopIt = await askConfirm({ title: '🧪 Bac à sable', text: 'Voir Kulti ouvrir le niveau suivant (comme après un niveau réussi) ?', yes: 'Voir Kulti', no: 'Plus d’options' });
-        if (hopIt) { showScreen('map'); setTimeout(() => playKultiHop(Math.min(state.data.unlocked, MAX_LEVEL) - 1, Math.min(state.data.unlocked, MAX_LEVEL)), 400); return; }
+        const more = await askConfirm({ title: '🧪 Bac à sable', text: `Une copie de ta partie : tout ce que tu fais ici reste ici. Rien n’est envoyé en ligne, ton vrai jeu ne change pas. ${realLv ? `Copie : niveau ${Math.min(state.data.unlocked, MAX_LEVEL)} (vraie partie : niveau ${Math.min(realLv, MAX_LEVEL)}).` : 'Ta vraie partie n’est pas sur ce navigateur : ouvre le bac à sable dans le navigateur où tu joues.'}`,
+            yes: '+1 000 🪙 pour tester', no: 'Plus d’options' });
+        if (more) { state.data.coins += 1000; saveData(); renderHeader(); if (!$('shopScreen').hidden) renderShop(); return; }
         const reset = await askConfirm({ title: '🧪 Bac à sable', text: 'Recommencer le test avec une nouvelle copie de ta vraie partie ?', yes: 'Recommencer le test', no: 'Plus d’options' });
         if (reset) { try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(BACKUP_KEY); } catch (err) { /* tant pis */ } location.reload(); return; }
         const leave = await askConfirm({ title: '🧪 Bac à sable', text: 'Revenir au vrai jeu ? (ta copie du bac à sable est gardée)', yes: 'Revenir au vrai jeu', no: 'Fermer' });
