@@ -4863,7 +4863,7 @@ function showRecapSlide(i) {
     sl.append(h);
     if (s.node) sl.append(s.node());
     if (s.p) { const p = el('p'); p.textContent = s.p; sl.append(p); }
-    if (RECAP_SHARE && recapIdx === recapSlides.length - 1) {
+    if (RECAP_SHARE && recapIdx === recapSlides.length - 1 && recapMonth !== 'nuages') {
         const share = el('button', 'btn recap-share-btn');
         share.type = 'button';
         share.textContent = recapMonth === 'parcours' ? '📤 Partager mon parcours' : '📤 Partager mon mois';
@@ -4873,7 +4873,7 @@ function showRecapSlide(i) {
     // Temps de lecture selon la longueur du texte (2026-10-27 : la « bête noire » passait trop vite) : 5 à 14 s ;
     // récap du parcours (10/11, « on n'a pas le temps de tout lire ») : 9 à 16 s
     const len = sl.textContent.length;
-    const ms = recapMonth === 'parcours' ? Math.min(16000, Math.max(9000, 3500 + len * 55)) : Math.min(14000, Math.max(5000, 2500 + len * 60));
+    const ms = recapMonth === 'parcours' || recapMonth === 'nuages' ? Math.min(16000, Math.max(9000, 3500 + len * 55)) : Math.min(14000, Math.max(5000, 2500 + len * 60));
     const bar = ov.querySelector('.recap-prog .is-cur b');
     if (bar) bar.style.animationDuration = `${ms}ms`;
     clearTimeout(recapTimer);
@@ -4967,6 +4967,79 @@ function parcoursRecapSlides() {
     slides.push({ bg: 'linear-gradient(160deg,#8b5cf6,#ec4899)', face: 'fier', crown: true, h: 'Parcours terminé !',
         node: recapTiles([[String(SUMMIT), 'niveaux'], [fmt(r.tries), 'questions'], [`${rate} %`, 'réussite'], [plural(r.span, 'jour', 'jours').replace(' jours', ' j').replace(' jour', ' j'), 'pour le sommet']]) });
     return slides;
+}
+/* 29/11 : récap « Au-dessus des nuages » (après la fête du niveau 400, et pour toujours dans Records) : les 100 niveaux du ciel,
+   avec les vrais chiffres des questions des nuages (ids 5000+). Pas de bouton de partage (l'image est faite pour le parcours). */
+function skyRecapSlides() {
+    const d = state.data;
+    const fmt = n => n.toLocaleString('fr-FR');
+    const icon = th => (THEME_DECOR.find(t => t.theme === th) || {}).icon || '⭐';
+    let tries = 0, right = 0, seen = 0, resisted = null;
+    const byTheme = {};
+    for (const q of NUAGES_QUESTIONS) {
+        const st = d.stats[q.id];
+        if (!st || !st.tries) continue;
+        seen++;
+        tries += st.tries;
+        right += st.right || 0;
+        const t = byTheme[q.theme] = byTheme[q.theme] || { theme: q.theme, tries: 0, right: 0 };
+        t.tries += st.tries; t.right += st.right || 0;
+        const miss = st.tries - (st.right || 0);
+        if (st.right >= 1 && miss >= 2 && (!resisted || miss > resisted.miss)) resisted = { q, miss };
+    }
+    const rate = tries ? Math.round(right / tries * 100) : 0;
+    const dayOf = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+    const firsts = NUAGES_QUESTIONS.map(q => d.stats[q.id]?.first).filter(Boolean).sort();
+    const start = dayOf(d.done[SUMMIT + 1]) || firsts[0] || todayKey();
+    const end = dayOf(d.skyTopDone) || todayKey();
+    const span = Math.max(1, Math.round((new Date(end) - new Date(start)) / 86400000) + 1);
+    const owned = SKY_CARDS.filter(c => d.cards[c.id]).length;
+    const badges = NUAGES_BADGES.filter(b => d.badges[b.id]).length;
+    const themes = Object.values(byTheme).filter(t => t.tries >= 3).map(t => ({ ...t, rate: Math.round(t.right / t.tries * 100) })).sort((a, b) => b.rate - a.rate);
+    const SKY = 'linear-gradient(180deg,#5fa9f5,#2a6dc4)';
+    const slides = [{ bg: SKY, face: 'fier', crown: true, h: 'Au-dessus des nuages', p: `Du niveau ${SUMMIT + 1} au niveau ${MAX_LEVEL}. On revoit ces 100 niveaux ensemble ?` }];
+    slides.push({ bg: 'linear-gradient(160deg,#38bdf8,#0369a1)', big: plural(span, 'jour', 'jours'), h: 'dans les nuages',
+        p: `Premier niveau au-dessus des nuages le ${fmtDay(start)}, niveau ${MAX_LEVEL} le ${fmtDay(end)}.` });
+    if (tries) slides.push({ bg: 'linear-gradient(160deg,#22c55e,#15803d)', big: fmt(tries), h: tries > 1 ? 'réponses là-haut' : 'réponse là-haut',
+        p: `${fmt(seen)} questions différentes, et ${rate} % de bonnes réponses.${rate >= 75 ? ' La tête dans les nuages, mais les idées claires !' : ''}` });
+    if (themes.length >= 3) {
+        const top = themes.slice(0, 3), best = themes[0], worst = themes[themes.length - 1];
+        slides.push({ bg: 'linear-gradient(160deg,#f59e0b,#d97706)', h: 'Ton podium des thèmes',
+            node: () => {
+                const box = el('div', 'rp-themes');
+                top.forEach(t => {
+                    const row = el('div');
+                    const name = el('span'); name.textContent = `${icon(t.theme)} ${t.theme}`;
+                    const bar = el('i'); const fill = el('b'); fill.style.width = `${t.rate}%`; bar.append(fill);
+                    const v = el('span'); v.textContent = `${t.rate} %`;
+                    row.append(name, bar, v);
+                    box.append(row);
+                });
+                return box;
+            },
+            p: `Là-haut, ton point fort : ${icon(best.theme)} ${best.theme}. Le plus coriace : ${icon(worst.theme)} ${worst.theme}.` });
+    }
+    if (resisted) slides.push({ bg: 'linear-gradient(160deg,#ef4444,#b91c1c)', h: 'Celle qui t’a résisté',
+        node: () => { const q = el('div', 'rp-quote'); q.textContent = `« ${resisted.q.q} »`; return q; },
+        p: `Ratée ${resisted.miss} fois avant de la réussir. La réponse : ${resisted.q.a[0]}.` });
+    slides.push({ bg: 'linear-gradient(160deg,#6366f1,#4338ca)', h: 'Ta collection céleste',
+        node: () => {
+            const box = el('div', 'rp-skycards');
+            SKY_CARDS.forEach(c => { const cell = el('span', d.cards[c.id] ? 'is-has' : ''); if (d.cards[c.id]) cell.append(emojiImg(c.icon)); else cell.textContent = '?'; box.append(cell); });
+            return box;
+        },
+        p: owned >= SKY_CARDS.length ? `Les ${SKY_CARDS.length} cartes célestes, toutes à toi !` : `${owned} / ${SKY_CARDS.length} cartes célestes : les dernières sont dans le coffre du sommet.` });
+    slides.push({ bg: SKY, face: 'fier', crown: true, h: 'Ciel conquis !',
+        node: recapTiles([[String(MAX_LEVEL - SUMMIT), 'niveaux dans le ciel'], [fmt(tries), 'réponses'], [`${rate} %`, 'réussite'], [`${badges} / ${NUAGES_BADGES.length}`, 'badges des nuages']]),
+        p: 'Et plus haut ? Les étoiles… un jour !' });
+    return slides;
+}
+function openSkyRecap(fromQueue = false) {
+    recapFromQueue = fromQueue;
+    recapMonth = 'nuages';
+    recapSlides = skyRecapSlides();
+    recapOverlay();
+    showRecapSlide(0);
 }
 function openParcoursRecap(fromQueue = false) {
     recapFromQueue = fromQueue;
@@ -5200,9 +5273,7 @@ function starsDivider() {
         if (i % 4 === 0) st.classList.add('is-big');
         sky.append(st);
     }
-    const label = el('div', 'nuages-label is-stars');
-    label.textContent = '✨ Plus haut : les étoiles… un jour';
-    li.append(sky, label);
+    li.append(sky);
     return li;
 }
 /** Icônes des côtés situées dans le ciel (au-dessus de la mer de nuages) : celles du ciel, avec leurs anecdotes. */
@@ -5641,7 +5712,7 @@ ${sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
         cancelAnimationFrame(raf);
         cancelAnimationFrame(fxRaf);
         muted = true;
-        if (!sky) celebrations.unshift(() => openParcoursRecap(true));   // 10/11 : le récap du parcours juste après (pas après le 400)
+        celebrations.unshift(() => (sky ? openSkyRecap(true) : openParcoursRecap(true)));   // 10/11 : le récap juste après (29/11 : celui des nuages après le 400)
         closeCelebrationLayer('summitAnim');
     };
     go.addEventListener('click', e => { e.stopPropagation(); close(); });
@@ -6454,6 +6525,19 @@ function renderProfile() {
         b.type = 'button';
         b.textContent = 'Revoir';
         b.addEventListener('click', () => openParcoursRecap());
+        right.append(b);
+        li.append(left, right);
+        list.append(li);
+    }
+    if (NUAGES && state.data.skyTopDone) {   // 29/11 : récap des nuages, pour toujours
+        const li = el('li', 'records-recaps');
+        const left = el('span');
+        left.textContent = '☁️ Mon récap des nuages';
+        const right = el('div', 'records-recap-list');
+        const b = el('button', 'records-recap');
+        b.type = 'button';
+        b.textContent = 'Revoir';
+        b.addEventListener('click', () => openSkyRecap());
         right.append(b);
         li.append(left, right);
         list.append(li);
@@ -14066,6 +14150,17 @@ function initBac() {
                 : '☁️ Aller au niveau 301, au-dessus des nuages ? Dans la copie, les 300 premiers niveaux sont comptés comme faits.',
                 yes: above ? 'Voir la fête' : 'Y aller', no: 'Plus d’options' });
             if (sky && above) { celebrate(() => showSummitAnim({ sky: true })); return; }
+            if (!sky && SKY_CARDS.some(c => !state.data.cards[c.id])) {   // 29/11 : voir les cartes célestes sans finir les 100 niveaux
+                const gift = await askConfirm({ title: '🧪 Bac à sable', text: '🌠 Recevoir les 12 cartes célestes dans la copie, pour les voir dans ta collection ?', yes: 'Les recevoir', no: 'Plus d’options' });
+                if (gift) {
+                    SKY_CARDS.forEach(c => { state.data.cards[c.id] = state.data.cards[c.id] || 1; });
+                    saveData();
+                    showScreen('profile');
+                    if (typeof setProfileTab === 'function') setProfileTab('cards');
+                    renderCollection(); showToast('🌠 Les 12 cartes célestes sont dans ta collection (copie).');
+                    return;
+                }
+            }
             if (sky) {
                 const d = state.data;
                 for (let n = 1; n <= SUMMIT; n++) { d.done[n] = d.done[n] || todayKey(); if (n % CHEST_EVERY === 0) d.chests[n] = d.chests[n] || Date.now(); }

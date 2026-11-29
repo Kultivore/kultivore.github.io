@@ -5922,3 +5922,8 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .stars-sky i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: 0.85; box-shadow: 0 0 4px rgba(255, 255, 255, 0.8); }
 .stars-sky i.is-big { width: 5px; height: 5px; background: #ffe58a; box-shadow: 0 0 8px rgba(255, 229, 138, 0.9); }
 .nuages-label.is-stars { background: rgba(255, 255, 255, 0.92); color: #2a3d78; }
+/* 29/11 : récap des nuages : les 12 cartes célestes */
+.rp-skycards { display: grid; grid-template-columns: repeat(6, 40px); gap: 8px; justify-content: center; margin: 8px 0; }
+.rp-skycards span { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.15); color: rgba(255, 255, 255, 0.6); font-weight: 900; }
+.rp-skycards span.is-has { background: rgba(255, 255, 255, 0.92); }
+.rp-skycards img { width: 28px; height: 28px; }
