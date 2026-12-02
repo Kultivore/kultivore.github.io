@@ -221,6 +221,19 @@ function escSwitchEl() {
     sw.after(page);
     return sw;
 }
+/** Pastille rouge du bouton « 🧳 Escales » (coffres de collection à ouvrir). 02/12 : aussi redessinée avec la page des
+    escales (avant : seulement en passant de Parcours à Escales → le « 1 » restait après avoir ouvert le coffre). */
+function escRefreshDot() {
+    const b = document.querySelector('#escSwitch .esc-switch-btn[data-tab="escales"]');
+    if (!b) return;
+    b.querySelector('.esc-dot')?.remove();
+    const n = escBadgeCount() + escChestsReady();
+    if (n > 0) {
+        const dot = el('span', 'esc-dot');
+        dot.textContent = String(n);
+        b.append(dot);
+    }
+}
 function escApplyTab() {
     if (!ESCALES_ON) return;
     const sw = escSwitchEl();
@@ -229,13 +242,8 @@ function escApplyTab() {
         const on = b.dataset.tab === escUi.tab;
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-selected', String(on));
-        b.querySelector('.esc-dot')?.remove();
-        if (b.dataset.tab === 'escales' && escBadgeCount() + escChestsReady() > 0) {
-            const dot = el('span', 'esc-dot');
-            dot.textContent = String(escBadgeCount() + escChestsReady());
-            b.append(dot);
-        }
     });
+    escRefreshDot();
     // 17/11 : classes du body AVANT de mesurer (sinon le bandeau de Noël, encore caché par « in-escales », mesurait 0 et
     // l'interrupteur passait sous la barre du haut en revenant sur le Parcours)
     document.body.classList.toggle('in-escales', !$('mapScreen').hidden && onEsc);
@@ -348,6 +356,7 @@ showScreen = function (name) {
 function escRenderPage() {
     const page = $('escPage');
     page.replaceChildren();
+    escRefreshDot();
     const e = escUi.view && escById(escUi.view);
     if (e && escEntry(e)?.open) { escRenderTrip(page, e); return; }
     escUi.view = null;
@@ -581,10 +590,11 @@ function escRenderTrip(page, e) {
         const name = el('span', 'esc-stop-name');
         name.textContent = kind === 'q' ? plural(qLevels[n].length, 'question', 'questions') : ESC_KIND_NAME[kind];
         const meta = el('span', 'esc-stop-meta');
-        meta.textContent = kind === 'pairs' ? '2 grilles' : kind === 'order' ? '2 frises · 2 cœurs'
+        const rv = kind === 'q' ? escReviews(e, n, qLevels).length : 0;   // 02/12 : « + 2 révisions », comme sur le grand parcours
+        meta.textContent = kind === 'q' ? `+ ${plural(rv, 'révision', 'révisions')}` : kind === 'pairs' ? '2 grilles' : kind === 'order' ? '2 frises · 2 cœurs'
             : ed.stamp ? '📕 Tampon gagné' : '10 questions · le tampon !';
         lab.append(name);
-        if (kind !== 'q') lab.append(meta);
+        if (kind !== 'q' || rv > 0) lab.append(meta);
         li.append(lab);
         if (!done && !locked) {
             const k = kultiEl('content', 'esc-kulti kulti-blink kulti-float', false, e.hat);
@@ -657,6 +667,7 @@ async function escOpenLootChest(e, k) {
     saveData();
     if (typeof avCheck === 'function') avCheck();
     updateNavNotifications();
+    escRefreshDot();   // 02/12 : le « 1 » du bouton Escales disparaît tout de suite
     playSound('unlock');
     launchConfetti();
     const art = escLootAvatar(it);
@@ -690,7 +701,7 @@ async function escTapLevel(e, n) {
     if (!done && n > escUnlocked(e)) { showToast(`🔒 Termine d’abord le niveau ${escUnlocked(e)}.`); return; }
     const kind = ESC_LAYOUT[n - 1];
     const rv = kind === 'q' ? escReviews(e, n, escQuestionLevels(e)).length : 0;
-    const what = kind === 'q' ? `${escQuestionLevels(e)[n].length} questions${rv ? ` + ${rv} à revoir` : ''}` : kind === 'pairs' ? '2 grilles de paires' : kind === 'order' ? '2 frises de 4 cartes, 2 cœurs' : '10 questions déjà vues';
+    const what = kind === 'q' ? `${escQuestionLevels(e)[n].length} questions${rv ? ` + ${plural(rv, 'révision', 'révisions')}` : ''}` : kind === 'pairs' ? '2 grilles de paires' : kind === 'order' ? '2 frises de 4 cartes, 2 cœurs' : '10 questions déjà vues';
     const drops = state.data.drops;
     const rd = done && V11 ? replayTilesData('escale') : null;   // 23/11 (1.1) : mêmes cases que le parcours (touchables)
     const info = rd ? rd.tiles

@@ -3491,6 +3491,10 @@ body.event-halloween .challenges-tab[data-sub="event"] { color: var(--r-event); 
 .recap-share-img { max-width: 100%; max-height: calc(100dvh - 150px); aspect-ratio: 9 / 16; border-radius: 18px; background: rgba(255, 255, 255, 0.1);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
 .recap-share-actions { display: flex; gap: 10px; width: 100%; max-width: 360px; }
+/* 02/12 : message du partage, posé en haut de l'écran de partage (les messages habituels passaient derrière lui) */
+.recap-share-msg { position: absolute; top: calc(16px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: max-content;
+    max-width: calc(100% - 32px); margin: 0; padding: 10px 14px; border-radius: 14px; background: #fff; color: #1f2a44; font-weight: 700;
+    font-size: 0.92rem; text-align: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 .recap-share-actions .btn { flex: 1; }
 .recap-share-go { background: linear-gradient(135deg, #8b5cf6, #ec4899); box-shadow: 0 4px 0 #6d3fd1; color: #fff; }
 .recap-share-close { background: var(--surface); }

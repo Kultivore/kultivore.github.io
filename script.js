@@ -5463,6 +5463,7 @@ async function openRecapShare(m) {
         ov.querySelector('.recap-share-go').addEventListener('click', () => shareRecapImage(recapMonth));
     }
     ov.hidden = false;
+    ov.querySelector('.recap-share-msg')?.remove();   // 02/12 : message d'un partage d'avant
     const img = ov.querySelector('.recap-share-img');
     img.removeAttribute('src');
     recapShareBlob = await drawRecapImage(m);
@@ -5473,6 +5474,14 @@ async function shareRecapImage(m) {
     const name = m === 'nuages' ? 'kultivore-nuages.png' : m === 'parcours' ? 'kultivore-parcours.png' : `kultivore-${monthName(m)}.png`;
     const file = new File([recapShareBlob], name, { type: 'image/png' });
     const text = m === 'nuages' ? `J’ai conquis le ciel de Kultivore : ${MAX_LEVEL - SUMMIT} niveaux au-dessus des nuages ☁️ À toi de jouer : ${GAME_URL}` : m === 'parcours' ? `J’ai terminé les ${SUMMIT} niveaux de Kultivore 🏔️ À toi de jouer : ${GAME_URL}` : `Mon mois ${monthOf(m)} sur Kultivore 🧠 À toi de jouer : ${GAME_URL}`;
+    // 02/12 : message DANS l'écran de partage (les messages habituels s'affichent derrière lui : on ne les voyait pas)
+    const say = t => { const ov = $('recapShare'); if (!ov) { showToast(t); return; } let p = ov.querySelector('.recap-share-msg'); if (!p) { p = el('p', 'recap-share-msg'); ov.append(p); } p.textContent = t; };
+    // 02/12 : dans l'appli Android, image passée au menu « Partager » du téléphone (appli.js) ; avant, le bouton ne faisait rien
+    if (IS_APP && typeof window.kultivoShareImage === 'function') {
+        const r = await window.kultivoShareImage(recapShareBlob, name, text);
+        if (r === 'impossible') say('😕 Le partage n’a pas marché. Fais une capture d’écran de l’image pour l’envoyer.');
+        return;
+    }
     try {
         if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
     } catch (err) {
@@ -5484,7 +5493,7 @@ async function shareRecapImage(m) {
     document.body.append(a);
     a.click();
     a.remove();
-    showToast('🖼️ Image enregistrée : envoie-la à tes amis !');
+    say('🖼️ Image enregistrée : envoie-la à tes amis !');
 }
 
 /** Avatars des amis à côté du niveau où ils en sont (d'après leur résumé : `unlocked`). Tap = leur profil.
@@ -5627,13 +5636,10 @@ function skyCardPicks(n, taken) {
     return pool.length ? [pool[Math.floor(Math.random() * pool.length)]] : [];
 }
 function skyLoot(n) {
-    const d = state.data;
-    const k = Math.floor((n - SUMMIT) / CHALLENGE_EVERY);   // 305 → 0, 315 → 1, 325 → 2…
+    const k =Math.floor((n - SUMMIT) / CHALLENGE_EVERY);   // 305 → 0, 315 → 1, 325 → 2…
     if (k % 2 === 1) return { coins: SKY_LOOT_COINS, item: null };
-    let id = SKY_LOOT[(k / 2) % SKY_LOOT.length];
-    const item = SHOP.find(x => x.id === id);
-    if (item?.max && (d.inv[id] || 0) >= item.max) id = 'hintLetter';   // déjà le maximum (gels) : un indice à la place
-    return { coins: 0, item: id };
+    // 02/12 (choix de l'utilisateur) : un cadeau passe AU-DELÀ du maximum (5 gels) ; seul l'achat à la boutique est limité
+    return { coins: 0, item: SKY_LOOT[(k / 2) % SKY_LOOT.length] };
 }
 async function openSkyChests(sky, ground) {
     const d = state.data;
@@ -6915,7 +6921,7 @@ const SHOP = [
     { id: 'heart',      icon: '💖', short: 'Cœur de secours', name: 'Cœur de secours',
       desc: 'Quand tu perds ton dernier cœur, le jeu te propose de l’utiliser pour continuer ta leçon.', price: 100, size: 'half' }, // avant: 30
     { id: 'freeze',     icon: '🧊', short: 'Gel de série',    name: 'Gel de série',
-      desc: 'Protège ta série quand tu rates un jour (un gel par jour manqué). Maximum 5.', price: 200, size: 'half', max: 5 } // avant: 60
+      desc: 'Protège ta série quand tu rates un jour (un gel par jour manqué). Achat jusqu’à 5 en stock.', price: 200, size: 'half', max: 5 } // avant: 60 ; 02/12 : les cadeaux peuvent dépasser 5
 ];
 const HINT_IDS = ['hintLength', 'hintLetter', 'hintStart'];
 
@@ -7374,7 +7380,7 @@ function renderShopV2() {
         if (!item.max) buttons.push(mkBtn(`×${PACK_SIZE} · ${item.price * (PACK_SIZE - 1)} 🪙`, 'btn-violet', d.coins < item.price * (PACK_SIZE - 1), async () => {
             if (await askBuy(`${item.name} ×${PACK_SIZE}`, item.price * (PACK_SIZE - 1), `${PACK_SIZE} pour le prix de ${PACK_SIZE - 1}.`)) buyItem(item.id, PACK_SIZE);
         }));
-        tools.append(line(item.icon, item.name, item.desc, buttons, { text: item.max ? `🎒 ${have} / ${item.max}` : `🎒 ${have} en stock`, zero: !have }));
+        tools.append(line(item.icon, item.name, item.desc, buttons, { text: item.max && have <= item.max ? `🎒 ${have} / ${item.max}` : `🎒 ${have} en stock`, zero: !have }));   // 02/12 : 6 gels reçus en cadeau → « 6 en stock » (pas « 6 / 5 »)
     });
     if (typeof boostShopLine === 'function') { const bl = boostShopLine(line, mkBtn); if (bl) tools.append(bl); }   // 16/11 : ⚡ Pièces ×2
     tools.append(line('💧', 'Recharge de gouttes', 'Toutes tes gouttes d’un coup.',

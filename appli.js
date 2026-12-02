@@ -96,6 +96,25 @@
     if (!navigator.share && P.Share) {
         navigator.share = (d) => P.Share.share({ title: d.title, text: d.text, url: d.url, dialogTitle: 'Partager' });
     }
+    /* 5 bis) 02/12 : partager une IMAGE (récaps du mois, du parcours, des nuages). La vue web d'Android ne sait ni partager un
+          fichier ni l'enregistrer (le bouton ne faisait rien) : l'image est posée dans le dossier temporaire de l'appli
+          (plugin Filesystem), puis passée au menu « Partager » d'Android (plugin Share). Renvoie 'ok', 'annule' ou 'impossible'. */
+    window.kultivoShareImage = async (blob, name, text) => {
+        if (!P.Filesystem || !P.Share || !blob) return 'impossible';
+        try {
+            const data = await new Promise((ok, ko) => {
+                const r = new FileReader();
+                r.onload = () => ok(String(r.result).split(',')[1] || '');
+                r.onerror = () => ko(r.error);
+                r.readAsDataURL(blob);
+            });
+            const f = await P.Filesystem.writeFile({ path: name, data, directory: 'CACHE' });
+            await P.Share.share({ title: 'Kultivore', text, files: [f.uri], dialogTitle: 'Partager' });
+            return 'ok';
+        } catch (e) {
+            return /cancel/i.test(String((e && e.message) || e)) ? 'annule' : 'impossible';
+        }
+    };
 
     /* 6) Clavier (18/11) : par défaut, Android REDIMENSIONNE toute la page quand le clavier s'ouvre / se ferme
           (780 → 438 points sur un S22) : à chaque « Vérifier » / « Continuer », tout sautait. L'appli est maintenant en

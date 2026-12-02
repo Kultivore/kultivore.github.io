@@ -219,7 +219,7 @@ function adventOpenDoor(btn, setStatus) {
     const d = state.data;
     ad.open[day] = todayKey();
     if (g.coins) d.coins += g.coins;
-    if (g.inv) d.inv[g.inv] = Math.min((d.inv[g.inv] || 0) + 1, g.inv === 'freeze' ? 5 : 999);
+    if (g.inv) d.inv[g.inv] = (d.inv[g.inv] || 0) + 1;   // 02/12 : un cadeau passe AU-DELÀ du maximum (5 gels) ; seul l'achat est limité
     if (g.boost) d.inv.boost = (d.inv.boost || 0) + 1;
     if (g.drops) { syncDrops(); addDrops(DROPS_MAX); }
     if (g.star) ad.star = true;
