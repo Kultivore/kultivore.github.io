@@ -20,6 +20,9 @@ const BAC = (() => { try { return new URLSearchParams(location.search).get('bac'
 // 23/11 : MISE À JOUR 1.1 (titres, phrases gourmandes de Kulti, compteur des défis, escales…) : d'abord dans le bac à sable ; pour tous : true
 const V11 = true;   // 24/11 : 1.1 EN LIGNE POUR TOUS (site + appli 1.1)
 if (V11) document.documentElement.classList.add('v11');
+// 02/12 : MISE À JOUR 1.4 (révisions et pastille des escales, gels en cadeau au-delà de 5, partage des récaps dans l'appli,
+// bandeau « Niveaux 301-400 ») : d'abord dans le bac à sable. Règle de l'utilisateur : site et appli mis à jour EN MÊME TEMPS → pour tous : true
+const V14 = BAC;
 const AV_TONE_ON = true;   // 13/11 : interrupteur « Vif | Pastel » des couleurs unies d'avatar (EN LIGNE POUR TOUS)
 const STORAGE_KEY = BAC ? 'kultivo_bac' : 'cultureG_v2';
 // 14/11 : copie de secours sur l'appareil = la partie telle qu'elle était avant la 1re sauvegarde du jour (« la veille »),
@@ -5475,9 +5478,9 @@ async function shareRecapImage(m) {
     const file = new File([recapShareBlob], name, { type: 'image/png' });
     const text = m === 'nuages' ? `J’ai conquis le ciel de Kultivore : ${MAX_LEVEL - SUMMIT} niveaux au-dessus des nuages ☁️ À toi de jouer : ${GAME_URL}` : m === 'parcours' ? `J’ai terminé les ${SUMMIT} niveaux de Kultivore 🏔️ À toi de jouer : ${GAME_URL}` : `Mon mois ${monthOf(m)} sur Kultivore 🧠 À toi de jouer : ${GAME_URL}`;
     // 02/12 : message DANS l'écran de partage (les messages habituels s'affichent derrière lui : on ne les voyait pas)
-    const say = t => { const ov = $('recapShare'); if (!ov) { showToast(t); return; } let p = ov.querySelector('.recap-share-msg'); if (!p) { p = el('p', 'recap-share-msg'); ov.append(p); } p.textContent = t; };
+    const say = t => { const ov = $('recapShare'); if (!ov || !V14) { showToast(t); return; } let p = ov.querySelector('.recap-share-msg'); if (!p) { p = el('p', 'recap-share-msg'); ov.append(p); } p.textContent = t; };
     // 02/12 : dans l'appli Android, image passée au menu « Partager » du téléphone (appli.js) ; avant, le bouton ne faisait rien
-    if (IS_APP && typeof window.kultivoShareImage === 'function') {
+    if (V14 && IS_APP && typeof window.kultivoShareImage === 'function') {   // 1.4
         const r = await window.kultivoShareImage(recapShareBlob, name, text);
         if (r === 'impossible') say('😕 Le partage n’a pas marché. Fais une capture d’écran de l’image pour l’envoyer.');
         return;
@@ -5636,10 +5639,15 @@ function skyCardPicks(n, taken) {
     return pool.length ? [pool[Math.floor(Math.random() * pool.length)]] : [];
 }
 function skyLoot(n) {
-    const k =Math.floor((n - SUMMIT) / CHALLENGE_EVERY);   // 305 → 0, 315 → 1, 325 → 2…
+    const d = state.data;
+    const k = Math.floor((n - SUMMIT) / CHALLENGE_EVERY);   // 305 → 0, 315 → 1, 325 → 2…
     if (k % 2 === 1) return { coins: SKY_LOOT_COINS, item: null };
-    // 02/12 (choix de l'utilisateur) : un cadeau passe AU-DELÀ du maximum (5 gels) ; seul l'achat à la boutique est limité
-    return { coins: 0, item: SKY_LOOT[(k / 2) % SKY_LOOT.length] };
+    let id = SKY_LOOT[(k / 2) % SKY_LOOT.length];
+    const item = SHOP.find(x => x.id === id);
+    // 02/12 (1.4, choix de l'utilisateur) : un cadeau passe AU-DELÀ du maximum (5 gels) ; seul l'achat à la boutique est limité.
+    // Avant la 1.4 : déjà le maximum (gels) → un indice à la place
+    if (!V14 && item?.max && (d.inv[id] || 0) >= item.max) id = 'hintLetter';
+    return { coins: 0, item: id };
 }
 async function openSkyChests(sky, ground) {
     const d = state.data;
@@ -6921,7 +6929,7 @@ const SHOP = [
     { id: 'heart',      icon: '💖', short: 'Cœur de secours', name: 'Cœur de secours',
       desc: 'Quand tu perds ton dernier cœur, le jeu te propose de l’utiliser pour continuer ta leçon.', price: 100, size: 'half' }, // avant: 30
     { id: 'freeze',     icon: '🧊', short: 'Gel de série',    name: 'Gel de série',
-      desc: 'Protège ta série quand tu rates un jour (un gel par jour manqué). Achat jusqu’à 5 en stock.', price: 200, size: 'half', max: 5 } // avant: 60 ; 02/12 : les cadeaux peuvent dépasser 5
+      desc: 'Protège ta série quand tu rates un jour (un gel par jour manqué). Maximum 5.', price: 200, size: 'half', max: 5 } // avant: 60 ; 02/12 (1.4) : les cadeaux peuvent dépasser 5, texte gardé (choix de l'utilisateur)
 ];
 const HINT_IDS = ['hintLength', 'hintLetter', 'hintStart'];
 
@@ -12155,7 +12163,7 @@ function skyWideTile(grid, sky, show) {
     if (!t) {
         t = el('div', 'tile tile-sky-wide');
         const l = el('span', 'tile-label');
-        l.textContent = '☁️ Au-dessus des nuages';
+        l.textContent = V14 ? '☁️ Niveaux 301-400' : '☁️ Au-dessus des nuages';   // 02/12 (1.4, à essayer) : le lien avec les numéros du parcours
         t.append(l, el('b'));
         grid.append(t);
     }

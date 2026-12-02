@@ -356,7 +356,7 @@ showScreen = function (name) {
 function escRenderPage() {
     const page = $('escPage');
     page.replaceChildren();
-    escRefreshDot();
+    if (V14) escRefreshDot();   // 1.4
     const e = escUi.view && escById(escUi.view);
     if (e && escEntry(e)?.open) { escRenderTrip(page, e); return; }
     escUi.view = null;
@@ -590,7 +590,7 @@ function escRenderTrip(page, e) {
         const name = el('span', 'esc-stop-name');
         name.textContent = kind === 'q' ? plural(qLevels[n].length, 'question', 'questions') : ESC_KIND_NAME[kind];
         const meta = el('span', 'esc-stop-meta');
-        const rv = kind === 'q' ? escReviews(e, n, qLevels).length : 0;   // 02/12 : « + 2 révisions », comme sur le grand parcours
+        const rv = V14 && kind === 'q' ? escReviews(e, n, qLevels).length : 0;   // 02/12 (1.4) : « + 2 révisions », comme sur le grand parcours
         meta.textContent = kind === 'q' ? `+ ${plural(rv, 'révision', 'révisions')}` : kind === 'pairs' ? '2 grilles' : kind === 'order' ? '2 frises · 2 cœurs'
             : ed.stamp ? '📕 Tampon gagné' : '10 questions · le tampon !';
         lab.append(name);
@@ -667,7 +667,7 @@ async function escOpenLootChest(e, k) {
     saveData();
     if (typeof avCheck === 'function') avCheck();
     updateNavNotifications();
-    escRefreshDot();   // 02/12 : le « 1 » du bouton Escales disparaît tout de suite
+    if (V14) escRefreshDot();   // 02/12 (1.4) : le « 1 » du bouton Escales disparaît tout de suite
     playSound('unlock');
     launchConfetti();
     const art = escLootAvatar(it);
@@ -701,7 +701,7 @@ async function escTapLevel(e, n) {
     if (!done && n > escUnlocked(e)) { showToast(`🔒 Termine d’abord le niveau ${escUnlocked(e)}.`); return; }
     const kind = ESC_LAYOUT[n - 1];
     const rv = kind === 'q' ? escReviews(e, n, escQuestionLevels(e)).length : 0;
-    const what = kind === 'q' ? `${escQuestionLevels(e)[n].length} questions${rv ? ` + ${plural(rv, 'révision', 'révisions')}` : ''}` : kind === 'pairs' ? '2 grilles de paires' : kind === 'order' ? '2 frises de 4 cartes, 2 cœurs' : '10 questions déjà vues';
+    const what = kind === 'q' ? `${escQuestionLevels(e)[n].length} questions${rv ? ` + ${V14 ? plural(rv, 'révision', 'révisions') : `${rv} à revoir`}` : ''}` : kind === 'pairs' ? '2 grilles de paires' : kind === 'order' ? '2 frises de 4 cartes, 2 cœurs' : '10 questions déjà vues';
     const drops = state.data.drops;
     const rd = done && V11 ? replayTilesData('escale') : null;   // 23/11 (1.1) : mêmes cases que le parcours (touchables)
     const info = rd ? rd.tiles
