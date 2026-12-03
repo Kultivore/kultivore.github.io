@@ -10322,10 +10322,41 @@ function cloudClient() {
     les 40 s (avant : 5 s après CHAQUE sauvegarde, presque à chaque réponse, 3 requêtes à chaque fois) ; en fin de partie et quand
     l'appli passe en arrière-plan, l'envoi est immédiat (`cloudSoon`, visibilitychange). */
 const CLOUD_PUSH_MS = 60000;   // 24/11 (1.2) : 60 s (avant 40 s) ; toujours tout de suite en fin de partie et en arrière-plan
+// 03/12 (1.4) : plus d'envoi PENDANT une leçon (la fin de partie envoie tout de suite : cloudSoon dans setEnd) ; le reste du temps
+// toutes les 3 min au plus. Quitter l'appli envoie toujours tout de suite (visibilitychange, vérifié sur le téléphone le 03/12).
+const CLOUD_PUSH_V14_MS = 180000;
 function cloudChanged() {
     setCloudMeta({ dirty: true });
     if (!cloudUser || cloudPushTimer) return;
-    cloudPushTimer = setTimeout(cloudPush, CLOUD_PUSH_MS);
+    cloudPushTimer = V14 ? setTimeout(cloudPushLater, CLOUD_PUSH_V14_MS) : setTimeout(cloudPush, CLOUD_PUSH_MS);
+}
+function cloudPushLater() {
+    // leçon en cours (pas encore l'écran de fin) : on attend, sans requête ; on revérifie dans 1 min
+    if (!$('studyScreen').hidden && state.phase !== 'over') { cloudPushTimer = setTimeout(cloudPushLater, 60000); return; }
+    cloudPush();
+}
+
+/* 03/12 (1.4) : MOINS DE REQUÊTES (supabase/requetes-groupees.sql, à lancer par l'utilisateur) : le classement en 1 requête
+   (league_sync, au lieu de 4) et la sauvegarde en 1 requête (save_push, au lieu de « lire » puis « écrire »).
+   Pour tous avec la 1.4 (V14). D'ici là : seulement avec ?test=sync sur le site, avec une COMPARAISON AUTOMATIQUE ancienne /
+   nouvelle méthode affichée en bas de l'écran (syncTestNote). Si une fonction manque ou répond mal : retour à l'ancienne
+   méthode pour le reste de la session (rien ne casse). */
+const TEST_SYNC = (() => { try { return new URLSearchParams(location.search).get('test') === 'sync'; } catch (err) { return false; } })();
+const SYNC_V2 = V14 || TEST_SYNC;
+const syncV2Off = { league: false, save: false };
+/** Petit panneau du test (?test=sync) : une ligne par sujet (« league », « save »), touchable pour le fermer. */
+function syncTestNote(key, text) {
+    if (!TEST_SYNC) return;
+    let box = document.getElementById('syncTest');
+    if (!box) {
+        box = el('div', 'sync-test');
+        box.id = 'syncTest';
+        box.addEventListener('click', () => box.remove());
+        document.body.append(box);
+    }
+    let line = box.querySelector(`[data-k="${key}"]`);
+    if (!line) { line = el('div'); line.dataset.k = key; box.append(line); }
+    line.textContent = text;
 }
 function cloudSoon() {   // fin de partie : on envoie maintenant ce qui attend
     if (!cloudUser || !cloudMeta().dirty) return;
@@ -10343,6 +10374,33 @@ async function cloudPush(force = false) {
     if (!c || !cloudUser || !navigator.onLine) return;
     const updatedAt = new Date().toISOString();
     try {
+        // 03/12 (1.4) : en 1 requête (save_push : la comparaison d'XP se fait sur le serveur) ; en cas de souci, ancienne méthode
+        if (SYNC_V2 && !syncV2Off.save) {
+            const { data: r, error: rpcError } = await c.rpc('save_push', {
+                p_data: state.data, p_xp: state.data.xp || 0, p_epoch: RESET_EPOCH, p_updated_at: updatedAt, p_force: !!force
+            });
+            if (!rpcError && r && r.status === 'ok') {
+                setCloudMeta({ dirty: false, updatedAt });
+                renderCloudCard();
+                if (Date.now() - lastScorePush > 120000) leaguePushScore();
+                syncTestNote('save', `💾 Sauvegarde : ✓ envoyée en 1 requête (${new Date().toLocaleTimeString('fr-FR')})`);
+                return;
+            }
+            if (!rpcError && r && r.status === 'ahead') {
+                // le compte a plus d'XP que l'appareil : comme avant, on récupère la partie du compte ou on demande laquelle garder
+                syncTestNote('save', '💾 Sauvegarde : le compte a plus d’XP que l’appareil → rien d’écrasé (normal)');
+                const res = await c.from('saves').select('data, xp, updated_at').eq('user_id', cloudUser.id).maybeSingle();
+                if (res.error || !res.data) return;
+                const remote = res.data;
+                if (remote.data?.resetEpoch === RESET_EPOCH && (remote.xp || 0) > (state.data.xp || 0)) {
+                    if (isEmptyProgress(state.data) || isSmallProgress(state.data)) applyRemote(remote);
+                    else if ($('cloudConflictModal').hidden) openCloudConflict(remote);
+                }
+                return;
+            }
+            syncV2Off.save = true;   // fonction absente ou réponse inattendue : ancienne méthode jusqu'à la fin de la session
+            syncTestNote('save', `💾 Sauvegarde : ✗ save_push a échoué (${rpcError?.message || JSON.stringify(r)}) → ancienne méthode`);
+        }
         if (!force) {
             // 13/11 : on ne relit QUE l'XP et la marque de remise à zéro (quelques octets) au lieu de toute la sauvegarde
             // (jusqu'à ~350 Ko, à chaque envoi : ça vidait le quota de trafic de Supabase) ; la sauvegarde entière
@@ -12598,21 +12656,95 @@ function leagueAfterGame() {
     if (cloudUser && navigator.onLine && Date.now() - lastLeagueLoad > 90000) setTimeout(leagueLoad, 2500);
 }
 /** Duels qui ont changé depuis la dernière fois (créés ou joués) : une seule requête, fusionnée avec ceux qu'on connaît. */
-async function fetchDuelsDelta(c) {
-    const known = league?.userId === cloudUser.id && Array.isArray(league.duels) ? league.duels : null;
-    if (!known || !known.length) {
-        const { data, error } = await c.from('duels').select('*').order('created_at', { ascending: false }).limit(100);
-        return error ? null : (data || []);
-    }
-    // repère = date la plus récente déjà connue (heure du serveur), moins 2 min de marge
+// 03/12 : découpé en morceaux (duelsKnown / duelsSince / mergeDuels) pour que league_sync fusionne les duels EXACTEMENT pareil
+const duelsKnown = () => (league?.userId === cloudUser.id && Array.isArray(league.duels) && league.duels.length ? league.duels : null);
+/** Repère = date la plus récente déjà connue (heure du serveur), moins 2 min de marge ; null = aucun duel connu (les 100 derniers). */
+function duelsSince(known) {
+    if (!known) return null;
     const last = Math.max(...known.map(d => Math.max(new Date(d.created_at).getTime(), d.played_at ? new Date(d.played_at).getTime() : 0)));
-    const since = new Date(last - 120000).toISOString();   // entre guillemets dans le filtre : la date contient « : » et « . »
-    const { data, error } = await c.from('duels').select('*').or(`created_at.gt."${since}",played_at.gt."${since}"`).limit(100);
-    if (error) return null;
+    return new Date(last - 120000).toISOString();
+}
+/** Duels reçus du serveur fusionnés avec ceux qu'on connaît (sans duel connu : la liste reçue telle quelle). */
+function mergeDuels(known, data) {
+    if (!known) return data || [];
     if (!data || !data.length) return known;
     const byId = new Map(known.map(d => [d.id, d]));
     data.forEach(d => byId.set(d.id, d));
     return [...byId.values()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 100);
+}
+async function fetchDuelsDelta(c) {
+    const known = duelsKnown();
+    if (!known) {
+        const { data, error } = await c.from('duels').select('*').order('created_at', { ascending: false }).limit(100);
+        return error ? null : (data || []);
+    }
+    const since = duelsSince(known);   // entre guillemets dans le filtre : la date contient « : » et « . »
+    const { data, error } = await c.from('duels').select('*').or(`created_at.gt."${since}",played_at.gt."${since}"`).limit(100);
+    if (error) return null;
+    return mergeDuels(known, data);
+}
+
+/** 03/12 (1.4) : amis, pseudos, scores des amis et duels changés en UNE requête (league_sync, supabase/requetes-groupees.sql).
+    Renvoie { links, pseudos, scores, duels } exactement comme l'ancienne méthode, ou null (→ ancienne méthode). */
+async function leagueSyncRpc(c) {
+    const me = cloudUser.id;
+    const known = duelsKnown();
+    const { data, error } = await c.rpc('league_sync', { p_since: duelsSince(known) });
+    if (error || !data || !Array.isArray(data.links)) {
+        syncV2Off.league = true;
+        syncTestNote('league', `🏆 Classement : ✗ league_sync a échoué (${error?.message || 'réponse inattendue'}) → ancienne méthode`);
+        return null;
+    }
+    const now = Date.now();
+    const ids = new Set([me, ...data.links.map(l => (l.requester === me ? l.addressee : l.requester))]);
+    const got = new Set();
+    (data.profiles || []).forEach(p => { profCache[p.user_id] = { at: now, p }; got.add(p.user_id); });   // même cache que fetchProfiles
+    ids.forEach(id => { if (!got.has(id)) profCache[id] = { at: now, p: null }; });
+    const pseudos = {};
+    ids.forEach(id => { if (profCache[id]?.p) pseudos[id] = profCache[id].p; });
+    const scores = {};
+    (data.scores || []).forEach(s => { scores[s.user_id] = s; });
+    const out = { links: data.links, pseudos, scores, duels: mergeDuels(known, data.duels || []) };
+    if (TEST_SYNC) syncTestCompare(c, out, known).catch(err => syncTestNote('league', `🏆 Classement : comparaison impossible (${err?.message || err})`));
+    return out;
+}
+
+/** Test (?test=sync) : refait le chargement À L'ANCIENNE (sans cache) et compare avec league_sync. Les dates sont comparées
+    comme des instants (même moment = pareil, quelle que soit l'écriture). Détail dans window.__syncDiff (pour le débogage). */
+async function syncTestCompare(c, v2, known) {
+    const me = cloudUser.id;
+    const must = r => { if (r.error) throw r.error; return r.data || []; };
+    const links = must(await c.from('friendships').select('id, requester, addressee, status'));
+    const others = [...new Set(links.map(l => (l.requester === me ? l.addressee : l.requester)))];
+    const profs = must(await c.from('profiles').select('*').in('user_id', [me, ...others]));
+    const sc = others.length ? must(await c.from('scores').select('*').in('user_id', others)) : [];
+    const since = duelsSince(known);
+    const duelsOld = known ? mergeDuels(known, must(await c.from('duels').select('*').or(`created_at.gt."${since}",played_at.gt."${since}"`).limit(100)))
+        : must(await c.from('duels').select('*').order('created_at', { ascending: false }).limit(100));
+    // et la liste complète des 100 derniers duels, des deux façons (le cas « aucun duel connu », au tout 1er chargement)
+    const fullOld = must(await c.from('duels').select('*').order('created_at', { ascending: false }).limit(100));
+    const fullNew = await c.rpc('league_sync', { p_since: null });
+    if (fullNew.error) throw fullNew.error;
+    const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/;
+    const norm = v => Array.isArray(v) ? v.map(norm)
+        : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => { o[k] = norm(v[k]); return o; }, {})
+        : typeof v === 'string' && ISO.test(v) ? new Date(v).getTime() : v;
+    const same = (a, b) => JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+    const byKey = (arr, k) => [...(arr || [])].sort((a, b) => String(a[k]).localeCompare(String(b[k])));
+    const map = (arr, k) => (arr || []).reduce((o, x) => { o[x[k]] = x; return o; }, {});
+    const parts = [
+        ['amitiés', byKey(links, 'id'), byKey(v2.links, 'id')],
+        ['pseudos', map(profs, 'user_id'), v2.pseudos],
+        ['scores', map(sc, 'user_id'), v2.scores],
+        ['duels', byKey(duelsOld, 'id'), byKey(v2.duels, 'id')],
+        ['duels (liste complète)', byKey(fullOld, 'id'), byKey(fullNew.data?.duels, 'id')]
+    ];
+    const diffs = parts.filter(([, a, b]) => !same(a, b)).map(([name]) => name);
+    window.__syncDiff = Object.fromEntries(parts.map(([name, a, b]) => [name, { ancienne: a, nouvelle: b }]));
+    const nb = 3 + (others.length ? 1 : 0);
+    syncTestNote('league', diffs.length
+        ? `🏆 Classement : ✗ différences : ${diffs.join(', ')}`
+        : `🏆 Classement : ✓ identique (${links.length} amis et demandes, ${Object.keys(v2.pseudos).length} pseudos, ${v2.duels.length} duels) · 1 requête au lieu de ${nb}`);
 }
 async function duelsPeek() {
     const c = cloudClient();
@@ -12720,16 +12852,23 @@ async function leagueFetch() {
     leagueBusy = true;
     try {
         const me = cloudUser.id;
-        const { data: links, error } = await c.from('friendships').select('id, requester, addressee, status');
-        if (error) return;
-        const others = [...new Set((links || []).map(l => l.requester === me ? l.addressee : l.requester))];
-        const pseudos = await fetchProfiles(c, [me, ...others]);   // 24/11 : cache de 3 min
-        const mine = pseudos[me] || null;
-        const scores = {};
-        if (others.length) {
-            const { data: sc } = await c.from('scores').select('*').in('user_id', others);
-            (sc || []).forEach(s => { scores[s.user_id] = s; });
+        // 03/12 (1.4) : amis + pseudos + scores + duels en 1 requête (league_sync) ; sinon (ou en cas de souci) comme avant, 3-4 requêtes
+        const v2 = SYNC_V2 && !syncV2Off.league ? await leagueSyncRpc(c) : null;
+        let links, pseudos, scores = {};
+        if (v2) {
+            ({ links, pseudos, scores } = v2);
+        } else {
+            const { data, error } = await c.from('friendships').select('id, requester, addressee, status');
+            if (error) return;
+            links = data;
+            const others = [...new Set((links || []).map(l => l.requester === me ? l.addressee : l.requester))];
+            pseudos = await fetchProfiles(c, [me, ...others]);   // 24/11 : cache de 3 min
+            if (others.length) {
+                const { data: sc } = await c.from('scores').select('*').in('user_id', others);
+                (sc || []).forEach(s => { scores[s.user_id] = s; });
+            }
         }
+        const mine = pseudos[me] || null;
         const row = l => {
             const id = l.requester === me ? l.addressee : l.requester;
             const prof = pseudos[id] || {};
@@ -12757,7 +12896,7 @@ async function leagueFetch() {
             fresh.friends.filter(f => waiting.has(f.id)).forEach(f => showToast(`✓ ${f.pseudo} a accepté ta demande !`));
         }
         // Duels (table de supabase/duels.sql ; si elle n'existe pas encore : liste vide, sans erreur)
-        const duels = await fetchDuelsDelta(c);   // 16/11 : seulement ceux qui ont changé (avant : les 100 derniers à chaque fois)
+        const duels = v2 ? v2.duels : await fetchDuelsDelta(c);   // 16/11 : seulement ceux qui ont changé (avant : les 100 derniers à chaque fois)
         fresh.duels = duels || before?.duels || [];
         if (Object.keys(state.data.duelStarted).length) setTimeout(flushStartedDuels, 0);
         league = { ...fresh, at: Date.now() };

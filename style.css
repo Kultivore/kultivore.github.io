@@ -6079,3 +6079,8 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
     :root:not([data-theme="light"]).v14 .modal-overlay:not(.is-enc-full) .modal-content { background: #232e50;
         box-shadow: 0 0 0 1.5px rgba(160, 185, 255, 0.3), 0 20px 50px rgba(0, 0, 0, 0.6); }
 }
+
+/* 03/12 : panneau du test ?test=sync (comparaison ancienne / nouvelle méthode Supabase) ; un tap le ferme */
+.sync-test { position: fixed; left: 8px; right: 8px; bottom: calc(86px + var(--sab, env(safe-area-inset-bottom, 0px))); z-index: 30000; display: grid; gap: 6px;
+    padding: 10px 12px; border-radius: 14px; background: rgba(10, 16, 32, 0.92); color: #fff; font-size: 0.82rem; font-weight: 700; line-height: 1.35;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
