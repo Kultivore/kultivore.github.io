@@ -4847,7 +4847,11 @@ async function openKultiDefi() {
         yes: 'C’est parti !',
         no: 'Plus tard'
     });
-    if (!go) return;
+    if (!go) {
+        // 03/12 : bac à sable, « Plus tard » → le prochain tap sur Kulti tire un AUTRE défi (pour voir tous les formats)
+        if (BAC) { state.data.kulti = { day: '', kind: k.kind }; saveData(); }   // jour vide = nouveau tirage, jamais 2 fois le même format de suite
+        return;
+    }
     state.kultiItems = kultiItems(k);
     k.done = true;   // un seul essai : quitter compte comme raté
     saveData();
