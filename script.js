@@ -10638,6 +10638,9 @@ async function submitAuth(e) {
         return;
     }
     cloudUser = data.user;
+    // 03/12 (1.4) : connecté avec son mot de passe → plus besoin d'en changer : on oublie une demande « mot de passe oublié » restée en
+    // mémoire (sinon « 🔑 Nouveau mot de passe » s'ouvrait juste après la connexion, vu le 03/12 après un lien qui n'avait pas marché)
+    if (V14 && !signup) recoveryDone();
     closeAuthModal();
     showToast(signup ? '☁️ Compte créé : ta progression est sauvegardée en ligne !' : '☁️ Connecté !');
     renderCloudCard();
