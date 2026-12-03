@@ -23,6 +23,7 @@ if (V11) document.documentElement.classList.add('v11');
 // 02/12 : MISE À JOUR 1.4 (révisions et pastille des escales, gels en cadeau au-delà de 5, partage des récaps dans l'appli,
 // bandeau « Niveaux 301-400 ») : d'abord dans le bac à sable. Règle de l'utilisateur : site et appli mis à jour EN MÊME TEMPS → pour tous : true
 const V14 = BAC;
+if (V14) document.documentElement.classList.add('v14');
 const AV_TONE_ON = true;   // 13/11 : interrupteur « Vif | Pastel » des couleurs unies d'avatar (EN LIGNE POUR TOUS)
 const STORAGE_KEY = BAC ? 'kultivo_bac' : 'cultureG_v2';
 // 14/11 : copie de secours sur l'appareil = la partie telle qu'elle était avant la 1re sauvegarde du jour (« la veille »),
@@ -4719,17 +4720,18 @@ const KULTI_CHRONO_GOAL = 5;
 const KULTI_CHRONO_SECONDS = 45;
 const KULTI_FROM_LEVEL = 3;   // pas pendant les tout premiers niveaux
 const KULTI_DEFIS = {
-    theme: { icon: '🎯', coins: 15, text: k => `3 questions de ${k.theme}, sans faute.` },
-    chrono: { icon: '⏱️', coins: 15, text: () => `${KULTI_CHRONO_GOAL} bonnes réponses en ${KULTI_CHRONO_SECONDS} secondes.` },
-    wrong: { icon: '🤔', coins: 10, text: () => 'Je me suis trompé à une question… À toi de donner la bonne réponse !' },
-    revanche: { icon: '🔁', coins: 15, text: () => '3 questions que tu as ratées : prouve que tu les sais maintenant, sans faute.' },
-    flag: { icon: '🚩', coins: 10, text: () => 'Un drapeau difficile, un seul essai.' },
-    rebus: { icon: '🧩', coins: 10, text: () => 'Un rébus, un seul essai.' },
-    pointue: { icon: '🧠', coins: 20, text: () => 'Une question très dure, un seul essai.' },
-    tf: { icon: '✅', coins: 15, need: 4, text: () => '5 affirmations : vrai ou faux ? 4 bonnes réponses sur 5 pour gagner.' },
-    annee: { icon: '📅', coins: 15, need: 2, text: () => '3 dates à trouver, à 5 ans près. 2 justes sur 3 pour gagner.' },
-    frise: { icon: '⏳', coins: 15, text: () => '4 cartes à remettre dans l’ordre, du premier coup.' },
-    paires: { icon: '🔗', coins: 10, text: () => '4 paires à associer, sans aucune erreur.' }
+    // short (03/12, 1.4) : le défi en une ligne, dans la fenêtre de départ en cases
+    theme: { icon: '🎯', coins: 15, text: k => `3 questions de ${k.theme}, sans faute.`, short: k => `3 questions de ${k.theme} sans faute` },
+    chrono: { icon: '⏱️', coins: 15, text: () => `${KULTI_CHRONO_GOAL} bonnes réponses en ${KULTI_CHRONO_SECONDS} secondes.`, short: () => `${KULTI_CHRONO_GOAL} bonnes réponses en ${KULTI_CHRONO_SECONDS} s` },
+    wrong: { icon: '🤔', coins: 10, text: () => 'Je me suis trompé à une question… À toi de donner la bonne réponse !', short: () => 'Corrige mon erreur' },
+    revanche: { icon: '🔁', coins: 15, text: () => '3 questions que tu as ratées : prouve que tu les sais maintenant, sans faute.', short: () => '3 questions ratées, sans faute' },
+    flag: { icon: '🚩', coins: 10, text: () => 'Un drapeau difficile, un seul essai.', short: () => 'Un drapeau difficile' },
+    rebus: { icon: '🧩', coins: 10, text: () => 'Un rébus, un seul essai.', short: () => 'Un rébus à deviner' },
+    pointue: { icon: '🧠', coins: 20, text: () => 'Une question très dure, un seul essai.', short: () => 'Une question très dure' },
+    tf: { icon: '✅', coins: 15, need: 4, text: () => '5 affirmations : vrai ou faux ? 4 bonnes réponses sur 5 pour gagner.', short: () => 'Vrai ou faux : 4 bonnes sur 5' },
+    annee: { icon: '📅', coins: 15, need: 2, text: () => '3 dates à trouver, à 5 ans près. 2 justes sur 3 pour gagner.', short: () => '3 dates à 5 ans près : 2 justes' },
+    frise: { icon: '⏳', coins: 15, text: () => '4 cartes à remettre dans l’ordre, du premier coup.', short: () => '4 cartes dans l’ordre, du 1er coup' },
+    paires: { icon: '🔗', coins: 10, text: () => '4 paires à associer, sans aucune erreur.', short: () => '4 paires sans erreur' }
 };
 const kultiNeed = (kind, total) => KULTI_DEFIS[kind].need || total;   // bonnes réponses nécessaires
 
@@ -4830,7 +4832,15 @@ async function openKultiDefi() {
     if (BAC && kultiToday().done) state.data.kulti = null;   // bac à sable : un autre défi pour essayer tous les formats
     const k = kultiToday();
     const def = KULTI_DEFIS[k.kind];
-    const go = await askConfirm({
+    // 03/12 (1.4, demande de l'utilisateur : « trop de texte ») : le défi en une ligne bleue, puis 3 cases comme les autres fenêtres
+    const go = await askConfirm(V14 ? {
+        art: kultiEl('parle', 'kulti-blink kulti-float kulti-talking'),
+        title: '🎯 Le défi de Kulti',
+        sub: `${def.icon} ${(def.short || def.text)(k)}`,
+        info: [{ big: `+${def.coins} 🪙`, label: 'si tu réussis', tone: 'good' }, { big: '1', label: 'seul essai' }, { big: 'Gratuit', label: 'ni goutte ni cœur', keep: true }],
+        yes: 'C’est parti !',
+        no: 'Plus tard'
+    } : {
         art: kultiEl('parle', 'kulti-blink kulti-float kulti-talking'),
         title: '🎯 Le défi de Kulti',
         text: `${def.icon} ${def.text(k)}\nRéussi : +${def.coins} 🪙. Gratuit, sans cœurs, un seul essai aujourd’hui !`,
@@ -6777,12 +6787,16 @@ function renderProfile() {
     ];
     const list = $('recordsList');
     list.replaceChildren();
+    // 03/12 (1.4) : une valeur ne se coupe qu'entre ses morceaux (« 10/10 » | « en 1 min 05 s », « 6065 / 9636 » | « réponses »,
+    // « 🥇 1 · » | « 🥈 1 ») : avant, « 1 min 05 » et « s », « 🥇 1 · 🥈 » et « 1 » se retrouvaient sur deux lignes
+    const keepTogether = v => String(v).replace(/ /g, ' ').replace(/ · /g, ' · ').replace(/ en /g, ' en ')
+        .replace(/ bonnes réponses$/, ' bonnes réponses').replace(/ réponses$/, ' réponses');
     records.forEach(([label, value]) => {
         const li = el('li');
         const left = el('span');
         left.textContent = label;
         const right = el('b');
-        right.textContent = value;
+        right.textContent = V14 ? keepTogether(value) : value;
         li.append(left, right);
         list.append(li);
     });
@@ -8514,7 +8528,14 @@ function renderStickers(combo, flash, tierDone = false) {
     box.replaceChildren();
     if (combo) { const c = el('span', 'fb-sticker is-combo'); c.textContent = `🔥 ${combo} d’affilée !`; box.append(c); }
     if (flash) { const f = el('span', 'fb-sticker is-flash'); f.textContent = '⚡ Éclair !'; box.append(f); }
-    if (tierDone) { const t = el('span', 'fb-sticker is-tierdone'); t.textContent = '🎉 Palier réussi · suite demain'; box.append(t); }
+    // 03/12 (1.4) : plusieurs pastilles (« 3 d'affilée » + « Palier réussi »…) → textes et pastilles plus courts (sinon ça débordait de l'écran)
+    const many = V14 && [combo, flash, tierDone].filter(Boolean).length > 1;
+    box.classList.toggle('is-many', many);
+    if (many) {
+        const c = box.querySelector('.is-combo'); if (c) c.textContent = `🔥 ${combo} d’affilée`;
+        const f = box.querySelector('.is-flash'); if (f) f.textContent = '⚡ Éclair';
+    }
+    if (tierDone) { const t = el('span', 'fb-sticker is-tierdone'); t.textContent = many ? '🎉 Palier réussi' : '🎉 Palier réussi · suite demain'; box.append(t); }
 }
 /** Entraînement (2026-11-09) : cette bonne réponse fait-elle RÉUSSIR le palier en cours ? (le suivant ne s'ouvre que demain :
     sinon on enchaînait les sessions sans voir que ça n'avançait plus) */
@@ -10950,7 +10971,8 @@ function trainChestBoxes(theme) {
 function trainMedalsText() {
     const counts = [0, 0, 0];
     for (const { theme } of THEME_DECOR) { const m = trainMedalOf(theme); if (m) counts[m - 1]++; }
-    return counts.some(Boolean) ? [2, 1, 0].filter(i => counts[i]).map(i => `${TRAIN_MEDALS[i].icon} ${counts[i]}`).join(' · ') : 'aucune';
+    // 03/12 (1.4) : séparées par un espace large (plus de « · » : « 🥇 1 · » puis « 🥈 1 » à la ligne faisait bizarre dans les Records)
+    return counts.some(Boolean) ? [2, 1, 0].filter(i => counts[i]).map(i => `${TRAIN_MEDALS[i].icon} ${counts[i]}`).join(V14 ? '  ' : ' · ') : 'aucune';
 }
 
 /** Coffres en attente sur tous les thèmes (paliers gagnés avant l'arrivée des coffres) : ouverts d'un coup. */

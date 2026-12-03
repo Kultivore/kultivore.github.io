@@ -610,7 +610,10 @@ function escRenderTrip(page, e) {
         if (kind !== 'q' || name.textContent !== qCount) lab.append(meta);
         li.append(lab);
         if (!done && !locked) {
-            const k = kultiEl('content', 'esc-kulti kulti-blink kulti-float', false, e.hat);
+            // 03/12 (1.4) : Kulti dans une enveloppe (comme .map-kulti du parcours) pour pouvoir changer sa tête pendant le saut
+            let k;
+            if (V14) { k = el('span', 'esc-kulti esc-kulti-wrap'); k.append(kultiEl('content', 'kulti-blink kulti-float', false, e.hat)); }
+            else k = kultiEl('content', 'esc-kulti kulti-blink kulti-float', false, e.hat);
             li.append(k);
         }
         list.append(li);
@@ -623,6 +626,114 @@ function escRenderTrip(page, e) {
     trip.append(list);
     page.append(trip);
     if (V11) { requestAnimationFrame(() => escDrawTrail(list)); setTimeout(() => escDrawTrail(list), 400); }   // 23/11 (1.1) : pointillés
+    if (V14 && escHop && escHop.id === e.id) setTimeout(() => escStartHop(), 150);   // 03/12 (1.4) : Kulti ouvre le niveau suivant
+}
+
+/* ---------- 03/12 (1.4) : Kulti ouvre le niveau suivant DANS L'ESCALE, comme sur le grand parcours (playKultiHop) ----------
+   Niveau d'escale réussi pour la 1re fois → au retour sur le petit parcours, Kulti saute 3 fois jusqu'au niveau suivant, secoue le
+   cadenas, qui s'envole, et le niveau s'allume. Un tap la termine. Rien si « réduire les animations ». */
+let escHop = null;   // { id, to } : pas sauvegardé (appli fermée = pas d'animation)
+let escHopRun = 0;
+function escStartHop(tries = 0) {
+    const h = escHop;
+    if (!h) return;
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const e = escById(h.id);
+    if (reduced || !e || escUnlocked(e) !== h.to || escEntry(e)?.done?.[h.to]) { escHop = null; return; }
+    const here = !$('mapScreen').hidden && escUi.tab === 'escales' && escUi.view === h.id;
+    if (!here || document.querySelector(KULTI_HOP_WAIT)) {   // une fenêtre ou une fête est ouverte : on attend qu'elle se ferme
+        if (tries < 60) setTimeout(() => escStartHop(tries + 1), 400); else escHop = null;
+        return;
+    }
+    escHop = null;
+    escPlayHop(h.to - 1, h.to);
+}
+async function escPlayHop(from, to) {
+    const run = ++escHopRun;
+    const stopOf = n => document.querySelector(`#escPage .esc-node[data-n="${n}"]`)?.closest('.esc-stop');
+    const fromStop = stopOf(from), toStop = stopOf(to);
+    const kb = toStop?.querySelector('.esc-kulti-wrap');
+    const node = toStop?.querySelector('.esc-node');
+    if (!fromStop || !kb || !node) return;
+    // Le niveau a l'air encore fermé pendant l'animation
+    const nodeClass = node.className;
+    node.classList.remove('is-current');
+    node.classList.add('is-locked');
+    const lock = el('span', 'esc-node-lock node-lock');
+    lock.textContent = '🔒';
+    node.append(lock);
+    const target = kb.getBoundingClientRect();
+    fromStop.append(kb);
+    fromStop.style.zIndex = '6';   // Kulti passe devant les niveaux du dessus pendant les sauts
+    const start = kb.getBoundingClientRect();
+    const dx = target.left - start.left, dy = target.top - start.top;
+    const hat = escById(escUi.view)?.hat || null;
+    const face = mood => kb.firstElementChild.replaceWith(kultiEl(mood, 'kulti-blink', false, hat));
+    face('content');
+    let done = false;
+    const finish = () => {
+        if (done) return;
+        done = true;
+        escHopRun++;
+        document.removeEventListener('pointerdown', finish, true);
+        node.className = nodeClass;
+        lock.remove();
+        fromStop.style.zIndex = '';
+        kb.style.transform = '';
+        kb.firstElementChild.replaceWith(kultiEl('content', 'kulti-blink kulti-float', false, hat));
+        toStop.append(kb);
+    };
+    document.addEventListener('pointerdown', finish, true);   // un tap : tout de suite à la fin
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const hop = (k0, k1, ms, h) => new Promise(res => {
+        const t0 = performance.now();
+        const step = t => {
+            if (run !== escHopRun) return res();
+            const k = Math.max(0, Math.min(1, (t - t0) / ms));
+            const f = k0 + (k1 - k0) * k;
+            const sq = k > 0.85 ? 1 - (1 - k) * 0.6 : 1;   // petit écrasement à l'atterrissage
+            kb.style.transform = `translate(${dx * f}px, ${dy * f - Math.sin(Math.PI * k) * h}px)`;
+            kb.firstElementChild.style.transform = k > 0.85 && k < 1 ? `scale(${2 - sq}, ${sq})` : '';
+            if (k < 1) requestAnimationFrame(step); else res();
+        };
+        requestAnimationFrame(step);
+    });
+    await wait(450);
+    for (let i = 0; i < 3; i++) {
+        if (run !== escHopRun) return;
+        playSound('hop', i * 2);
+        await hop(i / 3, (i + 1) / 3, 380, 40);
+    }
+    if (run !== escHopRun) return;
+    face('surpris');
+    lock.classList.add('is-shaking');
+    playSound('rattle');
+    await wait(700);
+    if (run !== escHopRun) return;
+    lock.classList.remove('is-shaking');
+    lock.classList.add('is-flying');
+    playSound('unlock');
+    await wait(450);
+    if (run !== escHopRun) return;
+    node.className = nodeClass;
+    node.classList.add('is-unlocking');
+    face('fier');
+    const r = node.getBoundingClientRect(), p = toStop.getBoundingClientRect();
+    for (let i = 0; i < 8; i++) {
+        const sp = el('span', 'hop-spark');
+        sp.textContent = '✨';
+        sp.style.left = `${r.left - p.left + r.width / 2 - 10}px`;
+        sp.style.top = `${r.top - p.top + r.height / 2 - 10}px`;
+        const a = (i / 8) * Math.PI * 2;
+        sp.style.setProperty('--dx', `${Math.cos(a) * 60}px`);
+        sp.style.setProperty('--dy', `${Math.sin(a) * 60}px`);
+        toStop.append(sp);
+        setTimeout(() => sp.remove(), 900);
+    }
+    await wait(1100);
+    if (run !== escHopRun) return;
+    node.classList.remove('is-unlocking');
+    finish();
 }
 /** 23/11 (1.1) : pointillés entre les niveaux (et les coffres), comme sur le grand parcours ; dorés derrière soi. */
 function escDrawTrail(list) {
@@ -802,6 +913,7 @@ endSession = function (win) {
         if (kind === 'pairs') missionEvent('pairs');
     }
     const ed = escEntry(e);
+    if (V14 && !ed.done[n] && n < ESC_LEVELS) escHop = { id: e.id, to: n + 1 };   // 03/12 (1.4) : Kulti ira ouvrir le niveau suivant
     ed.done[n] = ed.done[n] || todayKey();
     const finished = kind === 'challenge' && !ed.stamp;
     if (finished) { ed.stamp = todayKey(); escUi.view = null; escUi.landing = e.id; }   // 17/11 : « Continuer » mène au carnet, où le tampon se pose

@@ -6039,3 +6039,27 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .k-update-box .kulti { width: 92px; height: 92px; margin: 0 auto 6px; }
 .k-update-box h2 { margin: 4px 0 8px; font-size: 1.35rem; }
 .k-update-box p { margin: 0 0 18px; color: var(--muted); line-height: 1.45; }
+
+/* 03/12 (1.4) : Kulti ouvre le niveau suivant dans les escales (escPlayHop) */
+.esc-kulti-wrap > .kulti { width: 100%; height: 100%; }
+.esc-kulti-wrap > * { transform-origin: 50% 100%; }
+.esc-node.is-unlocking { animation: escNodeUnlock 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes escNodeUnlock { 0% { scale: 0.8; } 60% { scale: 1.15; } 100% { scale: 1; } }
+
+/* 03/12 (1.4) : 2 pastilles ou plus sur le bandeau de correction (« 🔥 3 d'affilée » + « 🎉 Palier réussi ») : plus petites, pour tenir */
+.fb-stickers.is-many { gap: 5px; }
+.fb-stickers.is-many .fb-sticker { padding: 3px 8px; font-size: 0.78rem; }
+@media (max-width: 340px) { .fb-stickers.is-many .fb-sticker { padding: 2px 7px; font-size: 0.72rem; } }
+
+/* 03/12 (1.4) : Records, une valeur ne se coupe qu'entre ses morceaux (espaces insécables posés par renderProfile) et ne dépasse pas la moitié de la ligne ;
+   le libellé passe à la ligne s'il le faut, la valeur reste d'un bloc, centrée en hauteur */
+.v14 .records li { align-items: center; }
+.v14 .records li > span { flex: 1 1 auto; min-width: 0; }
+.v14 .records b { flex: 0 1 auto; max-width: 50%; }
+.v14 .records-recaps { align-items: flex-start; }
+
+/* 03/12 (1.4) : boutons « Novembre / Octobre / Revoir » des Records lisibles en mode sombre (violet foncé sur fond sombre avant) */
+:root[data-theme="dark"].v14 .records-recap { background: color-mix(in srgb, #8b5cf6 34%, var(--surface)); color: #e4d9ff; box-shadow: 0 0 0 1px color-mix(in srgb, #a78bfa 55%, transparent); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]).v14 .records-recap { background: color-mix(in srgb, #8b5cf6 34%, var(--surface)); color: #e4d9ff; box-shadow: 0 0 0 1px color-mix(in srgb, #a78bfa 55%, transparent); }
+}
