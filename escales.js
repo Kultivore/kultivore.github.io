@@ -630,21 +630,29 @@ function escDrawTrail(list) {
     list.querySelector('.map-trail')?.remove();
     const base = list.getBoundingClientRect();
     if (!base.height) return;
-    const pts = [...list.children].filter(li => li.querySelector('.esc-node, .chest-node')).map(li => {
-        const box = li.querySelector('.esc-node, .chest-node').getBoundingClientRect();
-        return { cx: box.left + box.width / 2 - base.left, top: box.top - base.top, bottom: box.bottom - base.top, done: li.dataset.done === '1' };
+    // 03/12 (1.4) : comme le grand parcours (drawMapTrail), le trait s'arrête SOUS LE TEXTE du niveau d'au-dessus (bas de toute la ligne,
+    // pas sous le rond : il passait sur le nom et « 6 questions… ») et s'interrompt autour des titres « Étape N · … »
+    const sel = '.esc-node, .chest-node';
+    const pts = [...list.children].filter(li => li.querySelector(sel) || (V14 && li.classList.contains('esc-stage'))).map(li => {
+        const node = li.querySelector(sel);
+        const box = (node || li).getBoundingClientRect();
+        const outer = V14 ? li.getBoundingClientRect() : box;
+        return { cx: box.left + box.width / 2 - base.left, top: box.top - base.top, bottom: outer.bottom - base.top, done: node ? li.dataset.done === '1' : null };
     });
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'map-trail');
     svg.setAttribute('width', base.width);
     svg.setAttribute('height', base.height);
-    for (let i = 1; i < pts.length; i++) {   // la liste va du haut (niveau 15) vers le bas (niveau 1) : i est SOUS i − 1
+    const gap = V14 ? 4 : 6;
+    let lowerDone = false;   // doré si le niveau du dessous est fait (un titre d'étape prend l'état du niveau sous lui)
+    for (let i = pts.length - 1; i >= 1; i--) {   // la liste va du haut (niveau 15) vers le bas (niveau 1) : i est SOUS i − 1
         const a = pts[i - 1], b = pts[i];
+        if (b.done !== null) lowerDone = b.done;
         const line = document.createElementNS(ns, 'line');
-        line.setAttribute('x1', b.cx); line.setAttribute('y1', b.top - 6);
-        line.setAttribute('x2', a.cx); line.setAttribute('y2', a.bottom + 6);
-        line.setAttribute('class', b.done ? 'is-done' : '');
+        line.setAttribute('x1', b.cx); line.setAttribute('y1', b.top - gap);
+        line.setAttribute('x2', a.cx); line.setAttribute('y2', a.bottom + gap);
+        line.setAttribute('class', lowerDone ? 'is-done' : '');
         svg.append(line);
     }
     list.prepend(svg);
