@@ -10845,6 +10845,13 @@ function askConfirm({ title, text = '', yes = 'Oui', no = 'Annuler', danger = fa
     });
 }
 
+// 03/12 (1.4) : une fenêtre est ouverte → la page derrière ne défile plus (classe html.has-modal, voir style.css)
+if (V14) {
+    const syncModalLock = () => document.documentElement.classList.toggle('has-modal', !!document.querySelector('.modal-overlay:not([hidden])'));
+    new MutationObserver(syncModalLock).observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true });
+    syncModalLock();
+}
+
 /** Tous les titres : ceux déjà atteints (✓), l'actuel (en vert, avec ce qu'il reste pour le suivant), ceux à venir (🔒). */
 function openTitlesModal() {
     const xp = state.data.xp;
