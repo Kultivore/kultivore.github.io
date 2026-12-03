@@ -12163,7 +12163,7 @@ function skyWideTile(grid, sky, show) {
     if (!t) {
         t = el('div', 'tile tile-sky-wide');
         const l = el('span', 'tile-label');
-        l.textContent = V14 ? '☁️ Niveaux 301-400' : '☁️ Au-dessus des nuages';   // 02/12 (1.4, à essayer) : le lien avec les numéros du parcours
+        l.textContent = '☁️ Au-dessus des nuages';   // 03/12 : « Niveaux 301-400 » essayé puis retiré (l'utilisateur réfléchit encore)
         t.append(l, el('b'));
         grid.append(t);
     }

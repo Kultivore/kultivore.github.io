@@ -35,6 +35,17 @@ const ESCALES = [
 // 17/11 (retour de l'utilisateur) : 2 niveaux de paires et 2 de frises (au lieu de 3 + 3), jamais la même famille deux fois
 const ESC_LAYOUT = ['q', 'q', 'pairs', 'q', 'q', 'q', 'order', 'q', 'q', 'pairs', 'q', 'q', 'order', 'q', 'challenge'];
 const ESC_LEVELS = ESC_LAYOUT.length;
+// 03/12 (1.4, choix de l'utilisateur) : un NOM pour chaque niveau de questions, comme sur le parcours (d'après les questions du niveau)
+const ESC_LEVEL_NAMES = {
+    japon:   { 1: 'Baguettes en main', 2: 'Soleil levant', 4: 'À toute vitesse', 5: 'Saveurs d’Osaka', 6: 'Héros de mangas',
+               8: 'Souvenirs d’animés', 9: 'Rues de Tokyo', 11: 'Fleurs et kimonos', 12: 'Temples de Kyoto', 14: 'Sources chaudes' },
+    italie:  { 1: 'Ciao l’Italie !', 2: 'Mamma mia !', 4: 'Tour de la botte', 5: 'Forza Azzurri', 6: 'Ave César',
+               8: 'Rome éternelle', 9: 'Légions romaines', 11: 'Masques de Venise', 12: 'Collines toscanes', 14: 'Stars italiennes' },
+    usa:     { 1: 'Welcome !', 2: 'Jours de fête', 4: 'Coast to coast', 5: 'Grands espaces', 6: 'Super-héros',
+               8: 'Stars et paillettes', 9: 'Jazz et rock’n’roll', 11: 'Far West', 12: 'Pères fondateurs', 14: 'Terre de liberté' },
+    maghreb: { 1: 'Saveurs du souk', 2: 'Thé à la menthe', 4: 'Choukran !', 5: 'Douceurs orientales', 6: 'Ruelles de médina',
+               8: 'Soleil du raï', 9: 'Villes impériales', 11: 'Mer de dunes', 12: 'Route des caravanes', 14: 'Terres berbères' }
+};
 const ESC_TICKET_PRICE = 1000;  // 17/11 : les billets s'ACHÈTENT (pas de passe-droit pour les joueurs placés haut) ; le 1er est offert
 const ESC_KIND_NAME = { q: 'Questions', pairs: 'Paires', order: 'Frise', challenge: 'Défi final' };
 const ESC_KIND_ICON = { pairs: '🔗', order: '⏳', challenge: '🏆' };
@@ -586,15 +597,17 @@ function escRenderTrip(page, e) {
         btn.addEventListener('click', () => escTapLevel(e, n));
         li.append(btn);
         // Nom et contenu sous le niveau, comme sur le grand parcours
-        const lab = el('div', 'esc-stop-label');
+        // 03/12 (1.4) : même mise en page que le parcours (classe is-same) : NOM du niveau en gras, puis « 6 questions + 2 révisions » en gris
+        const lab = el('div', `esc-stop-label${V14 ? ' is-same' : ''}`);
         const name = el('span', 'esc-stop-name');
-        name.textContent = kind === 'q' ? plural(qLevels[n].length, 'question', 'questions') : ESC_KIND_NAME[kind];
+        const qCount = kind === 'q' ? plural(qLevels[n].length, 'question', 'questions') : '';
+        name.textContent = kind === 'q' ? (V14 && ESC_LEVEL_NAMES[e.id]?.[n]) || qCount : ESC_KIND_NAME[kind];
         const meta = el('span', 'esc-stop-meta');
         const rv = V14 && kind === 'q' ? escReviews(e, n, qLevels).length : 0;   // 02/12 (1.4) : « + 2 révisions », comme sur le grand parcours
-        meta.textContent = kind === 'q' ? `+ ${plural(rv, 'révision', 'révisions')}` : kind === 'pairs' ? '2 grilles' : kind === 'order' ? '2 frises · 2 cœurs'
+        meta.textContent = kind === 'q' ? `${qCount}${rv ? ` + ${plural(rv, 'révision', 'révisions')}` : ''}` : kind === 'pairs' ? '2 grilles' : kind === 'order' ? '2 frises · 2 cœurs'
             : ed.stamp ? '📕 Tampon gagné' : '10 questions · le tampon !';
         lab.append(name);
-        if (kind !== 'q' || rv > 0) lab.append(meta);
+        if (kind !== 'q' || name.textContent !== qCount) lab.append(meta);
         li.append(lab);
         if (!done && !locked) {
             const k = kultiEl('content', 'esc-kulti kulti-blink kulti-float', false, e.hat);

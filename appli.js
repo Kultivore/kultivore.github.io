@@ -18,7 +18,8 @@
     armBackGuard = () => {};   // eslint-disable-line no-global-assign
     window.kultivoExitApp = () => call(() => P.App.exitApp());
     if (P.App) {
-        call(() => P.App.addListener('backButton', () => onBackButton()));
+        // 03/12 : écran « Nouvelle version ! » (mise à jour obligatoire) affiché → retour = quitter l'appli
+        call(() => P.App.addListener('backButton', () => { if (window.kultivoUpdateBlocked && window.kultivoUpdateBlocked()) { call(() => P.App.exitApp()); return; } onBackButton(); }));
         // Retour dans l'appli (après l'avoir mise en arrière-plan) : comme « visibilitychange » sur le site
         call(() => P.App.addListener('appStateChange', st => { if (st.isActive && typeof checkServerClock === 'function') checkServerClock(); }));
         // Lien « …/Kultivo/?ami=pseudo » ouvert dans l'appli (plus tard, avec les « App Links » et assetlinks.json)
@@ -245,9 +246,48 @@
           - Obligatoire (correction grave) : mettre "min" dans app-version.json (à la racine du site) au numéro de version
             (versionCode) minimum. En dessous, fenêtre plein écran de Google qu'on ne peut pas passer. */
     const AU = P.AppUpdate;
+    /* 03/12 (1.4, choix de l'utilisateur : comme les gros jeux en ligne) : mise à jour OBLIGATOIRE pour tous à chaque nouvelle version.
+       À chaque envoi d'une version au Play Store, mettre son versionCode dans "min" d'app-version.json : tant que Google ne l'a pas
+       publiée, personne n'est bloqué ; dès qu'elle est disponible, l'appli trop ancienne affiche l'écran plein de Google, et si celui-ci
+       est refermé ou impossible, NOTRE écran « Nouvelle version ! » (impossible à fermer ; retour = quitter l'appli). */
+    const BLOCK_ID = 'kUpdateBlock';
+    const showUpdateBlock = (onUpdate) => {
+        let ov = document.getElementById(BLOCK_ID);
+        if (!ov) {
+            ov = document.createElement('div');
+            ov.id = BLOCK_ID;
+            ov.className = 'k-update-block';
+            const box = document.createElement('div');
+            box.className = 'k-update-box';
+            const art = typeof kultiEl === 'function' ? kultiEl('content', 'kulti-blink kulti-float') : null;
+            const h = document.createElement('h2');
+            h.textContent = '✨ Nouvelle version !';
+            const p = document.createElement('p');
+            p.textContent = 'Une mise à jour de Kultivore est sortie. Installe-la pour continuer à jouer : ta partie est gardée.';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-green btn-full';
+            btn.textContent = 'Mettre à jour';
+            if (art) box.append(art);
+            box.append(h, p, btn);
+            ov.append(box);
+            document.body.append(ov);
+            ov._btn = btn;
+        }
+        ov._btn.onclick = onUpdate;
+        ov.hidden = false;
+    };
+    const hideUpdateBlock = () => document.getElementById(BLOCK_ID)?.remove();
+    window.kultivoUpdateBlocked = () => !!document.getElementById(BLOCK_ID);
+    if (BAC) window.kultivoUpdateDemo = () => showUpdateBlock(() => { hideUpdateBlock(); showToast('🧪 Démo : rien à mettre à jour.'); });   // appli de test
     if (AU && !BAC) {
         const LATER_KEY = 'kultivo_update_later';
         let lastCheck = 0, readyAsked = false;
+        // Bouton de notre écran : l'écran de Google d'abord, sinon la page de Kultivore dans le Play Store
+        const forceUpdate = async () => {
+            try { const r = await AU.performImmediateUpdate(); if (r && r.code === 0) return; } catch (e) { /* refusé : Play Store */ }
+            call(() => AU.openAppStore());
+        };
         const inLesson = () => { const s = $('studyScreen'); return !!(s && !s.hidden); };
         const busy = () => inLesson() || !$('askModal').hidden || !!document.querySelector('#streakAnim:not([hidden]), #tour:not([hidden]), .recap-overlay');
         const minVersion = async () => {
@@ -272,17 +312,22 @@
         };
         call(() => AU.addListener('onFlexibleUpdateStateChange', st => { if (st && st.installStatus === 11) askRestart(); }));   // 11 = téléchargée
         const check = async () => {
-            if (Date.now() - lastCheck < 6 * 3600000 || !navigator.onLine) return;
+            // 03/12 : toutes les 30 min au plus (avant 6 h) : la mise à jour est obligatoire, il faut la voir vite
+            if (Date.now() - lastCheck < 30 * 60000 || !navigator.onLine) return;
             if (busy()) { setTimeout(check, 15000); return; }
             lastCheck = Date.now();
             let info;
             try { info = await AU.getAppUpdateInfo(); } catch (e) { return; }   // pas installée par le Play Store
             if (!info) return;
             if (info.installStatus === 11) { askRestart(); return; }   // déjà téléchargée lors d'une visite d'avant
-            if (info.updateAvailability !== 2) return;                // 2 = une mise à jour existe
+            if (info.updateAvailability !== 2) { hideUpdateBlock(); return; }   // 2 = une mise à jour existe
             const cur = Number(info.currentVersionCode) || 0;
             const min = await minVersion();
-            if (cur && min > cur && info.immediateUpdateAllowed) { call(() => AU.performImmediateUpdate()); return; }
+            if (cur && min > cur) {   // 03/12 : obligatoire → écran de Google, et le nôtre derrière (s'il est refermé ou refusé)
+                showUpdateBlock(forceUpdate);
+                if (info.immediateUpdateAllowed) call(() => AU.performImmediateUpdate());
+                return;
+            }
             if (!info.flexibleUpdateAllowed) return;
             try {
                 const later = JSON.parse(localStorage.getItem(LATER_KEY) || 'null');

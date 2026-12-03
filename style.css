@@ -5450,6 +5450,14 @@ body.in-escales .event-banner { display: none !important; }
 .esc-stop.is-pairs-stop .esc-stop-name { color: var(--pairs-ink, #0b8179); }
 .esc-stop.is-order-stop .esc-stop-name { color: var(--pink-ink, #c42c63); }
 .esc-stop.is-challenge-stop .esc-stop-name { color: var(--violet-ink, #5230a8); }
+/* 03/12 (1.4) : textes sous les niveaux d'escale EXACTEMENT comme ceux du parcours (.stop-label / .stop-name / .stop-meta) */
+.esc-stop-label.is-same { gap: 4px; max-width: none; }
+.esc-stop-label.is-same .esc-stop-name { font-size: 1.1rem; }
+.esc-stop-label.is-same .esc-stop-meta { font-size: 0.875rem; font-weight: inherit; }
+@media (max-width: 340px) {
+    .esc-stop-label.is-same { max-width: 44vw; }
+    .esc-stop-label.is-same .esc-stop-name { font-size: 1rem; }
+}
 .esc-kulti { left: calc(50% + 52px); top: 10px; width: 50px; height: 50px; }
 .esc-stop.is-final .esc-kulti { left: calc(50% + 62px); }
 .esc-decor img { width: 34px; height: 34px; }
@@ -6022,3 +6030,12 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .sky-pass.is-out .sp-win { opacity: 1; transform: none; }
 .sky-pass.is-closing { opacity: 0; transition: opacity 0.5s; }
 .sp-hint.is-gone { opacity: 0 !important; }
+
+/* 03/12 (1.4) : appli Android, écran « Nouvelle version ! » de la mise à jour OBLIGATOIRE (appli.js) : par-dessus tout, impossible à fermer */
+.k-update-block { position: fixed; inset: 0; z-index: 20000; display: flex; align-items: center; justify-content: center; padding: 24px;
+    background: rgba(10, 16, 32, 0.88); }
+.k-update-box { width: 100%; max-width: 360px; padding: 22px 20px 20px; border-radius: 22px; background: var(--surface); color: var(--ink);
+    text-align: center; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35); }
+.k-update-box .kulti { width: 92px; height: 92px; margin: 0 auto 6px; }
+.k-update-box h2 { margin: 4px 0 8px; font-size: 1.35rem; }
+.k-update-box p { margin: 0 0 18px; color: var(--muted); line-height: 1.45; }
