@@ -32,7 +32,11 @@
                     // déjà traité (après le rechargement, getLaunchUrl redonne le même lien ; Supabase a effacé le jeton de l'adresse)
                     try { if (sessionStorage.getItem('kultivo_link_done') === url) return; sessionStorage.setItem('kultivo_link_done', url); } catch (e) { return; }
                     try { sessionStorage.setItem('kultivo_recovery', '1'); } catch (e) { /* stockage bloqué */ }
-                    location.replace(location.origin + '/' + u.search + u.hash);
+                    // 03/12 : location.replace vers « https://localhost/#jeton » ne RECHARGEAIT PAS la page quand on y était déjà (seul le # change :
+                    // simple saut dans la page) → Supabase ne lisait jamais le jeton et l'appli restait sur « Mot de passe oublié ». On pose
+                    // l'adresse puis on recharge pour de vrai (au rechargement, Supabase lit le jeton → « 🔑 Nouveau mot de passe »).
+                    history.replaceState(null, '', '/' + u.search + u.hash);
+                    location.reload();
                     return;
                 }
                 const ami = u.searchParams.get('ami');
@@ -40,6 +44,7 @@
             } catch (e) { /* lien illisible */ }
         };
         call(() => P.App.addListener('appUrlOpen', ev => openLink(ev.url)));
+        if (BAC) window.kultivoOpenLink = openLink;   // 03/12 : appli de test, pour essayer un lien sans e-mail (CDP)
         // appli FERMÉE quand on touche le lien : elle démarre directement sur lui (pas d'événement appUrlOpen)
         call(() => P.App.getLaunchUrl().then(r => { if (r && r.url) openLink(r.url); }).catch(() => {}));
     }
