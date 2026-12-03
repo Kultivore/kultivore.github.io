@@ -12140,7 +12140,8 @@ async function questPush(c, xp, force = false) {
 /** Cadeaux déposés depuis Supabase (table « gifts », supabase/cadeaux.sql) : on supprime la ligne
     PUIS on ajoute les pièces, pour ne jamais les compter deux fois. */
 let claimingGifts = 0;   // heure du début de la récupération en cours (0 = aucune)
-setInterval(() => { if (!document.hidden) claimGifts(); }, 300000);   // 16/11 : 5 min (avant 30 s) ; + lancement et retour dans l'appli
+// 03/12 (1.4) : plus de cadeaux donnés à la main (c'était pour les tests) → seulement au lancement (moins de requêtes Supabase)
+setInterval(() => { if (!V14 && !document.hidden) claimGifts(); }, 300000);   // 16/11 : 5 min (avant 30 s) ; + lancement et retour dans l'appli
 async function claimGifts() {
     const c = cloudClient();
     if (!c || !cloudUser || !navigator.onLine) return;
@@ -12631,7 +12632,12 @@ async function duelsPeek() {
 }
 setInterval(leagueTick, 15000);
 document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && cloudUser) { leagueLoad(); claimGifts(); }
+    // 03/12 (1.4) : retour dans l'appli = classement rechargé au plus une fois par minute (avant : à chaque retour, ~9 requêtes), cadeaux
+    // seulement au lancement
+    if (document.visibilityState === 'visible' && cloudUser) {
+        if (!V14) { leagueLoad(); claimGifts(); }
+        else if (Date.now() - lastLeagueLoad > 60000) leagueLoad();
+    }
     if (document.visibilityState === 'visible') checkServerClock();   // 17/11 : l'heure a pu être changée pendant que l'appli était cachée
 });
 
