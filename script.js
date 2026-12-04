@@ -9164,6 +9164,7 @@ function endSession(win) {
         });
         $('endPrimary').className = 'btn btn-green';
     } else {
+        if (V14) noteReviewMoment();   // 04/12 (1.4) : niveau du parcours réussi = bon moment pour proposer de noter l'appli (voir maybeAskReview)
         if (state.errors === 0 && !state.replay) {
             addXp(XP_FLAWLESS);
             state.data.totals.flawless++;
@@ -14937,6 +14938,7 @@ function init() {
         setTimeout(skyPassCheck, 3000);   // 29/11 : traversée des nuages pas encore vue
     }
     hideSplash();
+    if (V14) setupShareRow();   // 04/12 (1.4) : « ⭐ Noter Kultivore » / « 📤 Partager Kultivore » dans le Profil
     setTimeout(movedNotice, 3000);
     document.querySelector('.brand')?.addEventListener('click', () => { if (accountLost()) openAuthModal('login'); });   // 19/11 : « ! » du logo   // 19/11 : « Kultivore a déménagé » (une seule fois, site seulement)
     checkServerClock();   // 17/11 : vraie heure (anti-triche)
@@ -14944,6 +14946,53 @@ function init() {
     if (ENC_ON) setTimeout(() => encCode().catch(() => {}), 4000);   // 13/11 : écrans de l'encyclopédie chargés discrètement en arrière-plan
 }
 // Écran de chargement : on le laisse au moins ~1,1 s (le temps de l'animation), puis la barre se remplit et il s'efface
+/* ---------- 04/12 (1.4) : NOTER ET PARTAGER KULTIVORE ----------
+   Profil, sous Son / Clair / Mon compte : « ⭐ Noter Kultivore » (appli seulement : page Kultivore du Play Store, appli.js) et
+   « 📤 Partager Kultivore » (menu Partager du téléphone avec un message prêt ; sur ordinateur sans partage : message copié).
+   En plus, la fenêtre d'étoiles officielle de Google (In-App Review) UNE fois de temps en temps : après un niveau du parcours réussi,
+   à partir du 3e jour joué, une fois revenu sur le parcours (jamais pendant une leçon ni sous une fenêtre), au plus tous les 90 jours.
+   C'est Google qui décide s'il l'affiche vraiment, et on ne sait pas si le joueur a noté. Jamais de « Tu aimes le jeu ? » avant
+   (interdit par Google : on ne trie pas les joueurs contents). */
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=fr.kultivore.app';
+const REVIEW_EVERY_DAYS = 90;
+const REVIEW_FROM_DAYS = 3;
+function setupShareRow() {
+    $('shareRow').hidden = false;
+    $('rateBtn').hidden = !(IS_APP && typeof window.kultivoRate === 'function');
+    $('rateBtn').addEventListener('click', () => window.kultivoRate && window.kultivoRate());
+    $('shareBtn').addEventListener('click', shareKultivore);
+}
+function shareKultivore() {
+    const pseudo = league?.pseudo || null;
+    const text = `🧠 Je joue à Kultivore, un quiz de culture G où on tape ses réponses !${pseudo ? ` Ajoute-moi : ${pseudo}.` : ''}\n`
+        + `Android : ${PLAY_URL}\niPhone et ordinateur : ${GAME_URL}`;
+    if (navigator.share) { navigator.share({ title: 'Kultivore', text }).catch(() => {}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+        .then(() => showToast('📋 Message copié : colle-le à tes amis !'))
+        .catch(() => showToast(`Partage Kultivore avec ce lien : ${GAME_URL}`));
+}
+let reviewMoment = false, reviewTries = 0;
+function noteReviewMoment() {
+    if (!IS_APP || typeof window.kultivoAskReview !== 'function') return;
+    reviewMoment = true;
+    reviewTries = 0;
+    setTimeout(maybeAskReview, 2000);
+}
+function maybeAskReview() {
+    if (!reviewMoment) return;
+    const d = state.data;
+    const days = Object.keys(d.activeDays || {}).filter(k => d.activeDays[k] > 0).length;
+    const last = d.reviewAskedAt ? new Date(d.reviewAskedAt).getTime() : 0;
+    if (days < REVIEW_FROM_DAYS || (last && Date.now() - last < REVIEW_EVERY_DAYS * 86400000)) { reviewMoment = false; return; }
+    // on attend d'être revenu sur le parcours, sans leçon, fenêtre, fête ni animation de Kulti en cours (2 min au plus)
+    const busy = $('mapScreen').hidden || !$('studyScreen').hidden || document.querySelector(KULTI_HOP_WAIT) || kultiHop;
+    if (busy) { if (++reviewTries < 60) setTimeout(maybeAskReview, 2000); else reviewMoment = false; return; }
+    reviewMoment = false;
+    d.reviewAskedAt = new Date().toISOString();
+    saveData();
+    window.kultivoAskReview();
+}
+
 function hideSplash() {
     const sp = $('splash');
     if (!sp) return;

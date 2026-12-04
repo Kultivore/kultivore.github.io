@@ -6093,3 +6093,6 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
     radial-gradient(ellipse 34% 16% at 10% 88%, #fff 0 98%, transparent 100%), radial-gradient(ellipse 38% 19% at 46% 92%, #fff 0 98%, transparent 100%),
     radial-gradient(ellipse 34% 16% at 86% 88%, #fff 0 98%, transparent 100%),
     linear-gradient(180deg, #3d9bff 0%, #9fd4ff 60%, #e3f3ff 80%, #fff 100%); }
+
+/* 04/12 (1.4) : ligne « ⭐ Noter Kultivore » / « 📤 Partager Kultivore » sous Son / Clair / Mon compte (Profil) */
+.hero-share { margin-top: 8px; }

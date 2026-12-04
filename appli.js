@@ -243,6 +243,14 @@
         setTimeout(notifPlan, 4000);
     }
 
+    /* 10) 04/12 (1.4) : NOTER KULTIVORE. Bouton du Profil = page Kultivore du Play Store (lien « market:// » : l'appli Play Store s'ouvre ;
+          toujours la page de la VRAIE appli, même depuis l'appli de test). Fenêtre d'étoiles officielle de Google (In-App Review, plugin
+          @capawesome/capacitor-app-review) : demandée par script.js (maybeAskReview) ; ne s'affiche que pour une appli installée depuis le
+          Play Store, et Google limite lui-même le nombre d'affichages. */
+    window.kultivoRate = () => { window.location.href = 'market://details?id=fr.kultivore.app'; };
+    const AR = P.AppReview;
+    if (AR) window.kultivoAskReview = () => call(() => AR.requestReview());
+
     /* 9) 24/11 (1.2) : MISE À JOUR PROPOSÉE DANS L'APPLI (système officiel de Google, « In-App Updates », plugin
           @capawesome/capacitor-app-update). Ne marche que pour une appli installée par le Play Store.
           - Normal : au lancement (et au retour dans l'appli, toutes les 6 h au plus), si le Play Store a une version plus
