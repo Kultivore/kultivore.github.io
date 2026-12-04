@@ -6096,3 +6096,9 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 
 /* 04/12 (1.4) : ligne « ⭐ Noter Kultivore » / « 📤 Partager Kultivore » sous Son / Clair / Mon compte (Profil) */
 .hero-share { margin-top: -6px; }   /* le bloc a déjà 14 px entre ses éléments : 8 px entre les deux lignes, comme entre deux boutons */
+
+/* 04/12 (1.4) : boutique, « 🎄 Rayon de Noël » coupé en « Rayon de… » sur très petit écran (320 px) : « ⏳ tout décembre » passe dessous */
+@media (max-width: 340px) {
+    .v14 .vitrine.is-rayon .vitrine-head { flex-wrap: wrap; row-gap: 2px; }
+    .v14 .vitrine.is-rayon .vitrine-head h2 { overflow: visible; }
+}
