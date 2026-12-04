@@ -11611,6 +11611,18 @@ const AV_ALL = (() => {
     return list.concat(AV_ITEMS);
 })();
 const AVI = Object.fromEntries(AV_ALL.map(it => [it.id, it]));
+/* 04/12 (1.4, choix A « Mer de nuages » sur apercu-collection-celeste.html) : COLLECTION « CÉLESTE », gagnée au-dessus des nuages,
+   jamais vendue, rétroactive (même système que les couleurs : condition sur le plus haut niveau terminé, cadenas à ouvrir) :
+   emoji 🪁 au niveau 325, fond « Mer de nuages » au 350, cadre « Nuage » au 400. Styles en fin de style.css. */
+const SKY_LOOKS = [
+    { id: 'pic-🪁', type: 'pic', emoji: '🪁', name: 'Emoji', level: 325 },
+    { id: 'bg-celeste', type: 'bg', name: 'Mer de nuages', level: 350 },
+    { id: 'fr-celeste', type: 'frame', fx: 'tag', name: 'Nuage', level: 400 }
+];
+if (V14 && NUAGES) SKY_LOOKS.forEach(({ level, ...x }) => {
+    const it = { ...x, kind: 'earn', sky: true, how: `Termine le niveau ${level} (au-dessus des nuages)`, test: st => st.maxDone >= level };
+    if (!AVI[it.id]) { AV_ALL.push(it); AVI[it.id] = it; }
+});
 const AV_TYPE_NAME = { frame: 'Cadre', bg: 'Fond', pic: 'Emoji' };
 const avPicId = emoji => AV_ALL.find(it => it.type === 'pic' && it.emoji === emoji)?.id || null;
 
@@ -11999,6 +12011,8 @@ function avOutfitList() {
     const list = AV_COLLECTIONS.map(c => ({ id: c.id, name: c.name, icon: c.icon, items: c.items.map(id => AVI[id]).filter(Boolean) }));
     const noel = AV_ALL.filter(it => it.rayon === 'noel');
     if (noel.length) list.push({ id: 'rayon-noel', name: 'Rayon de Noël', icon: '🎄', items: noel });
+    const sky = AV_ALL.filter(it => it.sky);   // 04/12 (1.4) : collection « Céleste » (au-dessus des nuages)
+    if (sky.length) list.push({ id: 'celeste', name: 'Céleste', icon: '☁️', items: sky });
     if (typeof ESCALES !== 'undefined' && typeof escLootItems === 'function' && typeof ESCALES_ON !== 'undefined' && ESCALES_ON) {
         ESCALES.filter(e => typeof escReady !== 'function' || escReady(e)).forEach(e => {
             const items = escLootItems(e);

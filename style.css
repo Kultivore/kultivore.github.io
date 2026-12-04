@@ -6084,3 +6084,12 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .sync-test { position: fixed; left: 8px; right: 8px; bottom: calc(86px + var(--sab, env(safe-area-inset-bottom, 0px))); z-index: 30000; display: grid; gap: 6px;
     padding: 10px 12px; border-radius: 14px; background: rgba(10, 16, 32, 0.92); color: #fff; font-size: 0.82rem; font-weight: 700; line-height: 1.35;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+
+/* 04/12 (1.4) : collection « Céleste » gagnée au-dessus des nuages (choix A « Mer de nuages ») : cadre « Nuage » (niveau 400), fond « Mer de nuages » (350) */
+.league-avatar.fr-celeste::before { background: radial-gradient(circle at 30% 35%, #fff 0 30%, transparent 33%) 0 0 / 9px 9px, linear-gradient(160deg, #ffffff, #bfe0ff); }
+.league-avatar.fr-celeste::after { background-image: url(emoji/2601.svg); }
+.league-avatar.bg-celeste { background:
+    radial-gradient(circle at 76% 24%, #fff6c4 0 9%, #ffd970 10% 13%, transparent 14%),
+    radial-gradient(ellipse 34% 16% at 10% 88%, #fff 0 98%, transparent 100%), radial-gradient(ellipse 38% 19% at 46% 92%, #fff 0 98%, transparent 100%),
+    radial-gradient(ellipse 34% 16% at 86% 88%, #fff 0 98%, transparent 100%),
+    linear-gradient(180deg, #3d9bff 0%, #9fd4ff 60%, #e3f3ff 80%, #fff 100%); }
