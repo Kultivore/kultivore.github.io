@@ -41,7 +41,12 @@ const V14_QFIX = {
     19277: { add: ['Sumo', 'Les sumos'] },                                           // Académie : « par abréviation, sumo »
     1144: { add: ['Fusrodah'] },                                                     // forme collée ; « fusroda » = faute
     10051: { exp: 'Apparue fin 2019 à Wuhan, en Chine. On dit aussi « la Covid-19 », forme recommandée par l’Académie française.' },
-    40213: { q: 'Quelle expression italienne veut dire « oh là là ! », mot à mot « ma maman ! » ?' }   // « madre mia » = espagnol
+    40213: { q: 'Quelle expression italienne veut dire « oh là là ! », mot à mot « ma maman ! » ?' },  // « madre mia » = espagnol
+    // nom de famille seul (choix de l'utilisateur : toujours accepté) pour les questions que le jeu ne reconnaît pas comme « personne »
+    // (« Quelle institutrice », « Quel vampire »…) : personnes réelles puis personnages
+    5101: { add: ['Michel'] }, 5468: { add: ['Perón'] }, 17196: { add: ['Johnson'] }, 18207: { add: ['Pérignon'] }, 40450: { add: ['Battuta'] },
+    5130: { add: ['Holgersson'] }, 15272: { add: ['Brindacier'] }, 15282: { add: ['Jones'] }, 17074: { add: ['White'] }, 17169: { add: ['Razowski'] },
+    17189: { add: ['Cullen'] }, 17190: { add: ['Hunt'] }, 17282: { add: ['Jones'] }, 17287: { add: ['Voorhees'] }
 };
 if (V14) {
     const banks = [QUESTIONS, typeof TRAINING_QUESTIONS !== 'undefined' ? TRAINING_QUESTIONS : [],
@@ -889,6 +894,17 @@ const sameStem = (a, b) => { const p = a.split(' '), q = b.split(' '); return p.
 const ORDER_MATTERS = /rébus|titre|film|roman|livre|œuvre|oeuvre|chanson|album|pièce|tableau|fable|conte|série|opéra|jeu vidéo|bande dessinée|BD/i;
 /* Question sur une PERSONNE (2026-11-09) : le nom de famille seul est accepté (« Van Gogh », « Hepburn »), jamais le prénom seul. */
 const PERSON_Q = /(?<!\p{L})(qui(?!\p{L})|quel(?:le)?s?(?!\p{L})[^?]{0,40}(?<!\p{L})(?:archéologue|détective|acteur|actrice|chanteu|peintre|écrivain|auteur|autrice|romanci|poète|poétesse|compositeur|compositrice|réalisat|scientifique|savant|physicien|chimiste|mathématicien|roi|reine|empereur|impératrice|président|joueu|pilote|athlète|footballeur|tennis|navigat|explorat|invent|philosophe|architecte|sculpt|musicien|général|ministre|pape|dictateur|astronaute|cosmonaute|cuisinier|chef|couturi|styliste|rappeu|humoriste|dessinat|médecin|biologiste|astronome|aviat|cycliste|skieu|nageu|boxeu|champion|danseu|marchand|pasteur|dirigeant|souverain|conquérant|duchesse|tsar|pharaon|guitariste|pianiste|violoniste|photographe|cinéaste|journaliste|résistant|militant|révolutionnaire|artiste|espionne?|égyptologue|alpiniste|sprinteu|coureu|grimpeu|skipper|patineu|gymnaste|judoka|escrimeu|basketteu|rugbyman|golfeu|designer|créat|fondat|prix nobel|chancelier|premier ministre|homme|femme))/iu;
+/* 04/12 (1.4) : noms dont le DERNIER mot n'est pas le nom de famille → pas de « nom seul » automatique. Noms chinois / coréens
+   écrits « nom de famille d'abord » (Mao est le nom, Zedong le prénom ; Kim, Bong, Ding, Lee, Qin), et « Cœur de Lion » (« Lion »).
+   Règle pour les prochains : prénom asiatique à trait d'union (« Jong-un », « Joon-ho », « Tsé-toung ») = nom de famille d'abord. */
+const NO_AUTO_SURNAME = new Set(['mao zedong', 'mao tse toung', 'kim jong un', 'kim jong oun', 'kim jong il', 'kim il sung', 'bong joon ho',
+    'ding liren', 'lee sang hyeok', 'qin shi huang', 'qin shi huangdi', 'xi jinping', 'deng xiaoping', 'richard coeur de lion', 'timour lang']);
+function noAutoSurname(raw) {
+    const s = String(raw).trim(), parts = s.split(/\s+/);
+    if (NO_AUTO_SURNAME.has(normalize(s).replace(/-/g, ' '))) return true;
+    // nom de famille court d'abord puis prénom à trait d'union (« Kim Jong-un ») ; pas « Le dalaï-lama »
+    return parts.length >= 2 && /^\p{Lu}\p{Ll}{0,4}$/u.test(parts[0]) && /^\p{Lu}\p{Ll}+-\p{Ll}+$/u.test(parts[parts.length - 1]);
+}
 /** Nom de famille d'une réponse « Prénom Nom » : tout sauf le 1er mot (« van Gogh ») et le dernier mot seul (« King »). */
 function surnames(raw) {
     const w = String(raw).replace(/[’']/g, ' ').split(/\s+/).filter(Boolean);
@@ -1075,7 +1091,13 @@ function judgeV2(input, rawAnswers, question = '') {
             names.push(ans);
             // personne connue par son prénom (le prénom seul est dans les réponses : Dante, Zlatan, Léonard…) : pas de nom seul
             const firstOnly = rawAnswers.some(r => keep(r) === keep(String(raw).split(/[\s’']+/)[0]));
-            if (PERSON_Q.test(question) && !firstOnly) for (const s of surnames(raw)) { const k = keep(s); if (k && k.length >= 4) answers.push([k, k, true]); }
+            // 04/12 (1.4, choix de l'utilisateur) : le nom de famille seul est accepté MÊME pour une personne connue par son prénom
+            // (Williams pour Pharrell, Hallyday, Spears…) ; seuls les noms « nom de famille d'abord » (Mao Zedong…) en sont privés
+            // … ni « Prénom de / d' Lieu » quand le prénom seul suffit : ce n'est pas un nom de famille (« Troie » pour Hélène de Troie,
+            // « Autriche » pour Élisabeth d'Autriche, « Hippone », « Noël » pour les crackers de Noël, « Italia » pour le Giro)
+            const placeEpithet = firstOnly && /^(de|d|du|des)$/i.test(String(raw).replace(/[’']/g, ' ').split(/\s+/).filter(Boolean)[1] || '');
+            const noSurname = V14 ? rawAnswers.some(noAutoSurname) || placeEpithet : firstOnly;
+            if (PERSON_Q.test(question) && !noSurname) for (const s of surnames(raw)) { const k = keep(s); if (k && k.length >= 4) answers.push([k, k, true]); }
         }
     }
     // 10/11 (choix de l'utilisateur) : un petit mot (de, du, la…) oublié ou faux AU MILIEU de la réponse = « attention à
