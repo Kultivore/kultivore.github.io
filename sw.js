@@ -10,7 +10,7 @@
    Si tu ajoutes un nouveau fichier au jeu, ajoute-le dans FILES.
    ============================================================ */
 
-const CACHE = 'kultivo-v393';
+const CACHE = 'kultivo-code';   // 04/12 : nom FIXE (avant kultivo-vN, changé à chaque mise à jour) : voir plus bas
 const FILES = [
     './',
     './index.html',
@@ -240,7 +240,33 @@ const FILES = [
     './emoji/26aa.svg',
     './emoji/1f480.svg',
     './emoji/1f608.svg',
-    './emoji/1fa93.svg',\n    './emoji/1f5de.svg',\n    './emoji/1f52c.svg',\n    './emoji/269b.svg',\n    './emoji/1f335.svg',\n    './emoji/1f300.svg',\n    './emoji/1f50b.svg',\n    './emoji/1f4f7.svg',\n    './emoji/1fa95.svg',\n    './emoji/1f3a7.svg',\n    './emoji/2693.svg',\n    './emoji/1fa80.svg',\n    './emoji/1f3b0.svg',\n    './emoji/1f95e.svg',\n    './emoji/1f355.svg',\n    './emoji/1f3c9.svg',\n    './emoji/26f3.svg',\n    './emoji/1f58d.svg',\n    './emoji/1fab7.svg',\n    './emoji/2709.svg',\n    './emoji/1f4cf.svg',\n    './emoji/1fabd.svg',\n    './emoji/1f1e8-1f1e6.svg',\n    './emoji/1f1e7-1f1f7.svg',\n    './emoji/1f3a1.svg',\n    './emoji/1f6d5.svg',\n    './emoji/1f4a7.svg',
+    './emoji/1fa93.svg',
+    './emoji/1f5de.svg',
+    './emoji/1f52c.svg',
+    './emoji/269b.svg',
+    './emoji/1f335.svg',
+    './emoji/1f300.svg',
+    './emoji/1f50b.svg',
+    './emoji/1f4f7.svg',
+    './emoji/1fa95.svg',
+    './emoji/1f3a7.svg',
+    './emoji/2693.svg',
+    './emoji/1fa80.svg',
+    './emoji/1f3b0.svg',
+    './emoji/1f95e.svg',
+    './emoji/1f355.svg',
+    './emoji/1f3c9.svg',
+    './emoji/26f3.svg',
+    './emoji/1f58d.svg',
+    './emoji/1fab7.svg',
+    './emoji/2709.svg',
+    './emoji/1f4cf.svg',
+    './emoji/1fabd.svg',
+    './emoji/1f1e8-1f1e6.svg',
+    './emoji/1f1e7-1f1f7.svg',
+    './emoji/1f3a1.svg',
+    './emoji/1f6d5.svg',
+    './emoji/1f4a7.svg',
     './emoji/1f4d6.svg',
     './emoji/1f519.svg',
     './emoji/1f52e.svg',
@@ -603,41 +629,66 @@ const FILES = [
     './flags/za.svg'
 ];
 
-// Installation : on garde une première copie de tout le jeu
+/* 04/12 : RÉPARÉ (ce fichier était illisible depuis le 24/10 : une ligne de la liste contenait des « \n » écrits en toutes
+   lettres → le navigateur l'ignorait, le site ne marchait plus hors ligne). Et ALLÉGÉ :
+   - à l'installation, seulement le CODE du jeu (pages, scripts, styles : ~4 Mo) au lieu de toute la liste (~16 Mo) ;
+   - les IMAGES (emojis, drapeaux, photos…) sont gardées au fur et à mesure qu'elles s'affichent, dans une copie à part
+     (IMG_CACHE) qui n'est jamais effacée, et ne sont plus retéléchargées à chaque affichage ;
+   - les deux noms de copie sont FIXES : plus besoin de les changer à chaque mise à jour (chaque fichier de code est relu
+     sur internet à chaque fois et sa copie remplacée). Avant, chaque mise à jour du jeu faisait tout retélécharger. */
+const IMG_CACHE = 'kultivo-images';
+const isImage = path => /\.(svg|png|jpe?g|webp|gif|ico)$/i.test(path);
+const CORE = [...new Set(FILES)].filter(f => !isImage(f));   // sans doublon (un doublon fait échouer toute l'installation)
+
+// Installation : une première copie du code du jeu
 self.addEventListener('install', event => {
-    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
+    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)));
     self.skipWaiting();
 });
 
-// Activation : on supprime les anciennes copies et on prend la main tout de suite
+// Activation : on supprime les anciennes copies (kultivo-v1 … v393) et on prend la main tout de suite
 self.addEventListener('activate', event => {
     event.waitUntil(
         caches.keys()
-            .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+            .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== IMG_CACHE).map(k => caches.delete(k))))
             .then(() => self.clients.claim())
     );
 });
 
-// Chaque fichier : d'abord internet (et on met la copie à jour), sinon la copie
 self.addEventListener('fetch', event => {
     const request = event.request;
     if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-
-    // Fichiers du jeu (page, code, styles) : on contourne la copie de 10 minutes des serveurs de GitHub
-    // en ajoutant un paramètre unique → toujours la toute dernière version. Images : requête normale.
     const url = new URL(request.url);
-    const isCode = request.mode === 'navigate' || url.pathname.endsWith('/') || /\.(html|js|css|json)$/.test(url.pathname);
-    const target = isCode ? `${url.origin}${url.pathname}?v=${Date.now()}` : request;
 
+    // Images : d'abord la copie (elles ne changent pas), sinon internet (et on en garde une copie)
+    if (isImage(url.pathname)) {
+        event.respondWith(
+            caches.match(request, { ignoreSearch: true }).then(found => found || fetch(request).then(response => {
+                if (response.ok) {
+                    const copy = response.clone();
+                    caches.open(IMG_CACHE).then(cache => cache.put(url.origin + url.pathname, copy));
+                }
+                return response;
+            }))
+        );
+        return;
+    }
+
+    // Code (page, scripts, styles, données) : d'abord internet, en contournant la copie de 10 minutes des serveurs de GitHub
+    // (paramètre unique) → toujours la toute dernière version ; copie rangée SANS le « ?v=… » (une seule par fichier,
+    // toujours la plus récente) ; sans internet, la copie.
+    const key = url.origin + url.pathname;
     event.respondWith(
-        fetch(target, { cache: 'no-store' })
+        fetch(`${key}?v=${Date.now()}`, { cache: 'no-store' })
             .then(response => {
                 if (response.ok) {
                     const copy = response.clone();
-                    caches.open(CACHE).then(cache => cache.put(request, copy));
+                    caches.open(CACHE).then(cache => cache.put(key, copy));
                 }
                 return response;
             })
-            .catch(() => caches.match(request, { ignoreSearch: true }).then(found => found || caches.match('./index.html')))
+            .catch(() => caches.match(key, { ignoreSearch: true })
+                .then(found => found || (request.mode === 'navigate' ? caches.match('./index.html', { ignoreSearch: true }) : undefined))
+                .then(found => found || Response.error()))
     );
 });

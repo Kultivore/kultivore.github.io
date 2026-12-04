@@ -2833,15 +2833,31 @@ function checkBadges(silent = false) {
     const stats = badgeStats();
     state.data.best.streak = Math.max(state.data.best.streak, stats.bestStreak);
     let earned = false;
+    const fresh = [];
     for (const badge of activeBadges()) {
         if (state.data.badges[badge.id] || !badge.test(stats)) continue;
         state.data.badges[badge.id] = todayKey();
-        
         earned = true;
-        if (!silent) showToast(`${badge.icon} Nouveau badge : ${badge.name} ! Va dans ton profil pour ta récompense.`);
-        
+        fresh.push(badge);
+        if (!silent && !V14) showToast(`${badge.icon} Nouveau badge : ${badge.name} ! Va dans ton profil pour ta récompense.`);
     }
+    if (V14 && !silent && fresh.length) badgeToast(fresh);
     if (earned) saveData();
+}
+/* 03/12 (1.4) : plusieurs badges gagnés ensemble (ou à quelques secondes d'écart) = UN seul message qui les cite tous ;
+   avant, chaque message remplaçait le précédent et on ne voyait que le dernier badge. */
+let badgeToastList = [];
+let badgeToastAt = 0;
+function badgeToast(list) {
+    if (Date.now() - badgeToastAt > 2500) badgeToastList = [];   // le message d'avant a disparu : on repart de zéro
+    list.forEach(b => { if (!badgeToastList.includes(b)) badgeToastList.push(b); });
+    badgeToastAt = Date.now();
+    const all = badgeToastList;
+    const names = all.map(b => b.name);
+    const joined = names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0];
+    showToast(all.length === 1
+        ? `${all[0].icon} Nouveau badge : ${all[0].name} ! Va dans ton profil pour ta récompense.`
+        : `${all.map(b => b.icon).join(' ')} ${all.length} nouveaux badges : ${joined} ! Va dans ton profil pour tes récompenses.`);
 }
 
 function showToast(text) {
