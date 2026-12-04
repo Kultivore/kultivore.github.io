@@ -39,8 +39,14 @@
                     location.reload();
                     return;
                 }
+                // Lien d'invitation (04/12 (1.4) : kultivore.github.io/ami/?ami=pseudo, déclaré dans AndroidManifest) : l'invitation est gardée,
+                // puis « 👥 X t'a invité · Ajouter ? » s'affiche dès que le classement est chargé (tout de suite si l'appli était déjà ouverte)
                 const ami = u.searchParams.get('ami');
-                if (ami) { history.replaceState(null, '', `${location.pathname}?ami=${encodeURIComponent(ami)}`); readInviteFromUrl(); }
+                if (ami) {
+                    history.replaceState(null, '', `${location.pathname}?ami=${encodeURIComponent(ami)}`);
+                    readInviteFromUrl();
+                    if (typeof handleInvite === 'function') setTimeout(handleInvite, 500);
+                }
             } catch (e) { /* lien illisible */ }
         };
         call(() => P.App.addListener('appUrlOpen', ev => openLink(ev.url)));

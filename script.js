@@ -13145,8 +13145,11 @@ async function removeFriend(link, question) {
 }
 
 /** Lien d'invitation : partage du téléphone (WhatsApp, SMS…), sinon copie du lien. */
+/** Lien d'invitation. 04/12 (1.4) : chemin « /ami/ » (comme « /mdp/ ») : ouvre directement l'APPLI chez un ami qui l'a (liens d'appli
+    Android, AndroidManifest de Kultivore-Appli) ; sinon la page ami/index.html renvoie au jeu sur le site en gardant « ?ami= ». */
+const inviteUrl = pseudo => (V14 ? `${siteBase()}ami/?ami=${encodeURIComponent(pseudo)}` : `${siteBase()}?ami=${encodeURIComponent(pseudo)}`);
 async function shareInvite() {
-    const url = `${siteBase()}?ami=${encodeURIComponent(league.pseudo)}`;   // 17/11 : dans l'appli Android, toujours l'adresse du site
+    const url = inviteUrl(league.pseudo);   // 17/11 : dans l'appli Android, toujours l'adresse du site
     const text = `Viens me défier sur Kultivore, le quiz de culture G ! Mon pseudo : ${league.pseudo}`;
     try {
         if (navigator.share) { await navigator.share({ title: 'Kultivore', text, url }); return; }
@@ -14964,7 +14967,9 @@ function setupShareRow() {
 }
 function shareKultivore() {
     const pseudo = league?.pseudo || null;
-    const text = `🧠 Je joue à Kultivore, un quiz de culture G où on tape ses réponses !${pseudo ? ` Ajoute-moi : ${pseudo}.` : ''}\n`
+    // avec un pseudo : le lien d'invitation (un toucher = « Ajouter X en ami ? » dans l'appli ou sur le site)
+    const text = `🧠 Je joue à Kultivore, un quiz de culture G où on tape ses réponses !\n`
+        + (pseudo ? `Ajoute-moi en ami (${pseudo}) : ${inviteUrl(pseudo)}\n` : '')
         + `Android : ${PLAY_URL}\niPhone et ordinateur : ${GAME_URL}`;
     if (navigator.share) { navigator.share({ title: 'Kultivore', text }).catch(() => {}); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
