@@ -24,6 +24,36 @@ if (V11) document.documentElement.classList.add('v11');
 // bandeau « Niveaux 301-400 ») : d'abord dans le bac à sable. Règle de l'utilisateur : site et appli mis à jour EN MÊME TEMPS → pour tous : true
 const V14 = BAC;
 if (V14) document.documentElement.classList.add('v14');
+/* 04/12 (1.4) : signalements du 04/12 (choix de l'utilisateur), rangés avec la 1.4 : réponses ajoutées et textes retouchés,
+   appliqués au chargement (toutes les banques de questions sont chargées avant script.js). À la sortie, on peut les laisser ici. */
+const V14_QFIX = {
+    3080: { add: ['Alu'] },                                                         // aluminium (« papier alu »)
+    18284: { add: ['Marinières', 'Marinière', 'À la marinière'] },                   // « moules » est dans la question
+    18282: { add: ['Soupe aux oignons'] },
+    18058: { add: ['Carbo', 'Pâtes carbo', 'Spaghetti carbo'] },                     // comme « bolo »
+    21156: { add: ['Rouge de rage', 'Vert de rage', 'Vert de colère'] },             // « être vert de rage » : vraie expression
+    21064: { add: ['Se faire joli', 'Se faire jolie', 'Se faire belle'] },
+    19067: { add: ['Marie-Jo Pérec', 'Marie-Jo Perec'] },
+    11219: { add: ['Cycle circadien'] },
+    20215: { add: ['Cinétique'] },                                                   // « l'art » est dans la question
+    14250: { add: ['Spears'] },
+    19211: { add: ['Arçons', 'Les arçons'] },
+    19277: { add: ['Sumo', 'Les sumos'] },                                           // Académie : « par abréviation, sumo »
+    1144: { add: ['Fusrodah'] },                                                     // forme collée ; « fusroda » = faute
+    10051: { exp: 'Apparue fin 2019 à Wuhan, en Chine. On dit aussi « la Covid-19 », forme recommandée par l’Académie française.' },
+    40213: { q: 'Quelle expression italienne veut dire « oh là là ! », mot à mot « ma maman ! » ?' }   // « madre mia » = espagnol
+};
+if (V14) {
+    const banks = [QUESTIONS, typeof TRAINING_QUESTIONS !== 'undefined' ? TRAINING_QUESTIONS : [],
+        ...Object.values(window.EVENT_BANKS || {}), ...Object.values(window.ESCALE_BANKS || {}).map(b => b.questions || [])];
+    for (const bank of banks) for (const q of (Array.isArray(bank) ? bank : [])) {
+        const f = q && V14_QFIX[q.id];
+        if (!f) continue;
+        if (f.add && Array.isArray(q.a)) for (const s of f.add) if (!q.a.includes(s)) q.a.push(s);
+        if (f.q) q.q = f.q;
+        if (f.exp) q.exp = f.exp;
+    }
+}
 const AV_TONE_ON = true;   // 13/11 : interrupteur « Vif | Pastel » des couleurs unies d'avatar (EN LIGNE POUR TOUS)
 const STORAGE_KEY = BAC ? 'kultivo_bac' : 'cultureG_v2';
 // 14/11 : copie de secours sur l'appareil = la partie telle qu'elle était avant la 1re sauvegarde du jour (« la veille »),
@@ -746,8 +776,12 @@ function answerClose(typed, ans) {
         for (let i = 0; i < tw.length; i++) {
             if (headCut(tw[i], aw[i])) return false;   // 04/12 : début du mot oublié (« plantis »)
             const c = typoCost(tw[i], aw[i]);
-            if (c > 0 && (aw[i].length <= 3 || /\d/.test(aw[i]) || c > aw[i].length / 3)) return false;
-            total += c;
+            // 04/12 (1.4, signalements « bong joon oh », « dock martins ») : dans une réponse de PLUSIEURS mots, un petit mot (2-3 lettres)
+            // qui se prononce pareil = petite faute, au lieu de tout refuser ; jamais sur une réponse d'un seul mot (« Pau » pour le Pô)
+            const soundShort = V14 && aw.length >= 2 && aw[i].length >= 2 && aw[i].length <= 3 && tw[i].length <= aw[i].length + 1
+                && !/\d/.test(aw[i] + tw[i]) && soundKey(tw[i]) === soundKey(aw[i]);
+            if (c > 0 && !soundShort && (aw[i].length <= 3 || /\d/.test(aw[i]) || c > aw[i].length / 3)) return false;
+            total += soundShort ? Math.min(c, 1) : c;
         }
         return total <= budget;
     }
