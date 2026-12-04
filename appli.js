@@ -243,11 +243,12 @@
         setTimeout(notifPlan, 4000);
     }
 
-    /* 10) 04/12 (1.4) : NOTER KULTIVORE. Bouton du Profil = page Kultivore du Play Store (lien « market:// » : l'appli Play Store s'ouvre ;
-          toujours la page de la VRAIE appli, même depuis l'appli de test). Fenêtre d'étoiles officielle de Google (In-App Review, plugin
-          @capawesome/capacitor-app-review) : demandée par script.js (maybeAskReview) ; ne s'affiche que pour une appli installée depuis le
-          Play Store, et Google limite lui-même le nombre d'affichages. */
-    window.kultivoRate = () => { window.location.href = 'market://details?id=fr.kultivore.app'; };
+    /* 10) 04/12 (1.4) : NOTER KULTIVORE. Bouton du Profil = page Kultivore du Play Store par son adresse WEB (Android la donne directement à
+          l'appli Play Store ; « market:// » faisait choisir entre Galaxy Store et Play Store sur un Samsung) ; toujours la page de la VRAIE appli,
+          même depuis l'appli de test ; le jeu reste où il était (testé sur le téléphone). Fenêtre d'étoiles officielle de Google (In-App Review,
+          plugin @capawesome/capacitor-app-review) : demandée par script.js (maybeAskReview) ; ne s'affiche que pour une appli installée depuis
+          le Play Store, et Google limite lui-même le nombre d'affichages. */
+    window.kultivoRate = () => { window.location.href = 'https://play.google.com/store/apps/details?id=fr.kultivore.app'; };
     const AR = P.AppReview;
     if (AR) window.kultivoAskReview = () => call(() => AR.requestReview());
 
