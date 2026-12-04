@@ -620,6 +620,12 @@ function judgeOne(input, rawAnswers, question = '') {
     const glued = rawAnswers.filter(r => typeof r === 'string' && /['’]/.test(r)).map(r => r.replace(APOS_RE, ''));
     if (!glued.length) return v;
     const w = judgeRaw(input, glued, question);
+    // 04/12 (1.4) : « lemagne » passait comme faute de « lallemagne » (L’Allemagne collé) : début du mot oublié = refusé ici aussi
+    if (w === 'typo' && V14) {
+        const t = (stripArticles(normalize(String(input))) || normalize(String(input))).replace(/ /g, '');
+        const body = rawAnswers.filter(r => typeof r === 'string').map(r => { const n = normalize(r.replace(/^\s*\p{L}{1,3}['’]\s*/u, '')); return (stripArticles(n) || n).replace(/ /g, ''); });
+        if (body.some(b => headCut(t, b))) return v;
+    }
     return w === 'wrong' ? v : w;
 }
 
@@ -699,9 +705,22 @@ function wordClose(t, a) {
     if (!wordSameRev) { wordSameRev = {}; for (const [k, v] of Object.entries(WORD_SAME)) (wordSameRev[v] || (wordSameRev[v] = [])).push(k); }
     return (wordSameRev[a] || []).some(o => o !== t && wordClose1(t, o));
 }
+/* 04/12 (1.4, signalement « plantis » pour Duplantis) : mot tapé SANS ses 2 premières lettres (ou plus) = pas une faute de frappe,
+   c'est ne pas connaître le mot (« pardieu » pour Depardieu, « scartes » pour Descartes, « lemagne » pour Allemagne) : refusé.
+   Une seule lettre oubliée au début reste une petite faute (« uplantis », « Alemagne ») ; les noms à particule écrits à part dans
+   les réponses restent justes (« Guesclin », « Verrier », « Fayette »). Coupure = la meilleure façon de passer du mot attendu au
+   mot tapé commence par effacer ses k premières lettres (k ≥ 2), même si le mot tapé commence par la même lettre (« valdi » pour
+   Vivaldi, « ppins » pour Poppins). */
+function headCut(t, a) {
+    if (!V14 || t.length < 3 || a.length < t.length + 1) return false;
+    const base = levenshtein(t, a);
+    for (let k = 2; k <= a.length - 3; k++) if (levenshtein(t, a.slice(k)) + k === base) return true;
+    return false;
+}
 function wordClose1(t, a) {
     if (t === a) return true;
     if (/\d/.test(t) || /\d/.test(a)) return false;   // jamais de marge sur un nombre
+    if (headCut(t, a)) return false;
     const len = a.length;
     // 10/11 (signalement « Ecco » pour « Eco ») : mot court avec juste une lettre doublée = petite faute
     if (len >= 2 && len <= 3 && t.length === len + 1 && [...t].some((c, i) => c === t[i + 1] && t.slice(0, i) + t.slice(i + 1) === a)) return true;
@@ -725,12 +744,14 @@ function answerClose(typed, ans) {
         // et qu'aucun mot ne soit entièrement différent (« Guerre de Sang Ans », « Jeanne d'Orc » : refusés)
         let total = 0;
         for (let i = 0; i < tw.length; i++) {
+            if (headCut(tw[i], aw[i])) return false;   // 04/12 : début du mot oublié (« plantis »)
             const c = typoCost(tw[i], aw[i]);
             if (c > 0 && (aw[i].length <= 3 || /\d/.test(aw[i]) || c > aw[i].length / 3)) return false;
             total += c;
         }
         return total <= budget;
     }
+    if (headCut(typed.replace(/ /g, ''), ans.replace(/ /g, ''))) return false;   // 04/12 : début de la réponse oublié
     return typoCost(typed, ans) <= budget;
 }
 
