@@ -10770,7 +10770,8 @@ function renderCloudCard() {
     const status = meta.dirty ? 'Sauvegarde en cours…' : meta.updatedAt ? `Sauvegardé ${timeAgo(meta.updatedAt)}` : 'Connecté';
     btn.textContent = '☁️ Mon compte';   // libellé fixe et clair : on y trouve aussi « Se déconnecter »
     btn.title = status;
-    $('accountEmail').textContent = (cloudUser.email || '') + (cloudUser.app_metadata?.provider === 'google' ? ' · compte Google' : '');
+    $('accountEmail').textContent = cloudUser.email || '';
+    if (cloudUser.app_metadata?.provider === 'google') $('accountEmail').append(document.createElement('br'), '(compte Google)');   // sur sa ligne : plus de « · » seul en fin de ligne
     $('accountStatus').textContent = `☁️ ${status}`;
 }
 
