@@ -84,6 +84,26 @@ function mountDraw() {
     bg.style.background = `linear-gradient(to bottom,${st.join(',')})`;
     layer.append(bg);
 
+    const sideOf = n => (X[n] > W / 2 - 1 ? 'left' : 'right');
+    // ---- panneaux jaunes, tous les 25 niveaux, du côté libre (positions d'abord : les icônes s'en écartent) ----
+    const SG = [];
+    for (const n in MOUNT_SIGNS) if (Y[n]) SG.push([MOUNT_SIGNS[n], fmt(Math.round(alt(+n) / 10) * 10), sideOf(n) === 'left' ? 64 : W - 64, Y[n] + 18]);
+    SG.push(['Sommet', fmt(MOUNT_TOP), 64, Y[SUMMIT] + 18]);
+    // 05/12 : une icône des thèmes à la hauteur d'un panneau, du même côté, est décalée au-dessus ou en dessous
+    const signHit = (bx, by, hs) => SG.find(([, , sx, sy]) => Math.abs(bx - sx) < 58 + hs && by > sy - 62 - hs - 22 && by < sy + 2 + hs + 22);
+    document.querySelectorAll('#mapDecor .decor-badge').forEach(d => {
+        if (d.dataset.y0 == null) d.dataset.y0 = d.style.getPropertyValue('--y'); else d.style.setProperty('--y', d.dataset.y0);
+        const b = d.getBoundingClientRect(); if (!b.width) return;
+        const bx = b.left - sr.left + b.width / 2, hs = b.width / 2;
+        const dTop = d.offsetParent ? d.offsetParent.getBoundingClientRect().top - sr.top : 0;
+        let by = d.offsetTop + dTop;   // centre (top + translate -50 %), sans le flottement, repère du parcours
+        for (let k = 0; k < 4; k++) {
+            const s = signHit(bx, by, hs); if (!s) break;
+            const up = s[3] - 62 - hs - 24, down = s[3] + 2 + hs + 24;
+            by = Math.abs(by - up) <= Math.abs(by - down) ? up : down;
+            d.style.setProperty('--y', `${Math.round(by - dTop)}px`);
+        }
+    });
     // ---- places à laisser libres : icônes des thèmes (+ panneaux, repères, dessins déjà posés) ----
     const holes = [];
     document.querySelectorAll('#mapDecor .decor-badge').forEach(d => {
@@ -91,16 +111,12 @@ function mountDraw() {
         holes.push([b.left - sr.left + b.width / 2, b.top - sr.top + b.height / 2 - 7, b.width / 2 + 10]);
     });
     const free = (x, y, rad) => Math.abs(x - W / 2) > 96 + rad * 0.4 && x > 4 && x < W - 4 && holes.every(([hx, hy, hr]) => Math.hypot(x - hx, y - hy) > hr + rad + 6);
-    const sideOf = n => (X[n] > W / 2 - 1 ? 'left' : 'right');
-
-    // ---- panneaux jaunes, tous les 25 niveaux, du côté libre ----
     const sign = (txt, sub, x, y) => {
         const s = el('div', 'mount-sign'); const p = el('div', 'mount-plate');
         const sm = document.createElement('small'); sm.textContent = sub; p.append(document.createTextNode(txt), sm); s.append(p, el('i', 'mount-post'));
         s.style.left = x + 'px'; s.style.top = y + 'px'; layer.append(s); holes.push([x, y - 26, 60]);
     };
-    for (const n in MOUNT_SIGNS) if (Y[n]) sign(MOUNT_SIGNS[n], fmt(Math.round(alt(+n) / 10) * 10), sideOf(n) === 'left' ? 64 : W - 64, Y[n] + 18);
-    sign('Sommet', fmt(MOUNT_TOP), 64, Y[SUMMIT] + 18);
+    SG.forEach(a => sign(...a));
 
     // ---- quelques repères à des endroits précis ----
     const riverX = y => W - 26 + Math.sin(y / 70) * 11;
