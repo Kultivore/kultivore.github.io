@@ -110,7 +110,10 @@ function mountDraw() {
         const b = d.getBoundingClientRect(); if (!b.width) return;
         holes.push([b.left - sr.left + b.width / 2, b.top - sr.top + b.height / 2 - 7, b.width / 2 + 10]);
     });
-    const free = (x, y, rad) => Math.abs(x - W / 2) > 96 + rad * 0.4 && x > 4 && x < W - 4 && holes.every(([hx, hy, hr]) => Math.hypot(x - hx, y - hy) > hr + rad + 6);
+    // 05/12 : les dessins évitent aussi les noms de niveaux (texte qui déborde sur les côtés)
+    const labs = [...document.querySelectorAll('#mapScreen .stop-label')].map(l => { const b = l.getBoundingClientRect(); return [b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]; }).filter(r => r[2] > r[0]);
+    const free = (x, y, rad) => Math.abs(x - W / 2) > 96 + rad * 0.4 && x > 4 && x < W - 4 && holes.every(([hx, hy, hr]) => Math.hypot(x - hx, y - hy) > hr + rad + 6)
+        && labs.every(([l, t, r, bt]) => x + rad + 6 < l || x - rad - 6 > r || y + rad + 6 < t || y - rad - 6 > bt);
     const sign = (txt, sub, x, y) => {
         const s = el('div', 'mount-sign'); const p = el('div', 'mount-plate');
         const sm = document.createElement('small'); sm.textContent = sub; p.append(document.createTextNode(txt), sm); s.append(p, el('i', 'mount-post'));
