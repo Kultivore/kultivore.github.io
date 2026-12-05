@@ -10601,7 +10601,7 @@ async function cloudSync(justLoggedIn) {
    Réglages : client OAuth « Application Web » (GOOGLE_WEB_CLIENT_ID, public : ce n'est pas un secret) + clients « Android »
    (empreintes des clés de l'appli) dans Google Cloud ; Supabase → Providers → Google (ID + secret du client Web).
    Essai sur le site avant la 1.4 : ?test=google. */
-const GOOGLE_WEB_CLIENT_ID = '';   // à remplir (ID du client « Application Web » de Google Cloud, finit par .apps.googleusercontent.com)
+const GOOGLE_WEB_CLIENT_ID = '904751680229-itlit8kbtq2ncualk5lavhvd53blcqgd.apps.googleusercontent.com';   // client « Kultivore Web » de Google Cloud (public, pas un secret)
 const TEST_GOOGLE = (() => { try { return new URLSearchParams(location.search).get('test') === 'google'; } catch (err) { return false; } })();
 const GOOGLE_ON = (V14 || TEST_GOOGLE) && (BAC || !!GOOGLE_WEB_CLIENT_ID);
 let googleBusy = false;
