@@ -10589,6 +10589,67 @@ async function cloudSync(justLoggedIn) {
     }
 }
 
+/* ---------- 05/12 (1.4, V14) : « CONTINUER AVEC GOOGLE » ----------
+   Connexion Supabase par Google (provider à activer par l'utilisateur dans Supabase, avec un « client OAuth » Google).
+   SITE : la page part chez Google puis revient sur le jeu avec le jeton dans le # (Supabase le lit au démarrage).
+   APPLI : Google refuse les connexions dans une vue web → la page Google s'ouvre dans le navigateur du téléphone, puis revient sur
+   kultivore.github.io/appauth/ (lien d'appli : ouvre l'appli ; sinon la page propose « Revenir dans Kultivore »), et appli.js
+   recharge le jeu avec le jeton. Avant de partir : une note (kultivo_google) pour savoir au retour que ça vient de Google (message,
+   choix de la partie à garder, étape de l'accueil où on en était). Essai sur le site avant la 1.4 : ?test=google. */
+const TEST_GOOGLE = (() => { try { return new URLSearchParams(location.search).get('test') === 'google'; } catch (err) { return false; } })();
+const GOOGLE_ON = V14 || TEST_GOOGLE;
+const GOOGLE_KEY = 'kultivo_google';
+function googleNote(peek) {
+    try {
+        const g = JSON.parse(localStorage.getItem(GOOGLE_KEY) || 'null');
+        if (!peek) localStorage.removeItem(GOOGLE_KEY);
+        return g && Date.now() - g.t < 30 * 60000 ? g : null;   // trop vieille (connexion abandonnée hier) : oubliée
+    } catch (err) { return null; }
+}
+async function googleSignIn() {
+    const c = cloudClient();
+    if (!c) { showToast(BAC ? '🧪 Bac à sable : la connexion Google s’essaie dans le vrai jeu.' : 'Connexion impossible pour le moment.'); return; }
+    if (!navigator.onLine) { showToast('📶 Il faut internet pour te connecter.'); return; }
+    const onb = !$('onboardScreen').hidden ? { step: onboard.step, level: onboard.level } : null;
+    try { localStorage.setItem(GOOGLE_KEY, JSON.stringify({ t: Date.now(), onb })); } catch (err) { /* tant pis */ }
+    const redirectTo = IS_APP ? siteBase() + 'appauth/' : location.origin + location.pathname + location.search;
+    const { data, error } = await c.auth.signInWithOAuth({ provider: 'google',
+        options: { redirectTo, skipBrowserRedirect: IS_APP, queryParams: { prompt: 'select_account' } } });
+    if (error || !data?.url) {
+        googleNote();
+        showToast('⚠️ La connexion avec Google n’est pas possible pour le moment.');
+        return;
+    }
+    if (IS_APP) window.open(data.url, '_blank');   // appli.js : ouvert dans le navigateur du téléphone
+}
+/** Boutons « Continuer avec Google » (fenêtre de compte, accueil). */
+function googleButton() {
+    const b = el('button', 'btn btn-google btn-full');
+    b.type = 'button';
+    b.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg><span>Continuer avec Google</span>';
+    b.addEventListener('click', googleSignIn);
+    return b;
+}
+
+/* ---------- 05/12 (1.4, V14) : LES JOUEURS REVIENNENT-ILS ? (compteur anonyme) ----------
+   Une fois par jour où le jeu est ouvert : « joueur arrivé le X, revenu N jours après » (aucun compte, aucun pseudo, aucun
+   identifiant). Table retention + fonction record_return (supabase/retour-joueurs.sql, À LANCER). Jour d'arrivée = data.firstDay
+   (posé à la 1re ouverture ; pour les anciennes parties : 1er jour joué). Lecture : requêtes dans le même fichier (J1, J7, J30). */
+const RET_ON = V14;
+async function noteReturn() {
+    const c = cloudClient();
+    if (!RET_ON || !c || !navigator.onLine) return;
+    const d = state.data, today = todayKey();
+    if (!d.firstDay) { d.firstDay = firstActivityDay(d) || today; saveData(); }
+    if (d.retDay === today) return;
+    try {
+        const { error } = await c.rpc('record_return', { p_cohort: d.firstDay, p_day: today, p_src: IS_APP ? 'app' : 'site' });
+        if (error) return;   // fonction pas encore créée (SQL à lancer) ou réseau : on réessaiera
+        d.retDay = today;
+        saveData();
+    } catch (err) { /* hors ligne */ }
+}
+
 async function cloudInit() {
     const c = cloudClient();
     renderCloudCard();
@@ -10612,7 +10673,18 @@ async function cloudInit() {
     refreshLostUi();
     setTimeout(lostNotice, 3500);
     if (recoveryPending() && cloudUser) setTimeout(askNewPassword, 600);
-    cloudSync(false).finally(claimGifts);   // cadeaux après la synchronisation (sinon elle pourrait les écraser)
+    // 05/12 : retour de Google (connexion réussie ou abandonnée)
+    const fromGoogle = googleNote();
+    if (fromGoogle) {
+        if (/error=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+        showToast(cloudUser ? '☁️ Connecté avec Google !' : '⚠️ La connexion avec Google n’a pas abouti.');
+    }
+    cloudSync(!!(fromGoogle && cloudUser)).finally(() => {
+        claimGifts();   // cadeaux après la synchronisation (sinon elle pourrait les écraser)
+        if (fromGoogle && cloudUser && !$('onboardScreen').hidden) renderOnboard(false);   // accueil : on passe au pseudo
+    });
+    setTimeout(noteReturn, 5000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') noteReturn(); });
     if (cloudUser) leagueLoad();   // demandes d'amis (pastille) et coffre du podium
     window.addEventListener('online', () => cloudSync(false));
     window.addEventListener('online', flushStats);
@@ -10645,7 +10717,7 @@ function renderCloudCard() {
     const status = meta.dirty ? 'Sauvegarde en cours…' : meta.updatedAt ? `Sauvegardé ${timeAgo(meta.updatedAt)}` : 'Connecté';
     btn.textContent = '☁️ Mon compte';   // libellé fixe et clair : on y trouve aussi « Se déconnecter »
     btn.title = status;
-    $('accountEmail').textContent = cloudUser.email || '';
+    $('accountEmail').textContent = (cloudUser.email || '') + (cloudUser.app_metadata?.provider === 'google' ? ' · compte Google' : '');
     $('accountStatus').textContent = `☁️ ${status}`;
 }
 
@@ -10731,6 +10803,16 @@ function openAuthModal(mode) {
     $('authPassWrap').hidden = forgot;
     $('authSwitch').hidden = newpass;
     $('authLegal').hidden = !ACCOUNT_V2 || forgot || newpass;
+    // 05/12 (1.4) : « Continuer avec Google » en haut, puis « ou avec ton e-mail »
+    const gBox = $('authGoogleBox');
+    gBox.hidden = !GOOGLE_ON || forgot || newpass;
+    if (!gBox.hidden && !gBox.firstChild) {
+        const or = el('p', 'auth-or');
+        const orTxt = el('span');
+        orTxt.textContent = 'ou avec ton e-mail';
+        or.append(orTxt);
+        gBox.append(googleButton(), or);
+    }
     if (forgot) {
         $('authTitle').textContent = '🔑 Mot de passe oublié';
         $('authSubmit').textContent = 'Envoyer le lien';
@@ -13746,6 +13828,9 @@ function startOnboarding() {
     onboard.level = null;
     // 18/11 : juste après une déconnexion, on propose d'abord de se reconnecter (au lieu de « Bienvenue » comme au 1er lancement)
     try { onboard.loggedOut = !!sessionStorage.getItem('kultivo_loggedout'); sessionStorage.removeItem('kultivo_loggedout'); } catch (err) { onboard.loggedOut = false; }
+    // 05/12 : retour de Google pendant l'accueil (la page a été rechargée) → on reprend à la même étape
+    const g = googleNote(true);
+    if (g && g.onb) { onboard.step = g.onb.step; onboard.level = g.onb.level; onboard.loggedOut = false; }
     showScreen('onboard');
     renderOnboard();
 }
@@ -13865,8 +13950,10 @@ function renderOnboard(animate = true) {
             authDone = () => renderOnboard();   // reste sur l’étape : elle propose ensuite le pseudo
             openAuthModal('login');
         });
-        body.append(big('☁️'), title, text, login);
-        next.textContent = 'Créer un compte';
+        body.append(big('☁️'), title, text);
+        if (GOOGLE_ON) body.append(googleButton());   // 05/12 (1.4) : le plus rapide pour créer un compte
+        body.append(login);
+        next.textContent = GOOGLE_ON ? 'Créer un compte avec mon e‑mail' : 'Créer un compte';
         skip.textContent = 'Plus tard';
         skip.hidden = false;
     } else if (onboard.level === 'beginner') {

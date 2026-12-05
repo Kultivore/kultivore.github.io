@@ -6102,3 +6102,12 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
     .v14 .vitrine.is-rayon .vitrine-head { flex-wrap: wrap; row-gap: 2px; }
     .v14 .vitrine.is-rayon .vitrine-head h2 { overflow: visible; }
 }
+
+/* 05/12 (1.4) : « Continuer avec Google » (fenêtre de compte, accueil) — bouton blanc aux couleurs de Google, puis « ou avec ton e-mail » */
+.btn.btn-google { --btn: #fff; --btn-deep: #c8cdd6; --btn-ink: #1f1f1f; display: flex; align-items: center; justify-content: center; gap: 10px;
+    border: 1px solid #c8cdd6; font-weight: 700; }
+.btn.btn-google svg { width: 20px; height: 20px; flex: none; }
+.auth-google { margin: 6px 0 2px; }
+.auth-or { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; color: var(--muted, #7a8599); font-size: 0.85rem; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.35; }
+.onboard-body .btn-google { margin: 14px auto 4px; max-width: 340px; }

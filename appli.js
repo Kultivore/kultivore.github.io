@@ -39,6 +39,18 @@
                     location.reload();
                     return;
                 }
+                // 05/12 (1.4) : retour de la connexion Google (kultivore.github.io/appauth/#access_token=…, ou ?h=… depuis la page
+                // appauth/ quand le navigateur l'a affichée) : on ferme le navigateur et on recharge le jeu avec le jeton (comme /mdp/)
+                if (/\/appauth\/?$/.test(u.pathname)) {
+                    const h = u.searchParams.get('h');
+                    const hash = h ? '#' + h.replace(/^#/, '') : u.hash;
+                    if (!/access_token|error=/.test(hash)) return;
+                    try { if (sessionStorage.getItem('kultivo_link_done') === url) return; sessionStorage.setItem('kultivo_link_done', url); } catch (e) { return; }
+                    if (P.Browser) call(() => P.Browser.close());
+                    history.replaceState(null, '', '/' + hash);
+                    location.reload();
+                    return;
+                }
                 // Lien d'invitation (04/12 (1.4) : kultivore.github.io/ami/?ami=pseudo, déclaré dans AndroidManifest) : l'invitation est gardée,
                 // puis « 👥 X t'a invité · Ajouter ? » s'affiche dès que le classement est chargé (tout de suite si l'appli était déjà ouverte)
                 const ami = u.searchParams.get('ami');
