@@ -10605,6 +10605,27 @@ const GOOGLE_WEB_CLIENT_ID = '904751680229-itlit8kbtq2ncualk5lavhvd53blcqgd.apps
 const TEST_GOOGLE = (() => { try { return new URLSearchParams(location.search).get('test') === 'google'; } catch (err) { return false; } })();
 const GOOGLE_ON = (V14 || TEST_GOOGLE) && (BAC || !!GOOGLE_WEB_CLIENT_ID);
 let googleBusy = false;
+/* Interrupteur À DISTANCE (05/12) : dans app-version.json (racine du site), "google": false cache le bouton Google partout,
+   "googleApp": false seulement dans l'appli Android. Sans republier l'appli. Dernière valeur gardée sur l'appareil
+   (kultivo_google_off) pour être appliquée dès le lancement suivant, même hors ligne. */
+let googleRemoteOff = (() => { try { return localStorage.getItem('kultivo_google_off') === '1'; } catch (err) { return false; } })();
+function googleOn() { return GOOGLE_ON && !googleRemoteOff; }
+async function googleRemoteCheck() {
+    if (!GOOGLE_ON || BAC) return;
+    try {
+        const r = await fetch(new URL('app-version.json', GAME_URL).href + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) return;
+        const j = await r.json();
+        googleRemoteOff = j.google === false || (IS_APP && j.googleApp === false);
+        try { googleRemoteOff ? localStorage.setItem('kultivo_google_off', '1') : localStorage.removeItem('kultivo_google_off'); } catch (err) { }
+        if (googleRemoteOff) {
+            const gBox = $('authGoogleBox');
+            if (gBox) gBox.hidden = true;
+            document.querySelectorAll('.google-wrap').forEach(w => w.remove());
+        }
+    } catch (err) { /* hors ligne : on garde la dernière valeur connue */ }
+}
+setTimeout(googleRemoteCheck, 1500);
 async function googleNonce() {
     const raw = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
@@ -10859,7 +10880,7 @@ function openAuthModal(mode) {
     $('authLegal').hidden = !ACCOUNT_V2 || forgot || newpass;
     // 05/12 (1.4) : « Continuer avec Google » en haut, puis « ou avec ton e-mail »
     const gBox = $('authGoogleBox');
-    gBox.hidden = !GOOGLE_ON || forgot || newpass;
+    gBox.hidden = !googleOn() || forgot || newpass;
     if (!gBox.hidden && !gBox.firstChild) {
         const or = el('p', 'auth-or');
         const orTxt = el('span');
@@ -14004,9 +14025,9 @@ function renderOnboard(animate = true) {
             openAuthModal('login');
         });
         body.append(big('☁️'), title, text);
-        if (GOOGLE_ON) body.append(googleButton());   // 05/12 (1.4) : le plus rapide pour créer un compte
+        if (googleOn()) body.append(googleButton());   // 05/12 (1.4) : le plus rapide pour créer un compte
         body.append(login);
-        next.textContent = GOOGLE_ON ? 'Créer un compte avec mon e‑mail' : 'Créer un compte';
+        next.textContent = googleOn() ? 'Créer un compte avec mon e‑mail' : 'Créer un compte';
         skip.textContent = 'Plus tard';
         skip.hidden = false;
     } else if (onboard.level === 'beginner') {
