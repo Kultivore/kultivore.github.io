@@ -6147,3 +6147,14 @@ body.deco-noel { --mt-c-val: #f2f6fb; --mt-c-for: #eef3f9; --mt-c-alp: #f2f6fb; 
 :root[data-theme="dark"] body.deco-noel { --mt-c-val: #1a2131; --mt-c-for: #192030; --mt-c-alp: #1b2233; --mt-c-pel: #1c2335;
     --mt-b-val: #29334c; --mt-f-val: #323e5b; --mt-b-for: #27314a; --mt-f-for: #303b57; --mt-b-alp: #29334c; --mt-f-alp: #323e5b; --mt-b-pel: #2a344d; --mt-f-pel: #333f5c;
     --mt-leaf: #3a4762; --mt-leaf2: #34405a; --mt-pine: #2d5747; --mt-pine2: #346352; --mt-water: #3a5c86; }
+
+/* 05/12 (1.4) : duels. 1) Revue d'un duel : « ← Tous les duels contre X » = vrai bouton (comme les retours de l'encyclopédie), aligné avec la ✕ */
+html.v14 #friendModal .duel-back.is-top { position: absolute; top: 14px; left: 18px; max-width: calc(100% - 90px); height: 38px; margin: 0; padding: 0 14px;
+    border: 2px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 3px 0 var(--line); color: var(--violet-ink);
+    line-height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform 0.08s, box-shadow 0.08s; }
+html.v14 #friendModal .duel-back.is-top:active { transform: translateY(3px); box-shadow: none; }
+html.v14 #friendModal .duel-back.is-top + .review-title { margin-top: 34px; }
+/* 2) Avatar en grand en haut d'une fiche (historique des duels, profil d'un ami) : de la place sous le cadre (emblème, laurier, décorations dépassent du rond) */
+html.v14 .friend-head .league-avatar.is-big.fr { margin-bottom: 8px; }
+html.v14 .friend-head .league-avatar.is-big.fx-tag, html.v14 .friend-head .league-avatar.is-big.fx-laurel { margin-bottom: 14px; }
+html.v14 .friend-head .league-avatar.is-big.fx-deco { margin-bottom: 26px; }

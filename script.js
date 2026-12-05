@@ -10064,9 +10064,9 @@ function openDuelReview(row) {
         ? `⏱ Toi ${fmtTime(t1)} · ${pseudo} ${fmtTime(t2)}${s1 === s2 ? ' : même score, le plus rapide gagne' : ''}.`
         : `${pseudo} n’a pas encore joué.`;
     body.append(h, note);
-    const back = el('button', 'duel-back');
+    const back = el('button', V14 ? 'duel-back is-top' : 'duel-back');   // 05/12 (1.4) : vrai bouton, aligné avec la ✕
     back.type = 'button';
-    back.textContent = `← Tous les duels contre ${pseudo}`;
+    back.textContent = V14 ? `← Duels contre ${pseudo}` : `← Tous les duels contre ${pseudo}`;   // plus court : tient à côté de la ✕ sur un petit téléphone
     back.addEventListener('click', () => openDuelHistory(mine ? row.opponent : row.challenger));
     body.prepend(back);
     const list = el('ol', 'review-list');
@@ -15108,7 +15108,7 @@ function closeTopOverlay() {
     if (open('patchModal')) { patchPageAt = patchPages.length - 1; closePatchNotes(); return true; }   // retour = fermer (pas page suivante)
     if (open('avatarModal')) { closeAvatarModal(); return true; }
     if (open('titlesModal')) { $('titlesModal').hidden = true; return true; }
-    if (open('friendModal')) { const bk = $('friendModal').classList.contains('is-enc-full') && $('friendBody').querySelector(':scope > .duel-back'); if (bk) bk.click(); else $('friendModal').hidden = true; return true; }
+    if (open('friendModal')) { const bk = ($('friendModal').classList.contains('is-enc-full') || V14) && $('friendBody').querySelector(':scope > .duel-back'); if (bk) bk.click(); else $('friendModal').hidden = true; return true; }   // 05/12 (1.4) : aussi la revue d'un duel → liste des duels
     if (open('authModal')) { closeAuthModal(); return true; }
     if (open('accountModal')) { $('accountModal').hidden = true; return true; }
     if (open('reportModal')) { $('reportModal').hidden = true; return true; }
