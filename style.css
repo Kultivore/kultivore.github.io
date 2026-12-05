@@ -6133,6 +6133,6 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 /* 05/12 (BAC, montagne) : icônes des thèmes bien visibles, niveaux spéciaux lisibles sur tous les fonds */
 @media (max-width: 700px) { html.has-mount .map-decorations .decor-badge { opacity: 1; } }
 html.has-mount .stop-label { text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg), 0 0 10px var(--bg), 0 0 2px var(--bg); }
-html.has-mount .node.is-pairs, html.has-mount .node.is-challenge { outline: 4px solid color-mix(in srgb, var(--surface) 80%, transparent); outline-offset: 3px; }
-html.has-mount .node.is-order { outline: 4px solid color-mix(in srgb, var(--surface) 80%, transparent); outline-offset: 3px; }
-html.has-mount .node.is-challenge { outline-offset: 2px; }
+/* panneaux du ciel : la plaque jaune flotte sous 3 ballons de baudruche, un peu penchée */
+.mount-sign.is-sky { transform: translate(-50%, -100%) rotate(-3deg); transform-origin: 50% 100%; }
+.mount-sign.is-sky .mount-bal { display: block; overflow: visible; margin-bottom: -1px; }

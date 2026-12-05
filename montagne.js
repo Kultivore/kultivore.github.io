@@ -2,8 +2,11 @@
    05/12 (BAC À SABLE, MOUNT_ON) : LE PARCOURS DEVIENT UNE ASCENSION
    Aperçu validé : apercu-ascension.html (https://claude.ai/artifact/WmaWn4WZDZqDu5dop4ZcBj).
    Notre montagne : village à 400 m (niveau 1) → sommet à 3 333 m (niveau SUMMIT = 300), ~10 m par niveau.
-   Au-dessus des nuages, PLUS DE MONTAGNE (on a tout gravi) : le ciel seulement (oiseaux, cerfs-volants, montgolfières,
-   dirigeable, planeurs, avions), sans panneaux.
+   Au-dessus des nuages, PLUS DE MONTAGNE (on a tout gravi) : le ciel seulement. Altitudes RÉELLES (05/12, demande de
+   l'utilisateur, pour qu'un futur palier « étoiles » suive) : 4 000 m au 301, 10 km au 325 (avions de ligne), 20 km au 350
+   (couche d'ozone), 35 km au 375 (ballons-sondes), 100 km au 400 (bord de l'espace, ligne de Kármán) ; ce qui vole est rangé
+   selon ces altitudes (oiseaux, cerfs-volants, montgolfières, dirigeable et planeurs en bas, avions vers 10 km, ballons-sondes,
+   une fusée tout en haut). Panneaux du ciel = la même plaque jaune, suspendue à 3 ballons de baudruche (SKY_SIGNS).
    Paysage dessiné dans les marges, derrière le parcours et les icônes des thèmes (le dessin s'écarte autour d'elles) :
    bandes continues dont la couleur change en douceur avec l'altitude, dessins mélangés aux frontières, quelques repères
    (pont, cascade, tente, refuge, chamois), panneaux jaunes tous les 25 niveaux du côté libre, grande montagne + drapeau K
@@ -15,6 +18,8 @@ const MOUNT_ON = BAC;
 const MOUNT_TOP = 3333;
 const MOUNT_SIGNS = { 1: 'Le village', 25: 'Les vergers', 50: 'La lisière', 75: 'Le torrent', 100: 'La cascade', 125: 'L’alpage', 150: 'Les chalets',
     175: 'Derniers sapins', 200: 'Les marmottes', 225: 'Le col', 250: 'Le refuge', 275: 'Le glacier' };
+const SKY_SIGNS = { 301: ['Mer de nuages', '4 000 m'], 325: ['Les avions', '10 000 m'], 350: ['Couche d’ozone', '20 km'],
+    375: ['Ballons-sondes', '35 km'], 400: ['Bord de l’espace', '100 km'] };
 let mountSig = '';
 
 if (MOUNT_ON) {
@@ -87,10 +92,13 @@ function mountDraw() {
     const sideOf = n => (X[n] > W / 2 - 1 ? 'left' : 'right');
     // ---- panneaux jaunes, tous les 25 niveaux, du côté libre (positions d'abord : les icônes s'en écartent) ----
     const SG = [];
-    for (const n in MOUNT_SIGNS) if (Y[n]) SG.push([MOUNT_SIGNS[n], fmt(Math.round(alt(+n) / 10) * 10), sideOf(n) === 'left' ? 64 : W - 64, Y[n] + 18]);
-    SG.push(['Sommet', fmt(MOUNT_TOP), 64, Y[SUMMIT] + 18]);
+    // [texte, altitude, x, y du bas, hauteur au-dessus de y, ciel ?]
+    for (const n in MOUNT_SIGNS) if (Y[n]) SG.push([MOUNT_SIGNS[n], fmt(Math.round(alt(+n) / 10) * 10), sideOf(n) === 'left' ? 64 : W - 64, Y[n] + 18, 62, false]);
+    SG.push(['Sommet', fmt(MOUNT_TOP), 64, Y[SUMMIT] + 18, 62, false]);
+    // au-dessus des nuages : la plaque flotte, suspendue à des ballons de baudruche
+    if (sb) for (const n in SKY_SIGNS) if (Y[n]) SG.push([...SKY_SIGNS[n], sideOf(n) === 'left' ? 64 : W - 64, Y[n] + 12, 112, true]);
     // 05/12 : une icône des thèmes à la hauteur d'un panneau, du même côté, est décalée au-dessus ou en dessous
-    const signHit = (bx, by, hs) => SG.find(([, , sx, sy]) => Math.abs(bx - sx) < 58 + hs && by > sy - 62 - hs - 22 && by < sy + 2 + hs + 22);
+    const signHit = (bx, by, hs) => SG.find(([, , sx, sy, sh]) => Math.abs(bx - sx) < 58 + hs && by > sy - sh - hs - 22 && by < sy + 2 + hs + 22);
     document.querySelectorAll('#mapDecor .decor-badge').forEach(d => {
         if (d.dataset.y0 == null) d.dataset.y0 = d.style.getPropertyValue('--y'); else d.style.setProperty('--y', d.dataset.y0);
         const b = d.getBoundingClientRect(); if (!b.width) return;
@@ -99,7 +107,7 @@ function mountDraw() {
         let by = d.offsetTop + dTop;   // centre (top + translate -50 %), sans le flottement, repère du parcours
         for (let k = 0; k < 4; k++) {
             const s = signHit(bx, by, hs); if (!s) break;
-            const up = s[3] - 62 - hs - 24, down = s[3] + 2 + hs + 24;
+            const up = s[3] - s[4] - hs - 24, down = s[3] + 2 + hs + 24;
             by = Math.abs(by - up) <= Math.abs(by - down) ? up : down;
             d.style.setProperty('--y', `${Math.round(by - dTop)}px`);
         }
@@ -114,10 +122,11 @@ function mountDraw() {
     const labs = [...document.querySelectorAll('#mapScreen .stop-label')].map(l => { const b = l.getBoundingClientRect(); return [b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]; }).filter(r => r[2] > r[0]);
     const free = (x, y, rad) => Math.abs(x - W / 2) > 96 + rad * 0.4 && x > 4 && x < W - 4 && holes.every(([hx, hy, hr]) => Math.hypot(x - hx, y - hy) > hr + rad + 6)
         && labs.every(([l, t, r, bt]) => x + rad + 6 < l || x - rad - 6 > r || y + rad + 6 < t || y - rad - 6 > bt);
-    const sign = (txt, sub, x, y) => {
-        const s = el('div', 'mount-sign'); const p = el('div', 'mount-plate');
-        const sm = document.createElement('small'); sm.textContent = sub; p.append(document.createTextNode(txt), sm); s.append(p, el('i', 'mount-post'));
-        s.style.left = x + 'px'; s.style.top = y + 'px'; layer.append(s); holes.push([x, y - 26, 60]);
+    const sign = (txt, sub, x, y, h, sky) => {
+        const s = el('div', sky ? 'mount-sign is-sky' : 'mount-sign'); const p = el('div', 'mount-plate');
+        const sm = document.createElement('small'); sm.textContent = sub; p.append(document.createTextNode(txt), sm);
+        if (sky) s.append(mountBalloons(sv, V), p); else s.append(p, el('i', 'mount-post'));
+        s.style.left = x + 'px'; s.style.top = y + 'px'; layer.append(s); holes.push([x, y - h / 2, Math.max(60, h / 2 + 6)]);
     };
     SG.forEach(a => sign(...a));
 
@@ -224,8 +233,9 @@ function mountDraw() {
         while (p < want && t++ < want * 40) {
             const lf = r() < 0.5, x = lf ? 14 + r() * (M - 12) : W - 14 - r() * (M - 12), y = ytop - 60 + r() * (ybot - ytop + 20), f = (ybot - y) / (ybot - ytop);
             const ws = SKY.map(k => k[1](f)), sum = ws.reduce((a, b) => a + b, 0); let q = r() * sum, i = 0; while (q > ws[i]) { q -= ws[i]; i++; }
-            const K = SKY[i]; if (!free(x, y, K[0])) continue;
-            K[2](A, x, y, lf); holes.push([x, y, K[0]]); p++;
+            const K = SKY[i]; if (K[3] && (K.n || 0) >= K[3]) continue;   // 4e élément = nombre maximum (fusées)
+            if (!free(x, y, K[0])) continue;
+            K[2](A, x, y, lf); holes.push([x, y, K[0]]); K.n = (K.n || 0) + 1; p++;
         }
         layer.prepend(s);
     }
@@ -274,7 +284,20 @@ function mountKinds(sv, V, r) {
     ];
 }
 
-/** Ce qui vole au-dessus des nuages : [rayon, poids selon la hauteur (0 = nuages, 1 = niveau 400), dessin]. */
+/** Les 3 ballons de baudruche qui tiennent un panneau du ciel (la plaque est en dessous, au milieu). */
+function mountBalloons(sv, V) {
+    const s = sv('svg', { class: 'mount-bal', width: 80, height: 66, viewBox: '0 0 80 66' });
+    [[20, 24, 'balloon1', 31], [60, 26, 'balloon3', 49], [40, 15, 'fl1', 40]].forEach(([cx, cy, c, to]) => {
+        s.append(sv('path', { d: `M${cx} ${cy + 15}Q${(cx + to) / 2 + (cx < 40 ? -4 : cx > 40 ? 4 : 3)} ${(cy + 66) / 2 + 6} ${to} 66`, stroke: V('post'), 'stroke-width': 1.2, fill: 'none' }),
+            sv('ellipse', { cx, cy, rx: 11, ry: 13.5, fill: V(c) }),
+            sv('polygon', { points: `${cx - 3},${cy + 15.5} ${cx + 3},${cy + 15.5} ${cx},${cy + 12}`, fill: V(c) }),
+            sv('ellipse', { cx: cx - 4, cy: cy - 5, rx: 3, ry: 4.5, fill: '#fff', opacity: 0.55, transform: `rotate(25 ${cx - 4} ${cy - 5})` }));
+    });
+    return s;
+}
+
+/** Ce qui vole au-dessus des nuages : [rayon, poids selon la hauteur, dessin].
+    Hauteur f : 0 = nuages (≈ 4 000 m), 0,24 ≈ 10 km (niveau 325), 0,5 ≈ 20 km (350), 0,75 ≈ 35 km (375), 1 = 100 km (400). */
 function mountSkyKinds(sv, V, r) {
     const trap = (a, p0, p1, p2, p3) => a <= p0 || a >= p3 ? 0 : a < p1 ? (a - p0) / (p1 - p0) : a <= p2 ? 1 : (p3 - a) / (p3 - p2);
     const puff = (A, x, y) => { const k = 0.55 + r() * 0.8; [[0, 0, 16], [15, -5, 12], [-14, -2, 11]].forEach(([dx, dy, rr]) => A(sv('circle', { cx: x + dx * k, cy: y + dy * k, r: rr * k, fill: V('cloud'), opacity: 0.9 }))); };
@@ -296,13 +319,24 @@ function mountSkyKinds(sv, V, r) {
             sv('polygon', { points: `${x - 2},${y} ${x + 4},${y} ${x - 4 * d},${y + 9}`, fill: V('stone2') }), sv('polygon', { points: `${x - 2},${y} ${x + 4},${y} ${x - 4 * d},${y - 9}`, fill: V('stone2') }),
             sv('polygon', { points: `${x - 12 * d},${y - 2} ${x - 14 * d},${y - 8} ${x - 9 * d},${y - 2}`, fill: V('stone2') }));
     };
+    // ballon-sonde : grand ballon blanc, ficelle, petite boîte de mesures
+    const sonde = (A, x, y) => A(sv('circle', { cx: x, cy: y - 14, r: 10, fill: V('snow') }), sv('path', { d: `M${x - 4} ${y - 18}q4 -6 8 0`, stroke: '#fff', opacity: 0.7, 'stroke-width': 2, fill: 'none' }),
+        sv('line', { x1: x, y1: y - 4, x2: x, y2: y + 10, stroke: V('bird'), 'stroke-width': 1 }), sv('rect', { x: x - 3.5, y: y + 10, width: 7, height: 6, rx: 1, fill: V('tent') }));
+    // fusée qui monte vers l'espace, avec sa traînée
+    const rocket = (A, x, y) => A(sv('path', { d: `M${x} ${y + 14}q-5 12 2 22q5 9 -1 18`, stroke: V('cloud'), 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round', opacity: 0.9 }),
+        sv('polygon', { points: `${x - 3},${y + 10} ${x + 3},${y + 10} ${x},${y + 19}`, fill: V('balloon2') }),
+        sv('polygon', { points: `${x - 5},${y + 2} ${x - 9},${y + 11} ${x - 4},${y + 9}`, fill: V('balloon1') }), sv('polygon', { points: `${x + 5},${y + 2} ${x + 9},${y + 11} ${x + 4},${y + 9}`, fill: V('balloon1') }),
+        sv('rect', { x: x - 5, y: y - 8, width: 10, height: 19, rx: 4, fill: V('plane') }), sv('path', { d: `M${x - 5} ${y - 6}Q${x} ${y - 20} ${x + 5} ${y - 6}Z`, fill: V('balloon1') }),
+        sv('circle', { cx: x, cy: y - 1, r: 2.4, fill: V('balloon3') }));
     return [
-        [28, f => trap(f, 0.35, 0.45, 0.6, 0.7) * 0.35, ship],
-        [12, f => trap(f, 0, 0.02, 0.25, 0.45), bird],
-        [16, f => trap(f, 0.05, 0.15, 0.35, 0.5), kite],
-        [20, f => trap(f, 0.15, 0.3, 0.6, 0.75) * 1.4, balloon],
-        [20, f => trap(f, 0.3, 0.45, 0.75, 0.9), glider],
-        [30, f => trap(f, 0.6, 0.8, 1.1, 1.2), plane],
-        [22, () => 0.9, puff]
+        [28, f => trap(f, 0, 0.04, 0.2, 0.3) * 0.3, ship],
+        [12, f => trap(f, 0, 0.01, 0.15, 0.26), bird],
+        [16, f => trap(f, 0, 0.01, 0.08, 0.15), kite],
+        [20, f => trap(f, 0, 0.03, 0.22, 0.38) * 1.3, balloon],
+        [20, f => trap(f, 0.02, 0.08, 0.22, 0.35) * 0.8, glider],
+        [30, f => trap(f, 0.1, 0.18, 0.4, 0.52), plane],
+        [20, f => trap(f, 0.42, 0.55, 0.8, 0.9) * 0.55, sonde],
+        [22, f => trap(f, 0.84, 0.9, 1.1, 1.2) * 0.35, rocket, 2],
+        [22, f => 0.9 - 0.65 * Math.min(1, Math.max(0, (f - 0.45) / 0.4)), puff]
     ];
 }

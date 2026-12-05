@@ -24,6 +24,13 @@ if (V11) document.documentElement.classList.add('v11');
 // bandeau « Niveaux 301-400 ») : d'abord dans le bac à sable. Règle de l'utilisateur : site et appli mis à jour EN MÊME TEMPS → pour tous : true
 const V14 = BAC;
 if (V14) document.documentElement.classList.add('v14');
+/* 05/12 (1.4) : noms des niveaux 301-400 cohérents avec l'altitude (niveau 400 = bord de l'espace, 100 km ; plus haut = un futur
+   palier « étoiles ») : « Orbite basse » (au-delà de 160 km) devient « Mésosphère » (50-85 km), « Ligne de Kármán » (100 km)
+   passe au dernier niveau de questions, juste sous le 400, à la place d'« Aux portes des étoiles ». */
+if (V14) {
+    const SWAP = { 'Orbite basse': 'Mésosphère', 'Ligne de Kármán': 'Aux portes des étoiles', 'Aux portes des étoiles': 'Ligne de Kármán' };
+    Object.keys(LEVEL_NAMES).filter(k => +k > 300 && SWAP[LEVEL_NAMES[k]]).map(k => [k, SWAP[LEVEL_NAMES[k]]]).forEach(([k, v]) => { LEVEL_NAMES[k] = v; });
+}
 /* 04/12 (1.4) : signalements du 04/12 (choix de l'utilisateur), rangés avec la 1.4 : réponses ajoutées et textes retouchés,
    appliqués au chargement (toutes les banques de questions sont chargées avant script.js). À la sortie, on peut les laisser ici. */
 const V14_QFIX = {
