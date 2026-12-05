@@ -1,0 +1,289 @@
+/* ============================================================
+   05/12 (BAC À SABLE, MOUNT_ON) : LE PARCOURS DEVIENT UNE ASCENSION
+   Aperçu validé : apercu-ascension.html (https://claude.ai/artifact/WmaWn4WZDZqDu5dop4ZcBj).
+   Notre montagne : village à 400 m (niveau 1) → sommet à 3 333 m (niveau SUMMIT = 300), ~10 m par niveau.
+   Au-dessus des nuages, PLUS DE MONTAGNE (on a tout gravi) : le ciel seulement (oiseaux, cerfs-volants, montgolfières,
+   dirigeable, planeurs, avions), sans panneaux.
+   Paysage dessiné dans les marges, derrière le parcours et les icônes des thèmes (le dessin s'écarte autour d'elles) :
+   bandes continues dont la couleur change en douceur avec l'altitude, dessins mélangés aux frontières, quelques repères
+   (pont, cascade, tente, refuge, chamois), panneaux jaunes tous les 25 niveaux du côté libre, grande montagne + drapeau K
+   sous la mer de nuages. Dessin FIXE (rien ne bouge), refait seulement si la largeur ou la hauteur du parcours change.
+   Branché en enveloppant drawMapTrail (appelée après chaque dessin du parcours et au redimensionnement).
+   Pour tous : MOUNT_ON = true.
+   ============================================================ */
+const MOUNT_ON = BAC;
+const MOUNT_TOP = 3333;
+const MOUNT_SIGNS = { 1: 'Le village', 25: 'Les vergers', 50: 'La lisière', 75: 'Le torrent', 100: 'La cascade', 125: 'L’alpage', 150: 'Les chalets',
+    175: 'Derniers sapins', 200: 'Les marmottes', 225: 'Le col', 250: 'Le refuge', 275: 'Le glacier' };
+let mountSig = '';
+
+if (MOUNT_ON) {
+    const baseDrawMapTrail = drawMapTrail;
+    drawMapTrail = function () { baseDrawMapTrail(); try { mountDraw(); } catch (err) { console.warn('[montagne]', err); } };
+    document.documentElement.classList.add('has-mount');
+    if (!$('mapScreen').hidden) requestAnimationFrame(drawMapTrail);
+}
+
+function mountDraw() {
+    const scr = $('mapScreen'), list = $('mapPath');
+    let layer = $('mountLayer');
+    if (!layer) { layer = el('div', 'mount-layer'); layer.id = 'mountLayer'; layer.setAttribute('aria-hidden', 'true'); scr.prepend(layer); }
+    if (scr.hidden || scr.classList.contains('is-esc') || !list.children.length) return;
+    const sr = scr.getBoundingClientRect();
+    const W = Math.round(scr.clientWidth), H = Math.round(scr.offsetHeight);
+    const sig = `${W}|${H}|${Math.round(list.getBoundingClientRect().top - sr.top)}|${state.data.unlocked}`;
+    if (sig === mountSig && layer.children.length) return;
+    mountSig = sig;
+    layer.replaceChildren();
+    layer.style.height = H + 'px';
+
+    // ---- positions (coordonnées de #mapScreen) ----
+    const Y = {}, X = {};
+    list.querySelectorAll('.stop[data-level]').forEach(li => {
+        const nd = li.querySelector('.node'); if (!nd) return;
+        const b = nd.getBoundingClientRect();
+        Y[li.dataset.level] = b.top - sr.top + b.height / 2; X[li.dataset.level] = b.left - sr.left + b.width / 2;
+    });
+    if (!Y[1] || !Y[SUMMIT]) return;
+    const sea = list.querySelector('.nuages-divider');
+    const sb = sea ? sea.getBoundingClientRect() : null;
+    const seaTop = sb ? sb.top - sr.top : Y[SUMMIT] - 200, seaBot = sb ? sb.bottom - sr.top : Y[SUMMIT] - 120;
+    const alt = n => 400 + (n - 1) / (SUMMIT - 1) * (MOUNT_TOP - 400);
+    const yG = seaTop + (seaBot - seaTop) * 0.55;   // le sol commence au milieu de la mer de nuages
+    const yOfAlt = a => {
+        const n = 1 + (a - 400) / (MOUNT_TOP - 400) * (SUMMIT - 1);
+        if (n <= 1) return Y[1] + (1 - n) * 150;
+        if (n >= SUMMIT) return Y[SUMMIT];
+        const i = Math.floor(n), t = n - i; return Y[i] + (Y[i + 1] - Y[i]) * t;
+    };
+    const altOfY = y => {
+        if (y < seaBot) return null;
+        if (y >= Y[1]) return 400;
+        if (y <= Y[SUMMIT]) return MOUNT_TOP;
+        let lo = 1, hi = SUMMIT;
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (Y[m] > y) lo = m; else hi = m; }
+        const t = (Y[lo] - y) / (Y[lo] - Y[hi]); return alt(lo) + (alt(hi) - alt(lo)) * t;
+    };
+    const trap = (a, p0, p1, p2, p3) => a <= p0 || a >= p3 ? 0 : a < p1 ? (a - p0) / (p1 - p0) : a <= p2 ? 1 : (p3 - a) / (p3 - p2);
+    let seed = 7; const r = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    const NS = 'http://www.w3.org/2000/svg';
+    const sv = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const V = n => `var(--mt-${n})`;
+    const fmt = m => Math.round(m).toLocaleString('fr-FR').replace(/\s/g, ' ') + ' m';
+
+    // largeur des marges : jusqu'au chemin (≈ 100 px de part et d'autre du milieu), 72 à 160 px
+    const M = Math.max(72, Math.min(160, W / 2 - 110));
+
+    // ---- fond du milieu : un dégradé d'étage en étage (sous la mer de nuages) ----
+    const bg = el('div', 'mount-bg');
+    const pct = y => (Math.max(0, Math.min(H, y)) / H * 100).toFixed(3) + '%';
+    const CST = [[400, 'c-val'], [800, 'c-for'], [1600, 'c-alp'], [2200, 'c-pel'], [2700, 'c-roc'], [3050, 'c-nei']];
+    const st = [`transparent 0%`, `transparent ${pct(yG)}`, `${V('c-nei')} ${pct(yG + 1)}`];
+    [...CST].reverse().forEach(([a, c]) => st.push(`${V(c)} ${pct(yOfAlt(Math.max(a, 450)))}`));
+    st.push(`${V('c-val')} 100%`);
+    bg.style.background = `linear-gradient(to bottom,${st.join(',')})`;
+    layer.append(bg);
+
+    // ---- places à laisser libres : icônes des thèmes (+ panneaux, repères, dessins déjà posés) ----
+    const holes = [];
+    document.querySelectorAll('#mapDecor .decor-badge').forEach(d => {
+        const b = d.getBoundingClientRect(); if (!b.width) return;
+        holes.push([b.left - sr.left + b.width / 2, b.top - sr.top + b.height / 2 - 7, b.width / 2 + 10]);
+    });
+    const free = (x, y, rad) => Math.abs(x - W / 2) > 96 + rad * 0.4 && x > 4 && x < W - 4 && holes.every(([hx, hy, hr]) => Math.hypot(x - hx, y - hy) > hr + rad + 6);
+    const sideOf = n => (X[n] > W / 2 - 1 ? 'left' : 'right');
+
+    // ---- panneaux jaunes, tous les 25 niveaux, du côté libre ----
+    const sign = (txt, sub, x, y) => {
+        const s = el('div', 'mount-sign'); const p = el('div', 'mount-plate');
+        const sm = document.createElement('small'); sm.textContent = sub; p.append(document.createTextNode(txt), sm); s.append(p, el('i', 'mount-post'));
+        s.style.left = x + 'px'; s.style.top = y + 'px'; layer.append(s); holes.push([x, y - 26, 60]);
+    };
+    for (const n in MOUNT_SIGNS) if (Y[n]) sign(MOUNT_SIGNS[n], fmt(Math.round(alt(+n) / 10) * 10), sideOf(n) === 'left' ? 64 : W - 64, Y[n] + 18);
+    sign('Sommet', fmt(MOUNT_TOP), 64, Y[SUMMIT] + 18);
+
+    // ---- quelques repères à des endroits précis ----
+    const riverX = y => W - 26 + Math.sin(y / 70) * 11;
+    const yRiverTop = yOfAlt(1950);
+    const mark = (n, dy, w, hh, draw, fx) => {
+        if (!Y[n]) return;
+        const x = fx != null ? fx : (sideOf(n) === 'left' ? 44 : W - 44), y = Y[n] + dy;
+        const m = sv('svg', { class: 'mount-svg', width: w, height: hh, viewBox: `${-w / 2} ${-hh} ${w} ${hh}` });
+        m.style.left = (x - w / 2) + 'px'; m.style.top = (y - hh) + 'px'; m.style.zIndex = 1;
+        draw((...e) => m.append(...e)); layer.append(m); holes.push([x, y - hh / 2, Math.max(w, hh) / 2]);
+    };
+    mark(62, -50, 70, 30, A => {
+        A(sv('rect', { x: -32, y: -17, width: 64, height: 9, rx: 2, fill: V('wood') }), sv('line', { x1: -32, y1: -20, x2: 32, y2: -20, stroke: V('post'), 'stroke-width': 2 }));
+        for (let i = -28; i <= 28; i += 8) A(sv('line', { x1: i, y1: -17, x2: i, y2: -8, stroke: V('post'), 'stroke-width': 1 }));
+    }, Y[62] ? riverX(Y[62] - 67) + 8 : 0);
+    mark(163, -30, 40, 30, A => A(sv('polygon', { points: '-16,0 16,0 0,-24', fill: V('tent') }), sv('polygon', { points: '-4,0 4,0 0,-12', fill: V('trunk') }), sv('line', { x1: 0, y1: -24, x2: 0, y2: -28, stroke: V('post'), 'stroke-width': 2 })));
+    mark(250, -40, 46, 40, A => A(sv('rect', { x: -16, y: -18, width: 32, height: 18, rx: 2, fill: V('stone2') }), sv('polygon', { points: '-20,-17 20,-17 0,-32', fill: V('roof') }),
+        sv('rect', { x: 8, y: -34, width: 5, height: 10, fill: V('stone2') }), sv('rect', { x: -4, y: -11, width: 8, height: 11, rx: 1, fill: V('wood') }), sv('rect', { x: -13, y: -13, width: 6, height: 5, fill: V('ice') })),
+        sideOf(250) === 'left' ? 86 : W - 86);
+    const chamois = A => A(sv('path', { d: 'M-16 0Q-14 -10 -4 -12Q6 -14 14 -8Q17 -3 16 0Z', fill: V('stone2') }), sv('ellipse', { cx: 0, cy: -19, rx: 8, ry: 4.5, fill: V('chamois') }),
+        sv('rect', { x: -6, y: -16, width: 2, height: 5, fill: V('chamois') }), sv('rect', { x: 4, y: -16, width: 2, height: 5, fill: V('chamois') }), sv('circle', { cx: 8, cy: -24, r: 3.2, fill: V('chamois') }),
+        sv('path', { d: 'M8 -27q1 -5 -2 -6M10 -27q2 -5 -1 -6', stroke: V('spot'), 'stroke-width': 1.3, fill: 'none' }));
+    mark(212, -70, 40, 40, chamois); mark(283, -60, 40, 40, chamois);
+
+    // ---- la grande montagne du sommet, avec le drapeau K ----
+    {
+        const px = W / 2, yt = Y[SUMMIT] - 150, yb = Y[SUMMIT] + 620;
+        const s = sv('svg', { class: 'mount-svg', width: W, height: yb - yt + 70, viewBox: `0 ${yt - 70} ${W} ${yb - yt + 70}` });
+        s.style.top = (yt - 70) + 'px';
+        const g = sv('g', { opacity: 0.75 }); s.append(g);
+        g.append(sv('path', { d: `M${-60} ${yb}C${px - 120} ${yb - 140} ${px - 60} ${yt + 90} ${px} ${yt}C${px + 60} ${yt + 90} ${px + 120} ${yb - 140} ${W + 60} ${yb}Z`, fill: V('stone') }),
+            sv('path', { d: `M${px} ${yt}C${px + 60} ${yt + 90} ${px + 120} ${yb - 140} ${W + 60} ${yb}L${px + 70} ${yb}C${px + 60} ${yb - 200} ${px + 30} ${yt + 120} ${px} ${yt}Z`, fill: V('stone2') }),
+            sv('path', { d: `M${px - 46} ${yt + 92}C${px - 26} ${yt + 40} ${px - 10} ${yt + 10} ${px} ${yt}C${px + 10} ${yt + 10} ${px + 28} ${yt + 40} ${px + 48} ${yt + 90}Q${px + 30} ${yt + 82} ${px + 20} ${yt + 104}Q${px + 6} ${yt + 84} ${px - 8} ${yt + 110}Q${px - 26} ${yt + 86} ${px - 46} ${yt + 92}Z`, fill: V('snow') }));
+        s.append(sv('rect', { x: px - 1.5, y: yt - 60, width: 3, height: 60, fill: V('post') }), sv('path', { d: `M${px + 1.5} ${yt - 59}L${px + 32} ${yt - 49}L${px + 1.5} ${yt - 39}Z`, fill: 'var(--blue)' }));
+        const k = sv('text', { x: px + 10, y: yt - 45, 'font-size': 11, 'font-weight': 900, fill: '#fff', 'font-family': 'Nunito,sans-serif' }); k.textContent = 'K'; s.append(k);
+        layer.append(s);
+    }
+
+    // ---- le sol : bandes continues + dessins, par morceaux de 2 400 px ----
+    const BST = [[400, 'val'], [900, 'val'], [1200, 'for'], [1500, 'for'], [1800, 'alp'], [2100, 'alp'], [2400, 'pel'], [2600, 'pel'], [2850, 'roc'], [2950, 'roc'], [3150, 'nei']];
+    const edge = (lf, w0, w1, k, y) => { const t = (Math.sin(y / 95 + k) + 0.5 * Math.sin(y / 41 + k * 2.3) + 1.5) / 3; const w = w0 + (w1 - w0) * t; return lf ? w : W - w; };
+    const CH = 2400;
+    const KINDS = mountKinds(sv, V, r);
+    for (let top = Math.floor(yG / CH) * CH; top < H; top += CH) {
+        const y0 = Math.max(top, yG), h = Math.min(top + CH, H) - y0; if (h <= 0) continue;
+        const svg = sv('svg', { class: 'mount-svg', width: W, height: h, viewBox: `0 ${y0} ${W} ${h}` }); svg.style.top = y0 + 'px';
+        const defs = sv('defs', {}); svg.append(defs);
+        ['b', 'f'].forEach(p => {
+            const gr = sv('linearGradient', { id: `mt${p}${top}`, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: H });
+            const stops = [...BST].reverse().map(([a, c]) => [yOfAlt(a), c]); stops.unshift([yG - 60, 'nei']);
+            stops.forEach(([y, c]) => gr.append(sv('stop', { offset: Math.max(0, Math.min(1, y / H)).toFixed(5), style: `stop-color:var(--mt-${p}-${c})` })));
+            defs.append(gr);
+        });
+        const back = sv('g', {}), front = sv('g', {}); svg.append(back, front);
+        layer.prepend(svg);
+        const band = (lf, p, w0, w1, k) => {
+            let d = `M ${lf ? -10 : W + 10} ${y0 - 40}`;
+            for (let y = y0 - 40; y <= y0 + h + 40; y += 17) d += ` L ${edge(lf, w0, w1, k, y).toFixed(1)} ${y}`;
+            back.append(sv('path', { d: d + ` L ${lf ? -10 : W + 10} ${y0 + h + 40} Z`, fill: `url(#mt${p}${top})` }));
+        };
+        band(true, 'b', 42, 84, 0.4); band(true, 'f', 22, 56, 1.7); band(false, 'b', 40, 82, 2.9); band(false, 'f', 20, 52, 4.1);
+        // rivière (du bas jusqu'au lac de sa source, vers 1 950 m), cascade au niveau 100
+        if (y0 + h > yRiverTop) {
+            const a = Math.max(y0 - 10, yRiverTop), b = y0 + h + 10;
+            if (b > a) { let d = ''; for (let y = a; y <= b; y += 14) d += (d ? ' L ' : 'M ') + riverX(y).toFixed(1) + ' ' + y; back.append(sv('path', { d, stroke: V('water'), 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' })); }
+            if (yRiverTop >= y0 && yRiverTop < y0 + h) { back.append(sv('ellipse', { cx: W - 40, cy: yRiverTop, rx: 34, ry: 12, fill: V('water') })); holes.push([W - 40, yRiverTop, 30]); }
+            const yc = Y[100] - 80;
+            if (Y[100] && yc >= y0 && yc < y0 + h) {
+                const x = riverX(yc);
+                back.append(sv('rect', { x: x - 6, y: yc - 46, width: 12, height: 46, rx: 4, fill: V('water') }), sv('rect', { x: x - 2, y: yc - 44, width: 3, height: 40, rx: 1.5, fill: '#fff', opacity: 0.7 }));
+                [[-10, -46], [9, -44], [-9, 0], [10, 2]].forEach(([dx, dy]) => back.append(sv('ellipse', { cx: x + dx, cy: yc + dy, rx: 7, ry: 4, fill: V('stone2') })));
+                holes.push([x, yc - 20, 26]);
+            }
+        }
+        // dessins choisis selon l'altitude (mélangés aux frontières)
+        const want = Math.round(h / 1000 * 30); let p = 0, tries = 0;
+        while (p < want && tries++ < want * 40) {
+            const x = r() < 0.5 ? 6 + r() * M : W - 6 - r() * M, yy = y0 + 8 + r() * (h - 16);
+            const a = altOfY(yy); if (a == null) continue;
+            const ws = KINDS.map(k => k[1](a)), sum = ws.reduce((s, w) => s + w, 0); if (!sum) continue;
+            let q = r() * sum, i = 0; while (q > ws[i]) { q -= ws[i]; i++; }
+            const K = KINDS[i], rad = K[0] * 1.25;
+            if (yy > yRiverTop && Math.abs(x - riverX(yy)) < 14) continue;
+            if (!free(x, yy, rad)) continue;
+            const g = sv('g', { transform: `translate(${x} ${yy}) scale(1.25) translate(${-x} ${-yy})` });
+            K[2]((...e) => g.append(...e), x, yy, a); front.append(g); holes.push([x, yy, rad * 0.8]); p++;
+        }
+        // le village, tout en bas
+        if (y0 + h >= H - 1 && Y[1]) {
+            const A = (...e) => front.append(...e), yv = Y[1] + 90;
+            mountHouse(A, sv, V, W - 70, yv + 20, 1, false, true); mountHouse(A, sv, V, W - 40, yv + 34, 0.9); mountHouse(A, sv, V, 40, yv + 30, 0.85); mountHouse(A, sv, V, 72, yv, 0.8);
+        }
+    }
+
+    // ---- le ciel : plus de sol, des choses qui volent ----
+    if (sb && Y[MAX_LEVEL]) {
+        const ybot = seaTop, ytop = Y[MAX_LEVEL];
+        const s = sv('svg', { class: 'mount-svg', width: W, height: ybot, viewBox: `0 0 ${W} ${ybot}` }); s.style.top = '0px';
+        const A = (...e) => s.append(...e);
+        const SKY = mountSkyKinds(sv, V, r);
+        const want = Math.round((ybot - ytop) / 1000 * 14); let p = 0, t = 0;
+        while (p < want && t++ < want * 40) {
+            const lf = r() < 0.5, x = lf ? 14 + r() * (M - 12) : W - 14 - r() * (M - 12), y = ytop - 60 + r() * (ybot - ytop + 20), f = (ybot - y) / (ybot - ytop);
+            const ws = SKY.map(k => k[1](f)), sum = ws.reduce((a, b) => a + b, 0); let q = r() * sum, i = 0; while (q > ws[i]) { q -= ws[i]; i++; }
+            const K = SKY[i]; if (!free(x, y, K[0])) continue;
+            K[2](A, x, y, lf); holes.push([x, y, K[0]]); p++;
+        }
+        layer.prepend(s);
+    }
+}
+
+function mountHouse(A, sv, V, x, y, s, wood, church) {
+    if (church) {
+        A(sv('rect', { x: x - 9, y: y - 16, width: 18, height: 16, fill: V('wall') }), sv('rect', { x: x - 4, y: y - 34, width: 8, height: 20, fill: V('wall') }),
+            sv('polygon', { points: `${x - 6},${y - 33} ${x + 6},${y - 33} ${x},${y - 46}`, fill: V('roof') }), sv('polygon', { points: `${x - 11},${y - 15} ${x + 11},${y - 15} ${x},${y - 24}`, fill: V('roof') }));
+        return;
+    }
+    A(sv('rect', { x: x - 10 * s, y: y - 14 * s, width: 20 * s, height: 14 * s, rx: 2 * s, fill: V(wood ? 'wood' : 'wall') }), sv('polygon', { points: `${x - 13 * s},${y - 13 * s} ${x + 13 * s},${y - 13 * s} ${x},${y - 25 * s}`, fill: V('roof') }),
+        sv('rect', { x: x - 3 * s, y: y - 8 * s, width: 6 * s, height: 8 * s, rx: 1, fill: V(wood ? 'trunk' : 'roof') }));
+}
+
+/** Dessins du sol : [rayon, poids selon l'altitude, dessin]. */
+function mountKinds(sv, V, r) {
+    const trap = (a, p0, p1, p2, p3) => a <= p0 || a >= p3 ? 0 : a < p1 ? (a - p0) / (p1 - p0) : a <= p2 ? 1 : (p3 - a) / (p3 - p2);
+    const tree = (A, x, y, s) => A(sv('rect', { x: x - 2 * s, y: y - 6 * s, width: 4 * s, height: 10 * s, rx: s, fill: V('trunk') }), sv('circle', { cx: x, cy: y - 13 * s, r: 9 * s, fill: V(r() < 0.5 ? 'leaf' : 'leaf2') }));
+    const pine = (A, x, y, s) => { A(sv('rect', { x: x - 1.6 * s, y: y - 4 * s, width: 3.2 * s, height: 7 * s, fill: V('trunk') })); for (let i = 0; i < 3; i++) { const w = (11 - i * 3) * s, t = y - (8 + i * 8) * s; A(sv('polygon', { points: `${x - w},${t + 10 * s} ${x + w},${t + 10 * s} ${x},${t - 4 * s}`, fill: V(i % 2 ? 'pine2' : 'pine') })); } };
+    const rock = (A, x, y, s, cap) => {
+        A(sv('path', { d: `M${x - 15 * s} ${y}Q${x - 13 * s} ${y - 10 * s} ${x - 5 * s} ${y - 14 * s}Q${x + 4 * s} ${y - 18 * s} ${x + 11 * s} ${y - 9 * s}Q${x + 16 * s} ${y - 4 * s} ${x + 16 * s} ${y}Z`, fill: V('stone2') }),
+            sv('path', { d: `M${x - 15 * s} ${y}Q${x - 13 * s} ${y - 10 * s} ${x - 5 * s} ${y - 14 * s}Q${x - 1 * s} ${y - 15 * s} ${x + 1 * s} ${y - 12 * s}Q${x - 3 * s} ${y - 6 * s} ${x - 2 * s} ${y}Z`, fill: V('stone') }));
+        if (cap) A(sv('path', { d: `M${x - 7 * s} ${y - 13 * s}Q${x + 2 * s} ${y - 19 * s} ${x + 10 * s} ${y - 10 * s}Q${x + 3 * s} ${y - 12 * s} ${x - 7 * s} ${y - 13 * s}Z`, fill: V('snow') }));
+    };
+    const cow = (A, x, y) => A(sv('ellipse', { cx: x, cy: y - 7, rx: 9, ry: 5.5, fill: V('cow') }), sv('circle', { cx: x + 9, cy: y - 10, r: 3.6, fill: V('cow') }), sv('circle', { cx: x - 3, cy: y - 8, r: 2.4, fill: V('spot') }),
+        sv('rect', { x: x - 7, y: y - 3, width: 2, height: 4, fill: V('spot') }), sv('rect', { x: x + 4, y: y - 3, width: 2, height: 4, fill: V('spot') }));
+    const marmot = (A, x, y) => A(sv('ellipse', { cx: x, cy: y - 7, rx: 4.5, ry: 7, fill: V('marmot') }), sv('circle', { cx: x, cy: y - 15, r: 3.4, fill: V('marmot') }));
+    const edel = (A, x, y) => { for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5, cx = x + Math.cos(a) * 3.2, cy = y + Math.sin(a) * 3.2; A(sv('ellipse', { cx, cy, rx: 3, ry: 1.6, transform: `rotate(${a * 57.3} ${cx} ${cy})`, fill: V('snow') })); } A(sv('circle', { cx: x, cy: y, r: 1.6, fill: V('fl2') })); };
+    const cairn = (A, x, y) => [[0, 0, 7, 3.4], [0, -6, 5.6, 3], [1, -11, 4.2, 2.6], [0, -15.5, 2.8, 2]].forEach(([dx, dy, rx, ry], i) => A(sv('ellipse', { cx: x + dx, cy: y + dy, rx, ry, fill: V(i % 2 ? 'stone' : 'stone2') })));
+    const scree = (A, x, y) => { for (let i = 0; i < 6; i++) A(sv('circle', { cx: x + (r() - 0.5) * 24, cy: y + (r() - 0.5) * 12, r: 1.5 + r() * 2.2, fill: V(r() < 0.5 ? 'stone2' : 'stone') })); };
+    return [
+        [15, a => trap(a, 0, 300, 1050, 1450) * 1.1, (A, x, y) => tree(A, x, y, 0.9 + r() * 0.3)],
+        [14, a => trap(a, 0, 300, 650, 850) * 0.35, (A, x, y) => mountHouse(A, sv, V, x, y, 0.8)],
+        [15, a => trap(a, 850, 1150, 1950, 2250) * 1.2, (A, x, y) => pine(A, x, y, 0.85 + r() * 0.3)],
+        [14, a => trap(a, 1550, 1700, 2050, 2200) * 0.35, (A, x, y) => mountHouse(A, sv, V, x, y, 0.85, true)],
+        [12, a => trap(a, 1550, 1700, 2150, 2300) * 0.6, cow],
+        [3, a => trap(a, 0, 200, 2300, 2600) * 1.3, (A, x, y, a) => A(sv('circle', { cx: x, cy: y, r: 2.6, fill: V(a < 1500 ? (r() < 0.5 ? 'fl1' : 'fl2') : (r() < 0.6 ? 'fl3' : 'fl2')) }))],
+        [15, a => trap(a, 1500, 2200, 2850, 3050) * 0.8, (A, x, y, a) => rock(A, x, y, 0.75 + r() * 0.35, a > 2650)],
+        [8, a => trap(a, 2050, 2250, 2600, 2800) * 0.45, marmot],
+        [5, a => trap(a, 2150, 2350, 2700, 2900) * 0.7, edel],
+        [8, a => trap(a, 2350, 2550, 3100, 3300) * 0.3, cairn],
+        [13, a => trap(a, 2500, 2750, 3150, 3400) * 1.1, scree],
+        [18, a => trap(a, 2650, 2950, 3400, 3500) * 0.9, (A, x, y) => A(sv('ellipse', { cx: x, cy: y, rx: 16 + r() * 8, ry: 5 + r() * 2, fill: V('snow') }))],
+        [15, a => trap(a, 2950, 3100, 3400, 3500) * 0.8, (A, x, y) => A(sv('path', { d: `M${x - 14} ${y}q7 -3 14 0t14 0`, stroke: V('ice'), 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }))]
+    ];
+}
+
+/** Ce qui vole au-dessus des nuages : [rayon, poids selon la hauteur (0 = nuages, 1 = niveau 400), dessin]. */
+function mountSkyKinds(sv, V, r) {
+    const trap = (a, p0, p1, p2, p3) => a <= p0 || a >= p3 ? 0 : a < p1 ? (a - p0) / (p1 - p0) : a <= p2 ? 1 : (p3 - a) / (p3 - p2);
+    const puff = (A, x, y) => { const k = 0.55 + r() * 0.8; [[0, 0, 16], [15, -5, 12], [-14, -2, 11]].forEach(([dx, dy, rr]) => A(sv('circle', { cx: x + dx * k, cy: y + dy * k, r: rr * k, fill: V('cloud'), opacity: 0.9 }))); };
+    const bird = (A, x, y) => A(sv('path', { d: `M${x - 8} ${y}q4 -5 8 0q4 -5 8 0`, stroke: V('bird'), 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }));
+    const kite = (A, x, y) => A(sv('polygon', { points: `${x},${y - 12} ${x + 8},${y} ${x},${y + 12} ${x - 8},${y}`, fill: V('balloon1') }), sv('path', { d: `M${x} ${y + 12}q6 10 -2 18q-6 8 2 16`, stroke: V('bird'), 'stroke-width': 1.2, fill: 'none' }));
+    const balloon = (A, x, y) => {
+        const c = ['balloon1', 'balloon2', 'balloon3'][Math.floor(r() * 3)];
+        A(sv('ellipse', { cx: x, cy: y - 14, rx: 12, ry: 14, fill: V(c) }), sv('path', { d: `M${x - 5} ${y - 14}q5 -14 10 0`, stroke: '#fff', opacity: 0.5, 'stroke-width': 2, fill: 'none' }),
+            sv('line', { x1: x - 6, y1: y - 2, x2: x - 3, y2: y + 6, stroke: V('trunk'), 'stroke-width': 1 }), sv('line', { x1: x + 6, y1: y - 2, x2: x + 3, y2: y + 6, stroke: V('trunk'), 'stroke-width': 1 }),
+            sv('rect', { x: x - 4, y: y + 6, width: 8, height: 6, rx: 1.5, fill: V('wood') }));
+    };
+    const ship = (A, x, y) => A(sv('ellipse', { cx: x, cy: y, rx: 22, ry: 8, fill: V('balloon3') }), sv('path', { d: `M${x - 14} ${y - 3}h28`, stroke: '#fff', opacity: 0.45, 'stroke-width': 2 }),
+        sv('polygon', { points: `${x + 18},${y} ${x + 27},${y - 7} ${x + 27},${y + 7}`, fill: V('balloon3') }), sv('rect', { x: x - 6, y: y + 7, width: 12, height: 4, rx: 2, fill: V('stone2') }));
+    const glider = (A, x, y) => A(sv('path', { d: `M${x - 18} ${y}L${x + 18} ${y}L${x + 2} ${y - 2}Z`, fill: V('plane') }), sv('path', { d: `M${x - 4} ${y - 1}L${x + 12} ${y - 1}L${x + 14} ${y - 6}Z`, fill: V('plane') }),
+        sv('rect', { x: x - 14, y: y - 1, width: 30, height: 3, rx: 1.5, fill: V('stone2') }));
+    const plane = (A, x, y, lf) => {
+        const d = lf ? 1 : -1;
+        A(sv('line', { x1: x - d * 14, y1: y, x2: x - d * 60, y2: y + 10, stroke: V('cloud'), 'stroke-width': 4, 'stroke-linecap': 'round', opacity: 0.9 }), sv('rect', { x: x - 14, y: y - 3, width: 28, height: 6, rx: 3, fill: V('plane') }),
+            sv('polygon', { points: `${x - 2},${y} ${x + 4},${y} ${x - 4 * d},${y + 9}`, fill: V('stone2') }), sv('polygon', { points: `${x - 2},${y} ${x + 4},${y} ${x - 4 * d},${y - 9}`, fill: V('stone2') }),
+            sv('polygon', { points: `${x - 12 * d},${y - 2} ${x - 14 * d},${y - 8} ${x - 9 * d},${y - 2}`, fill: V('stone2') }));
+    };
+    return [
+        [28, f => trap(f, 0.35, 0.45, 0.6, 0.7) * 0.35, ship],
+        [12, f => trap(f, 0, 0.02, 0.25, 0.45), bird],
+        [16, f => trap(f, 0.05, 0.15, 0.35, 0.5), kite],
+        [20, f => trap(f, 0.15, 0.3, 0.6, 0.75) * 1.4, balloon],
+        [20, f => trap(f, 0.3, 0.45, 0.75, 0.9), glider],
+        [30, f => trap(f, 0.6, 0.8, 1.1, 1.2), plane],
+        [22, () => 0.9, puff]
+    ];
+}
