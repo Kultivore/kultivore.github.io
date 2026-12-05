@@ -15018,11 +15018,18 @@ function initBac() {
 /* 29/11 : MISE À JOUR 1.3 (V13 = BAC ; le jour de la sortie : V13 = true, avec NUAGES_ON, AV_OUTFITS_ON, QPCT_ON et ESCALES_ON).
    Sur le site, la ligne des Escales remplace l'ancienne annonce des escales (escNews ne s'affiche plus). */
 const V13 = true;   // 1.3 en ligne pour tous (29/11)
-const NOTES_DAY = V13 ? '2026-11-30' : '2026-11-24';   // 24/11 : mise à jour 1.1 (avant : 12/11, l'encyclopédie des savoirs)
+/* 05/12 : MISE À JOUR 1.4 (dans le bac tant que V14 = BAC). LE JOUR DE LA SORTIE : V14 = true, MOUNT_ON = true (montagne.js)
+   et NOTES_DAY = le jour de la sortie (les joueurs qui ont joué AVANT ce jour voient la fenêtre une fois). */
+const NOTES_DAY = V14 ? '2026-12-06' : V13 ? '2026-11-30' : '2026-11-24';   // 24/11 : mise à jour 1.1 (avant : 12/11, l'encyclopédie des savoirs)
 /* 29/11 : version COURTE (choix de l'utilisateur, après un essai plus long avec « Et aussi ») : les 3 grandes nouveautés, une ligne
    courte chacune. Sur le SITE, une 2e page explique les Escales (textes validés le 17/11, ESC_PATCH_NOTES d'escales.js).
    showPatchPage sait encore afficher un titre de partie (['§', titre]) et des lignes plus petites (4e élément 'small'). */
-const PATCH_NOTES = V13 ? [
+const PATCH_NOTES = V14 ? [
+    ['🏔️', 'Une montagne à gravir', 'Le parcours devient une vraie montagne : du village jusqu’au sommet, puis le ciel. En décembre, elle se couvre de neige !'],
+    ['🔑', 'Connexion avec Google', 'Un seul bouton pour sauvegarder ta partie, sans mot de passe à retenir.'],
+    ['📤', 'Invite tes amis', `Le bouton « Partager » du Profil envoie ton lien : tes amis t’ajoutent d’un seul tap.${IS_APP ? ' Et tu peux noter Kultivore !' : ''}`],
+    ['☁️', 'Une collection céleste', 'Au-dessus des nuages, gagne un emoji, un fond et un cadre pour ton avatar.']
+] : V13 ? [
     ['☁️', 'Au-dessus des nuages', '100 nouveaux niveaux après le 300, où la difficulté ne monte plus, et 12 cartes célestes.'],
     ...(!IS_APP ? [['🧳', 'Nouveau : les Escales', 'De petits voyages au Japon, en Italie et aux États-Unis : tout est expliqué page suivante !']] : []),
     ['🧩', 'Tes collections d’avatar', 'L’onglet « Collections » de Mon avatar met une collection entière d’un seul tap.'],
@@ -15045,7 +15052,7 @@ function maybeShowPatchNotes() {
         return;
     }
     // 29/11 : sur le site, 2e page « Les Escales » (les joueurs de l'appli les ont déjà)
-    const escPage = V13 && !IS_APP && typeof ESCALES_ON !== 'undefined' && ESCALES_ON && typeof ESC_PATCH_NOTES !== 'undefined';
+    const escPage = V13 && !V14 && !IS_APP && typeof ESCALES_ON !== 'undefined' && ESCALES_ON && typeof ESC_PATCH_NOTES !== 'undefined';   // 1.4 : les Escales ont déjà été annoncées
     patchPages = escPage ? [['✨ Quoi de neuf ?', PATCH_NOTES], ['🧳 Les Escales', ESC_PATCH_NOTES.map((n, i) => (i ? n : [n[0], 'Où les trouver ?', n[2]]))]] : [['✨ Quoi de neuf ?', PATCH_NOTES]];
     showPatchPage(0);
     $('patchModal').hidden = false;
