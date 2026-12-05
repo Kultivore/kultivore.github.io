@@ -397,6 +397,40 @@ function noelRayonCard() {
     });
     const foot = el('p', 'vitrine-foot');
     foot.textContent = '🎅 Tout le mois de décembre, en plus de la vitrine de la semaine.';
+    // 05/12 (1.4) : une vraie collection (« 🧦 Veillée de Noël ») : le look complet et « Les 3 » à −20 %, comme dans la vitrine
+    if (V14 && typeof NOEL_COLL !== 'undefined') {
+        const look = el('div', 'vitrine-look');
+        const full = { hue: 0, emoji: null, bg: null, frame: null };
+        items.forEach(it => { if (it.type === 'frame') full.frame = it.id; else if (it.type === 'pic') full.emoji = it.emoji; else full.bg = it.id; });
+        const lookAv = el('div', 'vitrine-look-art');
+        lookAv.append(avatarEl(myAvatarName(), full));
+        const txt = el('div', 'vitrine-look-text');
+        const nm = el('b');
+        nm.textContent = `${NOEL_COLL.icon} Collection ${NOEL_COLL.name}`;
+        const note = el('small');
+        note.textContent = 'Le look complet · tout décembre';
+        txt.append(nm, note);
+        const missing = items.filter(it => !d.av.owned[it.id]);
+        if (missing.length === items.length) {
+            const total = missing.reduce((sum, it) => sum + it.price, 0);
+            const price = Math.round((total * COLLECTION_DISCOUNT) / 50) * 50;
+            const all = el('button', 'btn btn-violet vitrine-all');
+            all.type = 'button';
+            all.textContent = `Les ${missing.length} · ${price} 🪙`;
+            all.disabled = d.coins < price;
+            all.addEventListener('click', () => buyCollection(missing, price));
+            const was = el('small', 'vitrine-was');
+            was.textContent = `au lieu de ${total} 🪙`;
+            txt.append(all, was);
+        } else if (!missing.length) {
+            const ok = el('small', 'vitrine-done');
+            ok.textContent = '✓ Toute la collection est à toi';
+            txt.append(ok);
+        }   // déjà une pièce : on achète le reste pièce par pièce (même règle que la vitrine)
+        look.append(lookAv, txt);
+        card.append(head, look, row, foot);
+        return card;
+    }
     card.append(head, row, foot);
     return card;
 }

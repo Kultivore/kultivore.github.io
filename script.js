@@ -12256,10 +12256,12 @@ function renderAvatarModalV2() {
    un objet ; complète = un tap met les 3 objets d'un coup (la lettre / l'emoji porté change seulement si la collection a un emoji) ;
    pas complète = grise avec « 2 / 3 », un tap dit ce qui manque et où le trouver. Pas de « tenue perso » (choix de l'utilisateur). */
 const AV_OUTFITS_ON = true;   // 1.3 (29/11) : pour tous
+/** 05/12 (1.4) : les 3 objets du rayon de Noël forment une vraie collection, avec son nom (≠ « 🎄 Noël » de la vitrine, semaine du 21/12). */
+const NOEL_COLL = { name: 'Veillée de Noël', icon: '🧦' };
 function avOutfitList() {
     const list = AV_COLLECTIONS.map(c => ({ id: c.id, name: c.name, icon: c.icon, items: c.items.map(id => AVI[id]).filter(Boolean) }));
     const noel = AV_ALL.filter(it => it.rayon === 'noel');
-    if (noel.length) list.push({ id: 'rayon-noel', name: 'Rayon de Noël', icon: '🎄', items: noel });
+    if (noel.length) list.push({ id: 'rayon-noel', name: V14 ? NOEL_COLL.name : 'Rayon de Noël', icon: V14 ? NOEL_COLL.icon : '🎄', items: noel });
     const sky = AV_ALL.filter(it => it.sky);   // 04/12 (1.4) : collection « Céleste » (au-dessus des nuages)
     if (sky.length) list.push({ id: 'celeste', name: 'Céleste', icon: '☁️', items: sky });
     if (typeof ESCALES !== 'undefined' && typeof escLootItems === 'function' && typeof ESCALES_ON !== 'undefined' && ESCALES_ON) {
