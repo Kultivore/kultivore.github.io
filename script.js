@@ -10591,46 +10591,106 @@ async function cloudSync(justLoggedIn) {
     }
 }
 
-/* ---------- 05/12 (1.4, V14) : « CONTINUER AVEC GOOGLE » ----------
-   Connexion Supabase par Google (provider à activer par l'utilisateur dans Supabase, avec un « client OAuth » Google).
-   SITE : la page part chez Google puis revient sur le jeu avec le jeton dans le # (Supabase le lit au démarrage).
-   APPLI : Google refuse les connexions dans une vue web → la page Google s'ouvre dans le navigateur du téléphone, puis revient sur
-   kultivore.github.io/appauth/ (lien d'appli : ouvre l'appli ; sinon la page propose « Revenir dans Kultivore »), et appli.js
-   recharge le jeu avec le jeton. Avant de partir : une note (kultivo_google) pour savoir au retour que ça vient de Google (message,
-   choix de la partie à garder, étape de l'accueil où on en était). Essai sur le site avant la 1.4 : ?test=google. */
+/* ---------- 05/12 (1.4, V14) : « CONTINUER AVEC GOOGLE », CONNEXION DIRECTE ----------
+   Sans passer par la page de Supabase (elle affichait « wqfqdhsvpkczaifgosel.supabase.co », jugé inquiétant) : Google donne
+   lui-même un « jeton d'identité », que Supabase vérifie (signInWithIdToken). On ne quitte jamais le jeu.
+   APPLI : plugin @capgo/capacitor-social-login (fenêtre Android « Choisir un compte » en bas de l'écran).
+   SITE : bouton officiel de Google (Google Identity Services, accounts.google.com/gsi/client, chargé SEULEMENT quand un bouton
+   Google est affiché) → petite fenêtre Google par-dessus le jeu.
+   Sécurité : un « nonce » au hasard (haché pour Google, en clair pour Supabase) empêche de réutiliser un vieux jeton.
+   Réglages : client OAuth « Application Web » (GOOGLE_WEB_CLIENT_ID, public : ce n'est pas un secret) + clients « Android »
+   (empreintes des clés de l'appli) dans Google Cloud ; Supabase → Providers → Google (ID + secret du client Web).
+   Essai sur le site avant la 1.4 : ?test=google. */
+const GOOGLE_WEB_CLIENT_ID = '';   // à remplir (ID du client « Application Web » de Google Cloud, finit par .apps.googleusercontent.com)
 const TEST_GOOGLE = (() => { try { return new URLSearchParams(location.search).get('test') === 'google'; } catch (err) { return false; } })();
-const GOOGLE_ON = V14 || TEST_GOOGLE;
-const GOOGLE_KEY = 'kultivo_google';
-function googleNote(peek) {
-    try {
-        const g = JSON.parse(localStorage.getItem(GOOGLE_KEY) || 'null');
-        if (!peek) localStorage.removeItem(GOOGLE_KEY);
-        return g && Date.now() - g.t < 30 * 60000 ? g : null;   // trop vieille (connexion abandonnée hier) : oubliée
-    } catch (err) { return null; }
+const GOOGLE_ON = (V14 || TEST_GOOGLE) && (BAC || !!GOOGLE_WEB_CLIENT_ID);
+let googleBusy = false;
+async function googleNonce() {
+    const raw = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+    return { raw, hashed: Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('') };
 }
-async function googleSignIn() {
+/** Jeton reçu de Google → session Supabase (même suite qu'une connexion par mot de passe). */
+async function googleFinish(idToken, rawNonce) {
     const c = cloudClient();
-    if (!c) { showToast(BAC ? '🧪 Bac à sable : la connexion Google s’essaie dans le vrai jeu.' : 'Connexion impossible pour le moment.'); return; }
-    if (!navigator.onLine) { showToast('📶 Il faut internet pour te connecter.'); return; }
-    const onb = !$('onboardScreen').hidden ? { step: onboard.step, level: onboard.level } : null;
-    try { localStorage.setItem(GOOGLE_KEY, JSON.stringify({ t: Date.now(), onb })); } catch (err) { /* tant pis */ }
-    const redirectTo = IS_APP ? siteBase() + 'appauth/' : location.origin + location.pathname + location.search;
-    const { data, error } = await c.auth.signInWithOAuth({ provider: 'google',
-        options: { redirectTo, skipBrowserRedirect: IS_APP, queryParams: { prompt: 'select_account' } } });
-    if (error || !data?.url) {
-        googleNote();
-        showToast('⚠️ La connexion avec Google n’est pas possible pour le moment.');
-        return;
-    }
-    if (IS_APP) window.open(data.url, '_blank');   // appli.js : ouvert dans le navigateur du téléphone
+    if (!c || !idToken) return;
+    const { data, error } = await c.auth.signInWithIdToken({ provider: 'google', token: idToken, nonce: rawNonce });
+    if (error || !data?.user) { showToast('⚠️ La connexion avec Google n’a pas marché. Réessaie.'); return; }
+    cloudUser = data.user;
+    recoveryDone();
+    if (!$('authModal').hidden) closeAuthModal();
+    showToast('☁️ Connecté avec Google !');
+    renderCloudCard();
+    await cloudSync(true);   // peut récupérer la progression du compte (et relancer le jeu)
+    if (authDone) { const next = authDone; authDone = null; next(); }
+    else if (!$('onboardScreen').hidden) renderOnboard(false);   // accueil : on passe au pseudo
 }
-/** Boutons « Continuer avec Google » (fenêtre de compte, accueil). */
+/** APPLI : fenêtre Android de choix du compte. */
+let googleAppReady = false;
+async function googleSignInApp() {
+    const SL = window.Capacitor?.Plugins?.SocialLogin;
+    if (!SL) { showToast('⚠️ La connexion avec Google n’est pas possible pour le moment.'); return; }
+    if (googleBusy) return;
+    googleBusy = true;
+    try {
+        if (!googleAppReady) { await SL.initialize({ google: { webClientId: GOOGLE_WEB_CLIENT_ID, skipAuthOnlyAuthorizationAfterSignIn: true } }); googleAppReady = true; }
+        const n = await googleNonce();
+        const res = await SL.login({ provider: 'google', options: { nonce: n.hashed } });
+        await googleFinish(res?.result?.idToken, n.raw);
+    } catch (err) {
+        // fenêtre refermée par le joueur : rien à dire
+        if (!/cancel|annul|16:|canceled|cancelled/i.test(String(err?.message || err))) showToast('⚠️ La connexion avec Google n’a pas marché. Réessaie.');
+    } finally { googleBusy = false; }
+}
+/** SITE : bibliothèque de Google, chargée une fois, à la demande. */
+let gisLoading = null;
+function loadGis() {
+    if (window.google?.accounts?.id) return Promise.resolve();
+    if (!gisLoading) gisLoading = new Promise((ok, ko) => {
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.async = true;
+        s.onload = ok;
+        s.onerror = () => { gisLoading = null; ko(); };
+        document.head.append(s);
+    });
+    return gisLoading;
+}
+/** SITE : notre bouton est remplacé par le bouton officiel de Google dès que la bibliothèque est là. */
+async function mountGoogleButton(wrap) {
+    if (IS_APP || BAC || !GOOGLE_WEB_CLIENT_ID) return;
+    try { await loadGis(); } catch (err) { return; }   // hors ligne : on garde notre bouton (il le dira)
+    if (!wrap.isConnected) return;
+    const n = await googleNonce();
+    google.accounts.id.initialize({
+        client_id: GOOGLE_WEB_CLIENT_ID,
+        nonce: n.hashed,
+        callback: r => googleFinish(r.credential, n.raw),
+        auto_select: false,
+        itp_support: true,
+        use_fedcm_for_button: true
+    });
+    const slot = el('div', 'gis-slot');
+    wrap.replaceChildren(slot);
+    google.accounts.id.renderButton(slot, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with',
+        shape: 'pill', locale: 'fr', logo_alignment: 'center', width: Math.min(400, Math.max(220, Math.round(wrap.clientWidth || 300))) });
+}
+function googleSignIn() {
+    if (BAC || !cloudClient()) { showToast(BAC ? '🧪 Bac à sable : la connexion Google s’essaie dans le vrai jeu.' : 'Connexion impossible pour le moment.'); return; }
+    if (!navigator.onLine) { showToast('📶 Il faut internet pour te connecter.'); return; }
+    if (IS_APP) { googleSignInApp(); return; }
+    showToast('Un instant…');   // site : le bouton officiel de Google arrive (bibliothèque en cours de chargement)
+}
+/** Bouton « Continuer avec Google » (fenêtre de compte, accueil) : le nôtre, remplacé sur le site par celui de Google. */
 function googleButton() {
+    const wrap = el('div', 'google-wrap');
     const b = el('button', 'btn btn-google btn-full');
     b.type = 'button';
     b.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg><span>Continuer avec Google</span>';
     b.addEventListener('click', googleSignIn);
-    return b;
+    wrap.append(b);
+    setTimeout(() => mountGoogleButton(wrap), 0);   // après l'ajout dans la page (largeur connue)
+    return wrap;
 }
 
 /* ---------- 05/12 (1.4, V14) : LES JOUEURS REVIENNENT-ILS ? (compteur anonyme) ----------
@@ -10675,16 +10735,7 @@ async function cloudInit() {
     refreshLostUi();
     setTimeout(lostNotice, 3500);
     if (recoveryPending() && cloudUser) setTimeout(askNewPassword, 600);
-    // 05/12 : retour de Google (connexion réussie ou abandonnée)
-    const fromGoogle = googleNote();
-    if (fromGoogle) {
-        if (/error=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
-        showToast(cloudUser ? '☁️ Connecté avec Google !' : '⚠️ La connexion avec Google n’a pas abouti.');
-    }
-    cloudSync(!!(fromGoogle && cloudUser)).finally(() => {
-        claimGifts();   // cadeaux après la synchronisation (sinon elle pourrait les écraser)
-        if (fromGoogle && cloudUser && !$('onboardScreen').hidden) renderOnboard(false);   // accueil : on passe au pseudo
-    });
+    cloudSync(false).finally(claimGifts);   // cadeaux après la synchronisation (sinon elle pourrait les écraser)
     setTimeout(noteReturn, 5000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') noteReturn(); });
     if (cloudUser) leagueLoad();   // demandes d'amis (pastille) et coffre du podium
@@ -13832,9 +13883,6 @@ function startOnboarding() {
     onboard.level = null;
     // 18/11 : juste après une déconnexion, on propose d'abord de se reconnecter (au lieu de « Bienvenue » comme au 1er lancement)
     try { onboard.loggedOut = !!sessionStorage.getItem('kultivo_loggedout'); sessionStorage.removeItem('kultivo_loggedout'); } catch (err) { onboard.loggedOut = false; }
-    // 05/12 : retour de Google pendant l'accueil (la page a été rechargée) → on reprend à la même étape
-    const g = googleNote(true);
-    if (g && g.onb) { onboard.step = g.onb.step; onboard.level = g.onb.level; onboard.loggedOut = false; }
     showScreen('onboard');
     renderOnboard();
 }

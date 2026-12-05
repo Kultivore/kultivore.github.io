@@ -6110,4 +6110,5 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .auth-google { margin: 6px 0 2px; }
 .auth-or { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; color: var(--muted, #7a8599); font-size: 0.85rem; }
 .auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.35; }
-.onboard-body .btn-google { margin: 14px auto 4px; max-width: 340px; }
+.google-wrap { display: flex; justify-content: center; min-height: 44px; }
+.onboard-body .google-wrap { margin: 14px auto 4px; width: 100%; max-width: 340px; }
