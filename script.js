@@ -7412,6 +7412,13 @@ function renderShopV2() {
     const nextR = VITRINE_CARD_ROT[(w + 1) % 4];
     const foot = el('p', 'vitrine-foot');
     foot.textContent = `${rIcon[now]} Semaine des cartes ${rName[now]} · la prochaine : ${rName[nextR]} ${rIcon[nextR]}`;
+    // 05/12 (1.4) : la carte proposée n'est pas de la rareté de la semaine (toutes déjà possédées, ou toutes brillantes) → on le dit
+    if (V14 && card && v.rarity !== now) {
+        const rOne = { common: 'commune', rare: 'rare', epic: 'épique', legendary: 'légendaire' };
+        foot.textContent = v.shine
+            ? `${rIcon[now]} Toutes tes cartes ${rName[now]} brillent déjà : voici une carte ${rOne[v.rarity]} à faire briller ${rIcon[v.rarity]}`
+            : `${rIcon[now]} Tu as déjà toutes les cartes ${rName[now]} : voici une carte ${rOne[v.rarity]} ${rIcon[v.rarity]}`;
+    }
     // En haut : le look complet (les 3 pièces sur mon initiale) et « Toute la collection » (−20 % sur ce qui manque)
     const look = el('div', 'vitrine-look');
     if (coll) {

@@ -6136,3 +6136,14 @@ html.has-mount .stop-label { text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg), 
 /* panneaux du ciel : la plaque jaune flotte sous 3 ballons de baudruche, un peu penchée */
 .mount-sign.is-sky { transform: translate(-50%, -100%) rotate(-3deg); transform-origin: 50% 100%; }
 .mount-sign.is-sky .mount-bal { display: block; overflow: visible; margin-bottom: -1px; }
+
+/* 05/12 (BAC, montagne) : en décembre (décor de Noël), la montagne passe en hiver : sol enneigé, arbres et toits blancs, rivière gelée */
+body.deco-noel { --mt-c-val: #f2f6fb; --mt-c-for: #eef3f9; --mt-c-alp: #f2f6fb; --mt-c-pel: #eff3f8;
+    --mt-b-val: #e4ecf5; --mt-f-val: #d2dfec; --mt-b-for: #e0e9f3; --mt-f-for: #cddbe9; --mt-b-alp: #e4ecf5; --mt-f-alp: #d2dfec; --mt-b-pel: #e2e9f2; --mt-f-pel: #cfdae7;
+    --mt-leaf: #b4c4d4; --mt-leaf2: #a9bacb; --mt-pine: #7aa58f; --mt-pine2: #66937b; --mt-water: #c9e2f4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body.deco-noel { --mt-c-val: #1a2131; --mt-c-for: #192030; --mt-c-alp: #1b2233; --mt-c-pel: #1c2335;
+    --mt-b-val: #29334c; --mt-f-val: #323e5b; --mt-b-for: #27314a; --mt-f-for: #303b57; --mt-b-alp: #29334c; --mt-f-alp: #323e5b; --mt-b-pel: #2a344d; --mt-f-pel: #333f5c;
+    --mt-leaf: #3a4762; --mt-leaf2: #34405a; --mt-pine: #2d5747; --mt-pine2: #346352; --mt-water: #3a5c86; } }
+:root[data-theme="dark"] body.deco-noel { --mt-c-val: #1a2131; --mt-c-for: #192030; --mt-c-alp: #1b2233; --mt-c-pel: #1c2335;
+    --mt-b-val: #29334c; --mt-f-val: #323e5b; --mt-b-for: #27314a; --mt-f-for: #303b57; --mt-b-alp: #29334c; --mt-f-alp: #323e5b; --mt-b-pel: #2a344d; --mt-f-pel: #333f5c;
+    --mt-leaf: #3a4762; --mt-leaf2: #34405a; --mt-pine: #2d5747; --mt-pine2: #346352; --mt-water: #3a5c86; }

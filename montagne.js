@@ -21,6 +21,7 @@ const MOUNT_SIGNS = { 1: 'Le village', 25: 'Les vergers', 50: 'La lisière', 75:
 const SKY_SIGNS = { 301: ['Mer de nuages', '4 000 m'], 325: ['Les avions', '10 000 m'], 350: ['Couche d’ozone', '20 km'],
     375: ['Ballons-sondes', '35 km'], 400: ['Bord de l’espace', '100 km'] };
 let mountSig = '';
+let mountWinter = false;   // 05/12 : décembre (décor de Noël) = la montagne en hiver
 
 if (MOUNT_ON) {
     const baseDrawMapTrail = drawMapTrail;
@@ -36,7 +37,8 @@ function mountDraw() {
     if (scr.hidden || scr.classList.contains('is-esc') || !list.children.length) return;
     const sr = scr.getBoundingClientRect();
     const W = Math.round(scr.clientWidth), H = Math.round(scr.offsetHeight);
-    const sig = `${W}|${H}|${Math.round(list.getBoundingClientRect().top - sr.top)}|${state.data.unlocked}`;
+    mountWinter = document.body.classList.contains('deco-noel');
+    const sig = `${W}|${H}|${Math.round(list.getBoundingClientRect().top - sr.top)}|${state.data.unlocked}|${mountWinter}`;
     if (sig === mountSig && layer.children.length) return;
     mountSig = sig;
     layer.replaceChildren();
@@ -146,7 +148,7 @@ function mountDraw() {
     }, Y[62] ? riverX(Y[62] - 67) + 8 : 0);
     mark(163, -30, 40, 30, A => A(sv('polygon', { points: '-16,0 16,0 0,-24', fill: V('tent') }), sv('polygon', { points: '-4,0 4,0 0,-12', fill: V('trunk') }), sv('line', { x1: 0, y1: -24, x2: 0, y2: -28, stroke: V('post'), 'stroke-width': 2 })));
     mark(250, -40, 46, 40, A => A(sv('rect', { x: -16, y: -18, width: 32, height: 18, rx: 2, fill: V('stone2') }), sv('polygon', { points: '-20,-17 20,-17 0,-32', fill: V('roof') }),
-        sv('rect', { x: 8, y: -34, width: 5, height: 10, fill: V('stone2') }), sv('rect', { x: -4, y: -11, width: 8, height: 11, rx: 1, fill: V('wood') }), sv('rect', { x: -13, y: -13, width: 6, height: 5, fill: V('ice') })),
+        sv('rect', { x: 8, y: -34, width: 5, height: 10, fill: V('stone2') }), sv('rect', { x: -4, y: -11, width: 8, height: 11, rx: 1, fill: V('wood') }), sv('rect', { x: -13, y: -13, width: 6, height: 5, fill: V('ice') }), ...(mountWinter ? [sv('polygon', { points: '-15,-20 15,-20 0,-32.5', fill: V('snow') })] : [])),
         sideOf(250) === 'left' ? 86 : W - 86);
     const chamois = A => A(sv('path', { d: 'M-16 0Q-14 -10 -4 -12Q6 -14 14 -8Q17 -3 16 0Z', fill: V('stone2') }), sv('ellipse', { cx: 0, cy: -19, rx: 8, ry: 4.5, fill: V('chamois') }),
         sv('rect', { x: -6, y: -16, width: 2, height: 5, fill: V('chamois') }), sv('rect', { x: 4, y: -16, width: 2, height: 5, fill: V('chamois') }), sv('circle', { cx: 8, cy: -24, r: 3.2, fill: V('chamois') }),
@@ -211,15 +213,17 @@ function mountDraw() {
             const ws = KINDS.map(k => k[1](a)), sum = ws.reduce((s, w) => s + w, 0); if (!sum) continue;
             let q = r() * sum, i = 0; while (q > ws[i]) { q -= ws[i]; i++; }
             const K = KINDS[i], rad = K[0] * 1.25;
+            if (K[3] && (K.n || 0) >= K[3]) continue;   // 4e élément = nombre maximum
             if (yy > yRiverTop && Math.abs(x - riverX(yy)) < 14) continue;
             if (!free(x, yy, rad)) continue;
             const g = sv('g', { transform: `translate(${x} ${yy}) scale(1.25) translate(${-x} ${-yy})` });
-            K[2]((...e) => g.append(...e), x, yy, a); front.append(g); holes.push([x, yy, rad * 0.8]); p++;
+            K[2]((...e) => g.append(...e), x, yy, a); front.append(g); holes.push([x, yy, rad * 0.8]); K.n = (K.n || 0) + 1; p++;
         }
         // le village, tout en bas
         if (y0 + h >= H - 1 && Y[1]) {
             const A = (...e) => front.append(...e), yv = Y[1] + 90;
             mountHouse(A, sv, V, W - 70, yv + 20, 1, false, true); mountHouse(A, sv, V, W - 40, yv + 34, 0.9); mountHouse(A, sv, V, 40, yv + 30, 0.85); mountHouse(A, sv, V, 72, yv, 0.8);
+            if (mountWinter) { mountXmasTree(A, sv, V, W - 104, yv + 46); mountSnowman(A, sv, V, 104, yv + 40); }
         }
     }
 
@@ -245,17 +249,45 @@ function mountHouse(A, sv, V, x, y, s, wood, church) {
     if (church) {
         A(sv('rect', { x: x - 9, y: y - 16, width: 18, height: 16, fill: V('wall') }), sv('rect', { x: x - 4, y: y - 34, width: 8, height: 20, fill: V('wall') }),
             sv('polygon', { points: `${x - 6},${y - 33} ${x + 6},${y - 33} ${x},${y - 46}`, fill: V('roof') }), sv('polygon', { points: `${x - 11},${y - 15} ${x + 11},${y - 15} ${x},${y - 24}`, fill: V('roof') }));
+        if (mountWinter) A(sv('polygon', { points: `${x - 8},${y - 17} ${x + 8},${y - 17} ${x},${y - 24.5}`, fill: V('snow') }), sv('polygon', { points: `${x - 4},${y - 37} ${x + 4},${y - 37} ${x},${y - 46.5}`, fill: V('snow') }));
         return;
     }
     A(sv('rect', { x: x - 10 * s, y: y - 14 * s, width: 20 * s, height: 14 * s, rx: 2 * s, fill: V(wood ? 'wood' : 'wall') }), sv('polygon', { points: `${x - 13 * s},${y - 13 * s} ${x + 13 * s},${y - 13 * s} ${x},${y - 25 * s}`, fill: V('roof') }),
         sv('rect', { x: x - 3 * s, y: y - 8 * s, width: 6 * s, height: 8 * s, rx: 1, fill: V(wood ? 'trunk' : 'roof') }));
+    if (mountWinter) A(sv('polygon', { points: `${x - 10.5 * s},${y - 15.5 * s} ${x + 10.5 * s},${y - 15.5 * s} ${x},${y - 25.6 * s}`, fill: V('snow') }));   // toit enneigé
+}
+/** Décembre : bonhomme de neige (écharpe rouge, nez carotte). */
+function mountSnowman(A, sv, V, x, y) {
+    A(sv('circle', { cx: x, cy: y - 7, r: 7, fill: V('snow'), stroke: V('snow2'), 'stroke-width': 1 }), sv('circle', { cx: x, cy: y - 17.5, r: 5, fill: V('snow'), stroke: V('snow2'), 'stroke-width': 1 }),
+        sv('rect', { x: x - 5, y: y - 13.5, width: 10, height: 2.6, rx: 1.2, fill: V('balloon1') }), sv('rect', { x: x + 1, y: y - 13, width: 2.6, height: 6, rx: 1, fill: V('balloon1') }),
+        sv('polygon', { points: `${x + 1},${y - 18} ${x + 1},${y - 16} ${x + 6},${y - 17}`, fill: V('tent') }),
+        sv('circle', { cx: x - 1.8, cy: y - 19.2, r: 0.9, fill: V('spot') }), sv('circle', { cx: x + 1.6, cy: y - 19.4, r: 0.9, fill: V('spot') }),
+        sv('rect', { x: x - 4, y: y - 23.5, width: 8, height: 2, rx: 0.8, fill: V('spot') }), sv('rect', { x: x - 2.6, y: y - 28.5, width: 5.2, height: 5.5, rx: 0.8, fill: V('spot') }));
+}
+/** Décembre : le sapin de Noël du village (boules et étoile). */
+function mountXmasTree(A, sv, V, x, y) {
+    A(sv('rect', { x: x - 2.5, y: y - 6, width: 5, height: 8, fill: V('trunk') }));
+    [[0, 15], [1, 12], [2, 9]].forEach(([i, w]) => { const t = y - (10 + i * 10); A(sv('polygon', { points: `${x - w},${t + 12} ${x + w},${t + 12} ${x},${t - 5}`, fill: V(i % 2 ? 'pine2' : 'pine') })); });
+    [[-7, -6, 'balloon1'], [6, -10, 'balloon2'], [-3, -17, 'balloon3'], [5, -22, 'balloon1'], [-5, -27, 'balloon2'], [2, -32, 'balloon3']].forEach(([dx, dy, c]) => A(sv('circle', { cx: x + dx, cy: y + dy, r: 1.9, fill: V(c) })));
+    A(sv('polygon', { points: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 2.2 : 5; return `${(x + Math.cos(a) * rr).toFixed(1)},${(y - 41 + Math.sin(a) * rr).toFixed(1)}`; }).join(' '), fill: V('balloon2') }));
 }
 
 /** Dessins du sol : [rayon, poids selon l'altitude, dessin]. */
 function mountKinds(sv, V, r) {
     const trap = (a, p0, p1, p2, p3) => a <= p0 || a >= p3 ? 0 : a < p1 ? (a - p0) / (p1 - p0) : a <= p2 ? 1 : (p3 - a) / (p3 - p2);
-    const tree = (A, x, y, s) => A(sv('rect', { x: x - 2 * s, y: y - 6 * s, width: 4 * s, height: 10 * s, rx: s, fill: V('trunk') }), sv('circle', { cx: x, cy: y - 13 * s, r: 9 * s, fill: V(r() < 0.5 ? 'leaf' : 'leaf2') }));
-    const pine = (A, x, y, s) => { A(sv('rect', { x: x - 1.6 * s, y: y - 4 * s, width: 3.2 * s, height: 7 * s, fill: V('trunk') })); for (let i = 0; i < 3; i++) { const w = (11 - i * 3) * s, t = y - (8 + i * 8) * s; A(sv('polygon', { points: `${x - w},${t + 10 * s} ${x + w},${t + 10 * s} ${x},${t - 4 * s}`, fill: V(i % 2 ? 'pine2' : 'pine') })); } };
+    const W0 = mountWinter ? 0 : 1;   // décembre : ni fleurs, ni vaches (à l'étable), ni marmottes (elles hibernent)
+    const tree = (A, x, y, s) => {
+        A(sv('rect', { x: x - 2 * s, y: y - 6 * s, width: 4 * s, height: 10 * s, rx: s, fill: V('trunk') }), sv('circle', { cx: x, cy: y - 13 * s, r: 9 * s, fill: V(r() < 0.5 ? 'leaf' : 'leaf2') }));
+        if (mountWinter) A(sv('path', { d: `M${x - 8.6 * s} ${y - 15 * s}A${9 * s} ${9 * s} 0 0 1 ${x + 8.6 * s} ${y - 15 * s}Q${x} ${y - 11 * s} ${x - 8.6 * s} ${y - 15 * s}Z`, fill: V('snow') }));   // neige sur le houppier
+    };
+    const pine = (A, x, y, s) => {
+        A(sv('rect', { x: x - 1.6 * s, y: y - 4 * s, width: 3.2 * s, height: 7 * s, fill: V('trunk') }));
+        for (let i = 0; i < 3; i++) {
+            const w = (11 - i * 3) * s, t = y - (8 + i * 8) * s;
+            A(sv('polygon', { points: `${x - w},${t + 10 * s} ${x + w},${t + 10 * s} ${x},${t - 4 * s}`, fill: V(i % 2 ? 'pine2' : 'pine') }));
+            if (mountWinter) A(sv('polygon', { points: `${x - w * 0.5},${t + 3 * s} ${x + w * 0.5},${t + 3 * s} ${x},${t - 4.2 * s}`, fill: V('snow') }));   // neige sur les branches
+        }
+    };
     const rock = (A, x, y, s, cap) => {
         A(sv('path', { d: `M${x - 15 * s} ${y}Q${x - 13 * s} ${y - 10 * s} ${x - 5 * s} ${y - 14 * s}Q${x + 4 * s} ${y - 18 * s} ${x + 11 * s} ${y - 9 * s}Q${x + 16 * s} ${y - 4 * s} ${x + 16 * s} ${y}Z`, fill: V('stone2') }),
             sv('path', { d: `M${x - 15 * s} ${y}Q${x - 13 * s} ${y - 10 * s} ${x - 5 * s} ${y - 14 * s}Q${x - 1 * s} ${y - 15 * s} ${x + 1 * s} ${y - 12 * s}Q${x - 3 * s} ${y - 6 * s} ${x - 2 * s} ${y}Z`, fill: V('stone') }));
@@ -272,11 +304,12 @@ function mountKinds(sv, V, r) {
         [14, a => trap(a, 0, 300, 650, 850) * 0.35, (A, x, y) => mountHouse(A, sv, V, x, y, 0.8)],
         [15, a => trap(a, 850, 1150, 1950, 2250) * 1.2, (A, x, y) => pine(A, x, y, 0.85 + r() * 0.3)],
         [14, a => trap(a, 1550, 1700, 2050, 2200) * 0.35, (A, x, y) => mountHouse(A, sv, V, x, y, 0.85, true)],
-        [12, a => trap(a, 1550, 1700, 2150, 2300) * 0.6, cow],
-        [3, a => trap(a, 0, 200, 2300, 2600) * 1.3, (A, x, y, a) => A(sv('circle', { cx: x, cy: y, r: 2.6, fill: V(a < 1500 ? (r() < 0.5 ? 'fl1' : 'fl2') : (r() < 0.6 ? 'fl3' : 'fl2')) }))],
-        [15, a => trap(a, 1500, 2200, 2850, 3050) * 0.8, (A, x, y, a) => rock(A, x, y, 0.75 + r() * 0.35, a > 2650)],
-        [8, a => trap(a, 2050, 2250, 2600, 2800) * 0.45, marmot],
-        [5, a => trap(a, 2150, 2350, 2700, 2900) * 0.7, edel],
+        [12, a => trap(a, 1550, 1700, 2150, 2300) * 0.6 * W0, cow],
+        [3, a => trap(a, 0, 200, 2300, 2600) * 1.3 * W0, (A, x, y, a) => A(sv('circle', { cx: x, cy: y, r: 2.6, fill: V(a < 1500 ? (r() < 0.5 ? 'fl1' : 'fl2') : (r() < 0.6 ? 'fl3' : 'fl2')) }))],
+        [15, a => trap(a, 1500, 2200, 2850, 3050) * 0.8, (A, x, y, a) => rock(A, x, y, 0.75 + r() * 0.35, a > 2650 || mountWinter)],
+        [8, a => trap(a, 2050, 2250, 2600, 2800) * 0.45 * W0, marmot],
+        [5, a => trap(a, 2150, 2350, 2700, 2900) * 0.7 * W0, edel],
+        [13, a => trap(a, 300, 500, 2000, 2300) * 0.3 * (1 - W0), (A, x, y) => mountSnowman(A, sv, V, x, y), 6],
         [8, a => trap(a, 2350, 2550, 3100, 3300) * 0.3, cairn],
         [13, a => trap(a, 2500, 2750, 3150, 3400) * 1.1, scree],
         [18, a => trap(a, 2650, 2950, 3400, 3500) * 0.9, (A, x, y) => A(sv('ellipse', { cx: x, cy: y, rx: 16 + r() * 8, ry: 5 + r() * 2, fill: V('snow') }))],
