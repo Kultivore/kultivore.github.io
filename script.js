@@ -4004,7 +4004,9 @@ function updateNavNotifications() {
     const avNew = avOn() ? avReadyCount : (data.avatarNew ? 1 : 0);
     setNotif(profileBtn, unclaimedBadges + shinies + avNew + recapUnseen() + (accountLost() ? 1 : 0));
     setNotif($('avatarBtn'), avNew);
-    setNotif(document.querySelector('.nav-btn[data-screen="shop"]'), avOn() && data.vitrineSeen !== weekStart() ? 1 : 0);
+    // 05/12 (1.4) : pas de pastille sur la Boutique le 1er jour d'un nouveau joueur (elle attirait l'œil avant même le 1er niveau)
+    const shopFresh = V14 && (() => { const f = data.firstDay || firstActivityDay(data); return !f || f === todayKey(); })();
+    setNotif(document.querySelector('.nav-btn[data-screen="shop"]'), avOn() && !shopFresh && data.vitrineSeen !== weekStart() ? 1 : 0);
     setNotif(badgesTab, unclaimedBadges);
     setNotif(cardsTab, shinies);
     
@@ -13622,7 +13624,9 @@ let tourLastLabel = 'C’est parti !';
 
 function startTour() {
     if (!$('mapScreen').hidden && $('tour').hidden && !state.data.tourDone) {
-        tourSteps = TOUR_STEPS;
+        // 05/12 (1.4) : 3 bulles au lieu de 11 (parcours, compteurs du haut, cœurs). Le reste est expliqué au bon moment : fenêtre de
+        // départ des paires / frises / défis, bulle du 1er coffre, bulle de chaque onglet à la 1re visite.
+        tourSteps = V14 ? [TOUR_STEPS[0], TOUR_STEPS.find(st => st.text.startsWith('En haut')), TOUR_STEPS[TOUR_STEPS.length - 1]].filter(Boolean) : TOUR_STEPS;
         tourFlag = 'tourDone';
         tourLastLabel = 'C’est parti !';
         tourStep = 0;
@@ -13962,7 +13966,7 @@ function renderOnboard(animate = true) {
         body.append(big('🌱'), title, text, welcomeGiftBox());
         next.textContent = 'Découvrir le parcours';
     } else {
-        title.textContent = 'Un petit test pour te placer ?';
+        title.textContent = V14 ? 'Un petit test pour te placer ?' : 'Un petit test pour te placer ?';   // 05/12 : « ? » jamais seul sur une ligne
         text.textContent = 'Réponds à quelques questions de plus en plus difficiles : tu commenceras directement à ton niveau, sans passer par les questions trop faciles pour toi.';
         body.append(big('🧭'), title, text, welcomeGiftBox());
         next.textContent = 'Faire le test de placement';
