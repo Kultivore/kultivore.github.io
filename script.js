@@ -25,7 +25,7 @@ if (V11) document.documentElement.classList.add('v11');
 const V14 = true;
 if (V14) document.documentElement.classList.add('v14');
 // 06/12 : MISE À JOUR 1.5 : d'abord dans le bac à sable ; pour tous (site + appli 1.5) : true
-const V15 = BAC;
+const V15 = true;   // 06/12 : 1.5 EN LIGNE POUR TOUS (site + appli 1.5, versionCode 8)
 /* 05/12 (1.4) : noms des niveaux 301-400 cohérents avec l'altitude (niveau 400 = bord de l'espace, 100 km ; plus haut = un futur
    palier « étoiles ») : « Orbite basse » (au-delà de 160 km) devient « Mésosphère » (50-85 km), « Ligne de Kármán » (100 km)
    passe au dernier niveau de questions, juste sous le 400, à la place d'« Aux portes des étoiles ». */
@@ -4019,7 +4019,7 @@ function updateNavNotifications() {
     const shinies = pendingShinyCount();   // cartes à 3/3 à rendre brillantes
     const setNotif = (target, n) => n > 0 ? target.setAttribute('data-notif', n) : target.removeAttribute('data-notif');
     const avNew = avOn() ? avReadyCount : (data.avatarNew ? 1 : 0);
-    setNotif(profileBtn, unclaimedBadges + shinies + avNew + recapUnseen() + (accountLost() ? 1 : 0));
+    setNotif(profileBtn, unclaimedBadges + shinies + avNew + recapUnseen() + (accountLost() ? 1 : 0) + (saveNudgeDot() ? 1 : 0));
     setNotif($('avatarBtn'), avNew);
     // 05/12 (1.4) : pas de pastille sur la Boutique le 1er jour d'un nouveau joueur (elle attirait l'œil avant même le 1er niveau)
     const shopFresh = V14 && (() => { const f = data.firstDay || firstActivityDay(data); return !f || f === todayKey(); })();
@@ -6843,6 +6843,18 @@ function renderProfile() {
                 $('profileGrid').prepend(lost);
             }
         } else if (lost) lost.remove();
+        let sv = $('saveBanner');
+        if (noAccount()) {
+            if (!sv) {
+                sv = el('div', 'lost-banner is-save'); sv.id = 'saveBanner';
+                const t = el('p'); t.textContent = '☁️ Ta partie n’est sauvegardée que sur ce téléphone.';
+                const b = el('button', 'btn btn-green'); b.type = 'button'; b.textContent = 'Sauvegarder';
+                b.addEventListener('click', () => openAuthModal('signup'));
+                sv.append(t, b);
+                $('profileGrid').prepend(sv);
+            }
+        } else if (sv) sv.remove();
+        if (state.data.saveNudgeDot && !$('profileScreen').hidden) { delete state.data.saveNudgeDot; saveData(); updateNavNotifications(); }
     }
     const { current, next } = titleFor(data.xp);
 
@@ -9122,8 +9134,10 @@ function setEnd({ emoji, face, title, text, extra = '', stats = [], primary, pri
             c.after(b);
         });
     }
+    const saveChip = saveNudgeChip();
+    if (saveChip) { $('endExtra').append(saveChip); updateNavNotifications(); }
     if (fsLine) requestAnimationFrame(() => {
-        if (document.documentElement.scrollHeight > window.innerHeight + 2) chipLines([extra, ...missions]);
+        if (document.documentElement.scrollHeight > window.innerHeight + 2) { chipLines([extra, ...missions]); if (saveChip) $("endExtra").append(saveChip); }
     });
     $('endPrimary').textContent = primary;
     $('endPrimary').className = `btn ${primaryClass || (secondary ? 'btn-red' : 'btn-green')}`;
@@ -10394,6 +10408,32 @@ let cloudReady = false;   // la session a été lue au démarrage (avant : on ne
 function accountLost() {
     if (BAC || cloudUser || !cloudReady || !window.supabase) return false;
     try { return !!localStorage.getItem(OWNER_KEY); } catch (err) { return false; }
+}
+/* 06/12 (V15) : RAPPEL DOUX POUR LES JOUEURS SANS COMPTE (aucune fenêtre qui surgit) : bandeau bleu en haut du Profil
+   + pastille sur l'écran de fin aux bons moments (3e jour joué, niveau 10, série de 7, 1re médaille), au plus tous les 3 jours,
+   + petit rond sur l'onglet Profil ce jour-là (effacé en ouvrant le Profil). Rien pour ceux qui ont un compte. */
+function noAccount() {
+    if (!V15 || (cloudUser && !BAC) || !state.data.onboarded || accountLost()) return false;   // bac : faux compte « bac-moi » → rappel visible pour l'essayer
+    return BAC || (cloudReady && !!window.supabase);
+}
+function saveNudgeDot() { return noAccount() && state.data.saveNudgeDot === todayKey(); }
+function saveNudgeChip() {
+    const d = state.data;
+    if (!noAccount() || (d.xp || 0) < 60) return null;
+    const days = Object.keys(d.activeDays || {}).length, streak = currentStreak();
+    const medal = typeof TRAIN_MEDALS !== 'undefined' && Object.keys(d.trainMedals || {}).length > 0;
+    if (!(days >= 3 || d.done?.[10] || streak >= 7 || medal)) return null;
+    if (d.saveNudgeAt && shiftDays(d.saveNudgeAt, 3) > todayKey()) return null;   // au plus tous les 3 jours
+    d.saveNudgeAt = d.saveNudgeDot = todayKey();
+    saveData();
+    const niveaux = Object.values(d.done || {}).filter(Boolean).length;
+    const c = el('button', 'end-chip is-save');
+    c.type = 'button';
+    c.textContent = streak >= 2
+        ? `☁️ Ne perds pas ta série de ${streak} jours : sauvegarde ta partie ›`
+        : niveaux > 1 ? `☁️ Ne perds pas tes ${niveaux} niveaux : sauvegarde ta partie ›` : '☁️ Ne perds pas ta progression : sauvegarde ta partie ›';
+    c.addEventListener('click', () => openAuthModal('signup'));
+    return c;
 }
 function noteOwner() {
     if (BAC || !cloudUser) return;

@@ -6158,3 +6158,9 @@ html.v14 #friendModal .duel-back.is-top + .review-title { margin-top: 34px; }
 html.v14 .friend-head .league-avatar.is-big.fr { margin-bottom: 8px; }
 html.v14 .friend-head .league-avatar.is-big.fx-tag, html.v14 .friend-head .league-avatar.is-big.fx-laurel { margin-bottom: 14px; }
 html.v14 .friend-head .league-avatar.is-big.fx-deco { margin-bottom: 26px; }
+
+/* 06/12 (V15) : rappel doux de sauvegarde pour les joueurs SANS compte (bandeau du Profil + pastille de l'écran de fin), en bleu */
+.lost-banner.is-save { background: color-mix(in srgb, var(--blue) 12%, var(--surface)); border-color: color-mix(in srgb, var(--blue) 55%, transparent); color: var(--ink); }
+.end-chip.is-save { border: 0; font-family: inherit; cursor: pointer; background: color-mix(in srgb, var(--blue) 18%, var(--surface)); color: var(--ink); }
+:root[data-theme="dark"] .lost-banner.is-save { background: #1f3360; color: #dbe7ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lost-banner.is-save { background: #1f3360; color: #dbe7ff; } }
