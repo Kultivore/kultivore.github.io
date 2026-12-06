@@ -1,6 +1,6 @@
 {
- "min": 0,
+ "min": 6,
  "google": true,
  "googleApp": true,
- "note": "min = version minimum de l'appli Android (versionCode) ; une appli plus ancienne doit se mettre à jour (0 = jamais obligatoire). google / googleApp = false : cache le bouton « Continuer avec Google » partout / seulement dans l'appli."
+ "note": "min = version minimum de l’appli Android (versionCode) ; une appli plus ancienne doit se mettre à jour (0 = jamais obligatoire). google / googleApp = false : cache le bouton « Continuer avec Google » partout / seulement dans l’appli."
 }
