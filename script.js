@@ -14073,7 +14073,15 @@ function onboardAccountDone() {
 
 async function onboardNext() {
     if (onboard.step === 0 && onboard.loggedOut) {   // 18/11 : « Me reconnecter » (compte retrouvé = partie rechargée)
-        authDone = () => renderOnboard();
+        authDone = () => {
+            // 06/12 (1.4) : compte SANS partie (ex. Google avec une autre adresse) → plus d'écran « Tu es déconnecté » : accueil normal.
+            // Un compte avec une partie, lui, recharge le jeu (applyRemote) : state.data n'est alors plus vide.
+            if (V14 && cloudUser && isEmptyProgress(state.data)) {
+                onboard.loggedOut = false;
+                showToast('☁️ Nouveau compte : il n’a pas encore de partie. C’est parti !');
+            }
+            renderOnboard();
+        };
         openAuthModal('login');
         return;
     }
