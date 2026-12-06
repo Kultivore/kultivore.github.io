@@ -24,6 +24,8 @@ if (V11) document.documentElement.classList.add('v11');
 // bandeau « Niveaux 301-400 ») : d'abord dans le bac à sable. Règle de l'utilisateur : site et appli mis à jour EN MÊME TEMPS → pour tous : true
 const V14 = true;
 if (V14) document.documentElement.classList.add('v14');
+// 06/12 : MISE À JOUR 1.5 : d'abord dans le bac à sable ; pour tous (site + appli 1.5) : true
+const V15 = BAC;
 /* 05/12 (1.4) : noms des niveaux 301-400 cohérents avec l'altitude (niveau 400 = bord de l'espace, 100 km ; plus haut = un futur
    palier « étoiles ») : « Orbite basse » (au-delà de 160 km) devient « Mésosphère » (50-85 km), « Ligne de Kármán » (100 km)
    passe au dernier niveau de questions, juste sous le 400, à la place d'« Aux portes des étoiles ». */
@@ -135,6 +137,11 @@ let sbClient = null;                       // client Supabase (bibliothèque ven
 let cloudUser = null;                      // joueur connecté (null = pas de compte)
 let cloudPushTimer = null;
 let cloudBusy = false;
+/* 06/12 (V15) : id du compte dont la partie est CERTAINEMENT celle de l'appareil (synchronisation finie, ou sauvegarde
+   acceptée par le serveur). Avant ça, aucun score n'est envoyé aux amis : à la reconnexion, l'appareil est encore vide le
+   temps de récupérer la partie, et il envoyait « 0 XP cette semaine » ; ensuite, la remontée (> 3 000 XP) était refusée
+   pendant 1 heure par check_score_jump → le joueur restait à 0 chez ses amis. */
+let cloudSyncedFor = null;
 // 19/11 : lien « mot de passe oublié » ouvert : on s'en souvient même si le jeu se recharge juste après (partie du compte
 // rechargée sur un appareil vide) — sinon la fenêtre « Nouveau mot de passe » disparaissait et on était juste reconnecté
 try { if (/(^|[#&])type=recovery(&|$)/.test(location.hash)) sessionStorage.setItem('kultivo_recovery', '1'); } catch (err) { /* tant pis */ }
@@ -10493,6 +10500,7 @@ async function cloudPush(force = false) {
                 p_data: state.data, p_xp: state.data.xp || 0, p_epoch: RESET_EPOCH, p_updated_at: updatedAt, p_force: !!force
             });
             if (!rpcError && r && r.status === 'ok') {
+                cloudSyncedFor = cloudUser.id;
                 setCloudMeta({ dirty: false, updatedAt });
                 renderCloudCard();
                 if (Date.now() - lastScorePush > 120000) leaguePushScore();
@@ -10538,6 +10546,7 @@ async function cloudPush(force = false) {
         let { error } = await c.from('saves').upsert({ ...base, coins: state.data.coins, niveau: state.data.unlocked });
         if (error) ({ error } = await c.from('saves').upsert(base));
         if (!error) {
+            cloudSyncedFor = cloudUser.id;
             setCloudMeta({ dirty: false, updatedAt });
             renderCloudCard();
             if (Date.now() - lastScorePush > 120000) leaguePushScore();   // XP de la semaine (16/11 : au plus toutes les 2 min)
@@ -10586,14 +10595,14 @@ async function cloudSync(justLoggedIn) {
         if (!head) { await cloudPush(); return; }                       // compte tout neuf
         if (head.epoch !== RESET_EPOCH) { await cloudPush(true); return; }   // d'avant la remise à zéro : remplacée
         const remoteNewer = !meta.updatedAt || new Date(head.updated_at) > new Date(meta.updatedAt);
-        if (!remoteNewer) { if (meta.dirty) await cloudPush(); return; }   // l'appareil est à jour
+        if (!remoteNewer) { cloudSyncedFor = cloudUser.id; if (meta.dirty) await cloudPush(); return; }   // l'appareil est à jour
         const { data: remote, error: fullError } = await c.from('saves')
             .select('data, xp, updated_at').eq('user_id', cloudUser.id).maybeSingle();
         if (fullError || !remote) return;
         // Le compte a avancé ailleurs (autre appareil) ou c'est une première connexion sur cet appareil
         if (isEmptyProgress(state.data)) { applyRemote(remote); return; }
         if (!meta.dirty && !justLoggedIn) { applyRemote(remote); return; }
-        if (JSON.stringify(remote.data) === JSON.stringify(state.data)) { setCloudMeta({ dirty: false, updatedAt: remote.updated_at }); return; }
+        if (JSON.stringify(remote.data) === JSON.stringify(state.data)) { cloudSyncedFor = cloudUser.id; setCloudMeta({ dirty: false, updatedAt: remote.updated_at }); return; }
         const smallHere = isSmallProgress(state.data), smallThere = isSmallProgress(remote.data);
         if (smallHere || smallThere) {   // 17/11 : une des deux parties ne compte presque pas → on garde celle qui a le plus d'XP
             if ((remote.xp || 0) >= (state.data.xp || 0)) applyRemote(remote); else await cloudPush(true);
@@ -12450,6 +12459,7 @@ let lastScorePush = 0;
 async function leaguePushScore() {
     const c = cloudClient();
     if (!c || !cloudUser || !league?.pseudo || league.userId !== cloudUser.id) return;
+    if (V15 && cloudSyncedFor !== cloudUser.id) return;   // partie du compte pas encore récupérée : on n'envoie rien (voir cloudSyncedFor)
     lastScorePush = Date.now();
     const week = weekStart();
     const prev = shiftDays(week, -7);
