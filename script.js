@@ -10574,6 +10574,14 @@ function applyRemote(remote) {
 
 let pendingRemote = null;
 function openCloudConflict(remote) {
+    /* 06/12 (V15, demande de l'utilisateur) : PLUS de question « Quelle progression garder ? ». Un testeur, après une réinstallation
+       (la sauvegarde automatique d'Android avait remis une partie vieille de 2 jours), a choisi « Celle de cet appareil » : la bonne
+       partie du compte a été écrasée. L'XP ne fait que monter en jouant → on garde toujours la partie qui a le plus d'XP, sans demander. */
+    if (V15) {
+        if ((remote.xp || 0) >= (state.data.xp || 0)) applyRemote(remote);
+        else cloudPush(true);
+        return;
+    }
     pendingRemote = remote;
     $('conflictCloud').textContent = progressSummary(remote.data);
     $('conflictDevice').textContent = progressSummary(state.data);
