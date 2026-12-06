@@ -14,7 +14,7 @@
    Branché en enveloppant drawMapTrail (appelée après chaque dessin du parcours et au redimensionnement).
    Pour tous : MOUNT_ON = true.
    ============================================================ */
-const MOUNT_ON = BAC;
+const MOUNT_ON = true;
 const MOUNT_TOP = 3333;
 const MOUNT_SIGNS = { 1: 'Le village', 25: 'Les vergers', 50: 'La lisière', 75: 'Le torrent', 100: 'La cascade', 125: 'L’alpage', 150: 'Les chalets',
     175: 'Derniers sapins', 200: 'Les marmottes', 225: 'Le col', 250: 'Le refuge', 275: 'Le glacier' };

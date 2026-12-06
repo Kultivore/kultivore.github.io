@@ -22,7 +22,7 @@ const V11 = true;   // 24/11 : 1.1 EN LIGNE POUR TOUS (site + appli 1.1)
 if (V11) document.documentElement.classList.add('v11');
 // 02/12 : MISE À JOUR 1.4 (révisions et pastille des escales, gels en cadeau au-delà de 5, partage des récaps dans l'appli,
 // bandeau « Niveaux 301-400 ») : d'abord dans le bac à sable. Règle de l'utilisateur : site et appli mis à jour EN MÊME TEMPS → pour tous : true
-const V14 = BAC;
+const V14 = true;
 if (V14) document.documentElement.classList.add('v14');
 /* 05/12 (1.4) : noms des niveaux 301-400 cohérents avec l'altitude (niveau 400 = bord de l'espace, 100 km ; plus haut = un futur
    palier « étoiles ») : « Orbite basse » (au-delà de 160 km) devient « Mésosphère » (50-85 km), « Ligne de Kármán » (100 km)
