@@ -49,6 +49,9 @@ const V14_QFIX = {
     1144: { add: ['Fusrodah'] },                                                     // forme collée ; « fusroda » = faute
     10051: { exp: 'Apparue fin 2019 à Wuhan, en Chine. On dit aussi « la Covid-19 », forme recommandée par l’Académie française.' },
     40213: { q: 'Quelle expression italienne veut dire « oh là là ! », mot à mot « ma maman ! » ?' },  // « madre mia » = espagnol
+    // 06/12 : signalements. « space invader » était refusé : c'est la réponse exacte d'une autre question (l'artiste Invader, 20059)
+    16033: { add: ['Space Invader'] },
+    13283: { add: ['Caisse libre', 'Caisses libres', 'Self-service'] },             // « libre-service » abrégé
     // nom de famille seul (choix de l'utilisateur : toujours accepté) pour les questions que le jeu ne reconnaît pas comme « personne »
     // (« Quelle institutrice », « Quel vampire »…) : personnes réelles puis personnages
     5101: { add: ['Michel'] }, 5468: { add: ['Perón'] }, 17196: { add: ['Johnson'] }, 18207: { add: ['Pérignon'] }, 40450: { add: ['Battuta'] },
