@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#3d8bff">
+<title>Kultivore sur Android</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+         font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(#5aa0ff, #2f74e8); color: #fff;
+         text-align: center; padding: 24px; box-sizing: border-box; }
+  img { width: 96px; height: 96px; border-radius: 24px; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+  h1 { margin: 0; font-size: 1.6rem; }
+  p { margin: 0; opacity: .9; max-width: 320px; line-height: 1.4; }
+  a.btn { display: block; width: 100%; max-width: 320px; padding: 16px; border-radius: 999px; background: #fff; color: #2f74e8;
+          font-weight: 800; font-size: 1.1rem; text-decoration: none; box-shadow: 0 4px 0 rgba(0,0,0,.15); box-sizing: border-box; }
+  a.small { color: #fff; opacity: .85; font-size: .95rem; }
+</style>
+</head>
+<body>
+<img src="../icons/icon-192.png" alt="">
+<h1>Kultivore</h1>
+<p>Le quiz de culture G · 400 niveaux · gratuit</p>
+<a class="btn" id="go" href="https://play.google.com/store/apps/details?id=fr.kultivore.app">📲 Ouvrir dans le Play Store</a>
+<a class="small" id="web" href="../">Pas sur Android ? Jouer dans le navigateur</a>
+<script>
+  /* 06/12 : lien de la bio Instagram / TikTok. Le petit navigateur d'Instagram ouvre mal les liens play.google.com :
+     sur Android on passe par un lien « intent » qui ouvre l'appli Play Store (et la page web du Play Store si ça échoue).
+     iPhone / ordinateur : bouton vers le jeu dans le navigateur (le Play Store n'existe pas sur iPhone). */
+  (function () {
+    var ua = navigator.userAgent || '';
+    var web = 'https://play.google.com/store/apps/details?id=fr.kultivore.app';
+    var btn = document.getElementById('go');
+    if (/android/i.test(ua)) {
+      var intent = 'intent://details?id=fr.kultivore.app#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=' + encodeURIComponent(web) + ';end';
+      btn.href = intent;
+      setTimeout(function () { location.href = intent; }, 300);   // essai automatique ; sinon le bouton
+    } else if (/iphone|ipad|ipod/i.test(ua)) {
+      btn.textContent = '🧠 Jouer à Kultivore';
+      btn.href = '../';
+      document.getElementById('web').style.display = 'none';
+    }
+  })();
+</script>
+</body>
+</html>
