@@ -26,6 +26,8 @@ const V14 = true;
 if (V14) document.documentElement.classList.add('v14');
 // 06/12 : MISE À JOUR 1.5 : d'abord dans le bac à sable ; pour tous (site + appli 1.5) : true
 const V15 = true;   // 06/12 : 1.5 EN LIGNE POUR TOUS (site + appli 1.5, versionCode 8)
+// 09/12 : MISE À JOUR 1.6 : d'abord dans le bac à sable ; pour tous (site + appli 1.6, versionCode 9) : true
+const V16 = BAC;
 /* 05/12 (1.4) : noms des niveaux 301-400 cohérents avec l'altitude (niveau 400 = bord de l'espace, 100 km ; plus haut = un futur
    palier « étoiles ») : « Orbite basse » (au-delà de 160 km) devient « Mésosphère » (50-85 km), « Ligne de Kármán » (100 km)
    passe au dernier niveau de questions, juste sous le 400, à la place d'« Aux portes des étoiles ». */
@@ -4178,7 +4180,8 @@ function dropBonusText() {
 function earnPracticeDrop() {
     const d = state.data;
     syncDrops();
-    if (d.drops >= DROPS_MAX) return '';
+    // 09/12 (1.6) : gouttes déjà pleines → on le dit (avant : rien, le joueur ne savait pas pourquoi il ne gagnait pas de goutte)
+    if (d.drops >= DROPS_MAX) return V16 ? `💧 Gouttes déjà au maximum (${DROPS_MAX}/${DROPS_MAX})` : '';
     const today = todayKey();
     if (d.dropsDay !== today) { d.dropsDay = today; d.dropsEarned = 0; }
     if (d.dropsEarned >= DROPS_PRACTICE_DAY) return `💧 Déjà ${DROPS_PRACTICE_DAY} gouttes gagnées en t’entraînant aujourd’hui.`;
