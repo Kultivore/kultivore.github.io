@@ -6169,15 +6169,16 @@ html.v14 .friend-head .league-avatar.is-big.fx-deco { margin-bottom: 26px; }
 html.v16 .medal-bubble { color: #1f2a44; }
 .summit-skycard.is-new { box-shadow: 0 0 0 2px #ffd24a, 0 0 10px 2px rgba(255, 210, 74, 0.85); }
 /* 15/12 (V16) : livre terminé : plus de contour doré (jugé pas beau) ; couleurs d'origine du livre (tranche, barre), un reflet brillant qui passe
-   toutes les 5 s et une pastille dorée « ✓ Complet » à la place de « questions sues » (même pastille que les étagères complètes). L'étoile ✨ du coin est
+   toutes les 5 s et une pastille « ✓ Complet » DE LA COULEUR DU LIVRE à la place de « questions sues » (choix de l'utilisateur sur
+   apercu-livre-termine.html : la dorée n'allait pas avec toutes les couleurs). L'étoile ✨ du coin est
    retirée : elle se cachait derrière l'icône ou le titre et se confondait avec « ✨ maîtrisés » (remarque de l'utilisateur). */
 html.v16 .enc-book.is-full { overflow: hidden; box-shadow: inset 7px 0 0 var(--c), 0 3px 0 color-mix(in srgb, var(--c) 30%, var(--line)); }
 html.v16 .enc-book.is-full:active { box-shadow: inset 7px 0 0 var(--c); }
 html.v16 .enc-book.is-full::before { content: ""; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 40%; pointer-events: none;
     background: linear-gradient(100deg, transparent, rgba(255, 236, 150, 0.55), transparent); transform: skewX(-18deg); animation: encBookShine 5s ease-in-out infinite; }
 html.v16 .enc-book.is-full::after { content: none; }
-html.v16 .enc-book-n i.enc-book-done { display: block; width: max-content; margin-top: 1px; padding: 0 8px; border-radius: 99px; background: linear-gradient(#ffe58a, #f3b400);
-    color: #5a3d00; font-size: 0.66rem; font-weight: 900; line-height: 1.5; }
+html.v16 .enc-book-n i.enc-book-done { display: block; width: max-content; margin-top: 1px; padding: 0 8px; border-radius: 99px; background: color-mix(in srgb, var(--c) 78%, #000);
+    color: #fff; font-size: 0.66rem; font-weight: 900; line-height: 1.5; }
 @keyframes encBookShine { 0%, 62% { left: -60%; } 86%, 100% { left: 130%; } }
 @media (prefers-reduced-motion: reduce) { html.v16 .enc-book.is-full::before { display: none; } }
 html.v16 #endPrimary.is-busy { transform: translateY(4px); box-shadow: none; filter: brightness(0.95); }
