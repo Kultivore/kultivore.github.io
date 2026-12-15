@@ -28,6 +28,7 @@ if (V14) document.documentElement.classList.add('v14');
 const V15 = true;   // 06/12 : 1.5 EN LIGNE POUR TOUS (site + appli 1.5, versionCode 8)
 // 09/12 : MISE À JOUR 1.6 : d'abord dans le bac à sable ; pour tous (site + appli 1.6, versionCode 9) : true
 const V16 = BAC;
+if (V16) document.documentElement.classList.add('v16');
 /* 05/12 (1.4) : noms des niveaux 301-400 cohérents avec l'altitude (niveau 400 = bord de l'espace, 100 km ; plus haut = un futur
    palier « étoiles ») : « Orbite basse » (au-delà de 160 km) devient « Mésosphère » (50-85 km), « Ligne de Kármán » (100 km)
    passe au dernier niveau de questions, juste sous le 400, à la place d'« Aux portes des étoiles ». */
@@ -4292,12 +4293,70 @@ function mapReuse() {
     else if (!state.data.tipReviews && currentReviewsLabel()) maybeShowReviewsTip();
     skyPassCheck();
 }
+/** 15/12 : un arrêt du parcours (niveau + son nom) ; status = 'is-locked' | 'is-done' | 'is-current' | 'is-current is-optional'
+    (niveau pas fait AVANT le niveau en cours, niveaux insérés le 2026-11-03 : facultatif, même couleur, sans anneau) */
+function buildMapStop(n, info, locked, done, status) {
+    const li = el('li', `stop${info.challenge ? ' is-challenge-stop' : ''}${info.pairs ? ' is-pairs-stop' : ''}${info.order ? ' is-order-stop' : ''}`);
+    li.dataset.level = String(n);
+    li.style.setProperty('--x', info.challenge ? '0px' : `${Math.round(Math.sin(n * 1.3) * 52)}px`);
+
+    const btn = el('button', `node ${status}${info.challenge ? ' is-challenge' : ''}${info.pairs ? ' is-pairs' : ''}${info.order ? ' is-order' : ''}`);
+    btn.type = 'button';
+    btn.disabled = locked;
+    // Défis et Paires gardent leur icône dans tous les états (même verrouillés), pour les repérer de loin
+    const icon = info.challenge ? '🏆' : info.pairs ? '🔗' : info.order ? '⏳' : null;
+    if (icon) {
+        const span = el('span', 'node-icon');
+        span.textContent = icon;
+        btn.append(span);
+        const num = el('span', 'node-num');   // le numéro du niveau, en petit dans le coin (2026-10-25)
+        num.textContent = String(n);
+        btn.append(num);
+    } else {
+        btn.textContent = String(n);   // verrouillé : le numéro reste visible, le cadenas passe dans le coin
+    }
+    if (locked) {
+        const lock = el('span', 'node-lock');
+        lock.textContent = '🔒';
+        btn.append(lock);
+    }
+    if (done) {   // niveau terminé : son numéro reste lisible, la coche passe dans le coin
+        const check = el('span', 'node-check');
+        check.textContent = '✓';
+        btn.append(check);
+    }
+    btn.setAttribute('aria-label',
+        `${info.challenge ? '' : `Niveau ${n}, `}${info.name}${locked ? ', verrouillé' : done ? ', terminé' : ''}`);
+    if (!locked) btn.addEventListener('click', () => openStartModal(n));
+
+    const label = el('div', 'stop-label');
+    const title = el('span', 'stop-name');
+    title.textContent = info.name;
+    const meta = el('span', 'stop-meta');
+    meta.textContent = info.challenge
+        ? `${plural(info.count, 'question', 'questions')}, ${plural(CHALLENGE_HEARTS, 'cœur', 'cœurs')}`
+        : questionsLabel(info);
+    label.append(title, meta);
+    if (!locked && info.missed > 0) {
+        const pill = el('span', 'pill');
+        pill.textContent = `${info.missed} à revoir`;
+        label.append(pill);
+    }
+
+    li.append(btn, label);
+    return li;
+}
 function renderMap(opts = {}) {
     if (opts.reuse && !mapDirty && mapBuiltSig === mapSig() && $('mapPath').children.length) { mapReuse(); return; }
     if (skyPassPending()) mapFocusLevel = SUMMIT;   // 29/11 : la traversée des nuages part du 300
     $('placementBtn').hidden = !canTakePlacement();
     const list = $('mapPath');
-    list.replaceChildren();
+    // 15/12 (V16) : « Continuer » en fin de niveau était lent (~230 ms sur téléphone : les 400 niveaux reconstruits à chaque retour).
+    // Si le parcours est déjà là (même jour, même taille, même événement), on ne remplace que les niveaux qui ont changé.
+    const patch = V16 && !opts.full && list.children.length && mapBuiltSig.split('|').filter((x, i) => i !== 2).join('|') === mapSig().split('|').filter((x, i) => i !== 2).join('|');
+    const oldStops = patch ? new Map([...list.querySelectorAll(':scope > li.stop[data-level]')].map(li => [Number(li.dataset.level), li])) : null;
+    if (patch) list.querySelectorAll(':scope > .chest-stop, :scope > .nuages-divider').forEach(c => c.remove());   // coffres et mer de nuages : refaits (leur texte suit la progression)
+    else list.replaceChildren();
     let focusNode = null;
     mapFocusN = 0;
 
@@ -4305,64 +4364,22 @@ function renderMap(opts = {}) {
         const info = levelInfo(n);
         const locked = n > state.data.unlocked;
         const done = !!state.data.done[n];
-
-        const li = el('li', `stop${info.challenge ? ' is-challenge-stop' : ''}${info.pairs ? ' is-pairs-stop' : ''}${info.order ? ' is-order-stop' : ''}`);
-        li.dataset.level = String(n);
-        li.style.setProperty('--x', info.challenge ? '0px' : `${Math.round(Math.sin(n * 1.3) * 52)}px`);
-
-        // Niveau pas fait AVANT le niveau en cours (niveaux insérés le 2026-11-03) : facultatif, même couleur, sans anneau
         const status = locked ? 'is-locked' : done ? 'is-done' : n === state.data.unlocked ? 'is-current' : 'is-current is-optional';
-        const btn = el('button', `node ${status}${info.challenge ? ' is-challenge' : ''}${info.pairs ? ' is-pairs' : ''}${info.order ? ' is-order' : ''}`);
-        btn.type = 'button';
-        btn.disabled = locked;
-        // Défis et Paires gardent leur icône dans tous les états (même verrouillés), pour les repérer de loin
-        const icon = info.challenge ? '🏆' : info.pairs ? '🔗' : info.order ? '⏳' : null;
-        if (icon) {
-            const span = el('span', 'node-icon');
-            span.textContent = icon;
-            btn.append(span);
-            const num = el('span', 'node-num');   // le numéro du niveau, en petit dans le coin (2026-10-25)
-            num.textContent = String(n);
-            btn.append(num);
-        } else {
-            btn.textContent = String(n);   // verrouillé : le numéro reste visible, le cadenas passe dans le coin
+        const key = `${status}|${info.name}|${info.challenge ? info.count : questionsLabel(info)}|${!locked && info.missed > 0 ? info.missed : 0}`;
+        let li = oldStops && oldStops.get(n);
+        if (!li || li.dataset.k !== key) {
+            const fresh = buildMapStop(n, info, locked, done, status);
+            fresh.dataset.k = key;
+            if (li) li.replaceWith(fresh); else list.append(fresh);
+            li = fresh;
         }
-        if (locked) {
-            const lock = el('span', 'node-lock');
-            lock.textContent = '🔒';
-            btn.append(lock);
-        }
-        if (done) {   // niveau terminé : son numéro reste lisible, la coche passe dans le coin
-            const check = el('span', 'node-check');
-            check.textContent = '✓';
-            btn.append(check);
-        }
-        btn.setAttribute('aria-label',
-            `${info.challenge ? '' : `Niveau ${n}, `}${info.name}${locked ? ', verrouillé' : done ? ', terminé' : ''}`);
-        if (!locked) btn.addEventListener('click', () => openStartModal(n));
-
-        const label = el('div', 'stop-label');
-        const title = el('span', 'stop-name');
-        title.textContent = info.name;
-        const meta = el('span', 'stop-meta');
-        meta.textContent = info.challenge
-            ? `${plural(info.count, 'question', 'questions')}, ${plural(CHALLENGE_HEARTS, 'cœur', 'cœurs')}`
-            : questionsLabel(info);
-        label.append(title, meta);
-        if (!locked && info.missed > 0) {
-            const pill = el('span', 'pill');
-            pill.textContent = `${info.missed} à revoir`;
-            label.append(pill);
-        }
-
-        li.append(btn, label);
-        list.append(li);
+        const btn = li.querySelector('.node');
 
         if (!locked && (!done || n === state.data.unlocked)) mapFocusN = n;   // niveau sur lequel on revient (gardé pour mapReuse)
         if (!locked && (!done || n === state.data.unlocked) && !mapFocusLevel) focusNode = btn;
         if (mapFocusLevel && n === mapFocusLevel) focusNode = btn;   // niveau refait : on revient juste après lui
-        if (n % CHEST_EVERY === 0) list.append(chestStop(n));
-        if (NUAGES && n === SUMMIT) list.append(nuagesDivider());   // 29/11 : la mer de nuages, entre le sommet et le niveau 301
+        if (n % CHEST_EVERY === 0) li.after(chestStop(n));
+        if (NUAGES && n === SUMMIT) (n % CHEST_EVERY === 0 ? li.nextElementSibling : li).after(nuagesDivider());   // 29/11 : la mer de nuages, entre le sommet et le niveau 301
     }
     $('mapScreen').classList.toggle('has-nuages', NUAGES);
 
@@ -5995,13 +6012,16 @@ ${sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
         const owned = SKY_CARDS.filter(c => state.data.cards[c.id]).length;
         SKY_CARDS.forEach((c, i) => {
             const has = !!state.data.cards[c.id];
-            const cell = el('span', `summit-skycard${has ? ' is-has' : ''}`);
+            const fresh = has && (state.skyNewCards || []).includes(c.id);   // 15/12 : gagnée à l'instant (coffre du 400)
+            const cell = el('span', `summit-skycard${has ? ' is-has' : ''}${fresh ? ' is-new' : ''}`);
             cell.style.animationDelay = `${0.12 * i}s`;
             if (has) cell.append(emojiImg(c.icon)); else cell.textContent = '?';
             grid.append(cell);
         });
         const cap = el('small');
-        cap.textContent = owned >= SKY_CARDS.length ? `Collection céleste complète : ${owned} / ${SKY_CARDS.length} !`
+        const nNew = (state.skyNewCards || []).length;
+        cap.textContent = owned >= SKY_CARDS.length && nNew ? `${owned} / ${SKY_CARDS.length} cartes célestes ! ${nNew > 1 ? `Les ${nNew} dernières` : 'La dernière'} ${nNew > 1 ? 'sortent' : 'sort'} du coffre du sommet ✨`
+            : owned >= SKY_CARDS.length ? `Collection céleste complète : ${owned} / ${SKY_CARDS.length} !`
             : `${owned} / ${SKY_CARDS.length} cartes célestes · les dernières sont dans le coffre du sommet`;
         box.append(grid, cap);
         return box;
@@ -9311,6 +9331,17 @@ function endSession(win) {
         state.data.done[state.level] = true;
         if (summitNow) { state.data.summitDone = todayKey(); state.data.summitSeen = true; }
         if (skyTopNow) state.data.skyTopDone = todayKey();
+        // 15/12 (1.6, demande de l'utilisateur) : le coffre du niveau 400 s'ouvre TOUT SEUL avant la fête et le récap
+        // (avant : « 9 / 12 cartes célestes » partout, puis les dernières arrivaient juste après, dans le coffre)
+        if (V16 && skyTopNow && !state.data.chests[MAX_LEVEL]) {
+            const picks = skyCardPicks(MAX_LEVEL, []);
+            state.data.chests[MAX_LEVEL] = Date.now();
+            for (const c of picks) {
+                const ms = monthStat(); ms.cards++; if (['epic', 'legendary', 'master', 'event'].includes(c.rarity)) ms.bigCards++;
+                state.data.cards[c.id] = (state.data.cards[c.id] || 0) + 1;
+            }
+            state.skyNewCards = picks.map(c => c.id);
+        }
         const unlockedBefore = state.data.unlocked;
         state.data.unlocked = Math.max(state.data.unlocked, Math.min(state.level + 1, MAX_LEVEL));
         if (state.data.unlocked > unlockedBefore) kultiHop = state.data.unlocked;   // Kulti ira ouvrir ce niveau sur le parcours
@@ -14536,7 +14567,17 @@ function bindEvents() {
     $('modalSecondaryBtn').addEventListener('click', closeStartModal);
     $('endRescue').addEventListener('click', useRescueHeart);
 
-    $('endPrimary').addEventListener('click', () => state.onEndPrimary && state.onEndPrimary());
+    // 15/12 (V16) : le bouton s'enfonce TOUT DE SUITE, puis on revient au parcours à l'image suivante (avant : rien ne bougeait
+    // pendant que le parcours se redessinait, l'appui semblait long) ; un 2e appui pendant ce temps est ignoré
+    let endBusy = false;
+    $('endPrimary').addEventListener('click', () => {
+        const f = state.onEndPrimary;
+        if (!f || endBusy) return;
+        if (!V16) { f(); return; }
+        endBusy = true;
+        $('endPrimary').classList.add('is-busy');
+        requestAnimationFrame(() => setTimeout(() => { endBusy = false; $('endPrimary').classList.remove('is-busy'); f(); }, 0));
+    });
     $('endSecondary').addEventListener('click', () => state.onEndSecondary && state.onEndSecondary());
 
     $('quitBtn').addEventListener('click', () => {
