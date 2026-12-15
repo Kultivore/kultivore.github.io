@@ -41,8 +41,11 @@ function mountDraw() {
     const sig = `${W}|${H}|${Math.round(list.getBoundingClientRect().top - sr.top)}|${state.data.unlocked}|${mountWinter}`;
     if (sig === mountSig && layer.children.length) return;
     mountSig = sig;
-    layer.replaceChildren();
-    layer.style.height = H + 'px';
+    // 15/12 (V16) : le nouveau dessin est préparé À PART et remplace l'ancien d'un coup à la fin (l'ancien reste affiché pendant
+    // ce temps). Avant : effacé d'abord, ce qui forçait une remise en page de tout le parcours avant les mesures.
+    const live = layer;
+    if (V16) layer = el('div'); else layer.replaceChildren();
+    live.style.height = H + 'px';
 
     // ---- positions (coordonnées de #mapScreen) ----
     const Y = {}, X = {};
@@ -51,7 +54,7 @@ function mountDraw() {
         const b = nd.getBoundingClientRect();
         Y[li.dataset.level] = b.top - sr.top + b.height / 2; X[li.dataset.level] = b.left - sr.left + b.width / 2;
     });
-    if (!Y[1] || !Y[SUMMIT]) return;
+    if (!Y[1] || !Y[SUMMIT]) { if (V16) live.replaceChildren(); return; }
     const sea = list.querySelector('.nuages-divider');
     const sb = sea ? sea.getBoundingClientRect() : null;
     const seaTop = sb ? sb.top - sr.top : Y[SUMMIT] - 200, seaBot = sb ? sb.bottom - sr.top : Y[SUMMIT] - 120;
@@ -101,29 +104,67 @@ function mountDraw() {
     if (sb) for (const n in SKY_SIGNS) if (Y[n]) SG.push([...SKY_SIGNS[n], sideOf(n) === 'left' ? 64 : W - 64, Y[n] + 12, 112, true]);
     // 05/12 : une icône des thèmes à la hauteur d'un panneau, du même côté, est décalée au-dessus ou en dessous
     const signHit = (bx, by, hs) => SG.find(([, , sx, sy, sh]) => Math.abs(bx - sx) < 58 + hs && by > sy - sh - hs - 22 && by < sy + 2 + hs + 22);
-    document.querySelectorAll('#mapDecor .decor-badge').forEach(d => {
-        if (d.dataset.y0 == null) d.dataset.y0 = d.style.getPropertyValue('--y'); else d.style.setProperty('--y', d.dataset.y0);
-        const b = d.getBoundingClientRect(); if (!b.width) return;
+    const placeBadge = (d, b, dTop, offTop) => {
         const bx = b.left - sr.left + b.width / 2, hs = b.width / 2;
-        const dTop = d.offsetParent ? d.offsetParent.getBoundingClientRect().top - sr.top : 0;
-        let by = d.offsetTop + dTop;   // centre (top + translate -50 %), sans le flottement, repère du parcours
+        let by = offTop + dTop;   // centre (top + translate -50 %), sans le flottement, repère du parcours
         for (let k = 0; k < 4; k++) {
             const s = signHit(bx, by, hs); if (!s) break;
             const up = s[3] - s[4] - hs - 24, down = s[3] + 2 + hs + 24;
             by = Math.abs(by - up) <= Math.abs(by - down) ? up : down;
             d.style.setProperty('--y', `${Math.round(by - dTop)}px`);
         }
+    };
+    const badges = [...document.querySelectorAll('#mapDecor .decor-badge')];
+    if (V16) {
+        // 15/12 : d'abord toutes les icônes remises à leur place, PUIS toutes mesurées, puis décalées (avant : une remise en page
+        // de tout le parcours PAR icône, 480 fois). Même résultat : les icônes sont placées en absolu, indépendantes les unes des autres.
+        badges.forEach(d => { if (d.dataset.y0 == null) d.dataset.y0 = d.style.getPropertyValue('--y'); else d.style.setProperty('--y', d.dataset.y0); });
+        const meas = badges.map(d => { const b = d.getBoundingClientRect(); return b.width ? [b, d.offsetParent ? d.offsetParent.getBoundingClientRect().top - sr.top : 0, d.offsetTop] : null; });
+        badges.forEach((d, i) => { if (meas[i]) placeBadge(d, ...meas[i]); });
+    } else badges.forEach(d => {
+        if (d.dataset.y0 == null) d.dataset.y0 = d.style.getPropertyValue('--y'); else d.style.setProperty('--y', d.dataset.y0);
+        const b = d.getBoundingClientRect(); if (!b.width) return;
+        placeBadge(d, b, d.offsetParent ? d.offsetParent.getBoundingClientRect().top - sr.top : 0, d.offsetTop);
     });
     // ---- places à laisser libres : icônes des thèmes (+ panneaux, repères, dessins déjà posés) ----
+    // 15/12 (V16) : places libres rangées par tranches de 64 px de hauteur. Avant : chaque essai de dessin était comparé à TOUS
+    // les dessins déjà posés et à tous les noms de niveaux (~0,75 s sur téléphone) ; maintenant seulement à ses voisins.
+    // Exactement le même résultat (même dessin) : un voisin qui gêne est forcément dans les tranches regardées.
+    const GB = 64, hGrid = new Map(), hOdd = [], lGrid = new Map(), lOdd = [];
+    let hMax = 0;
     const holes = [];
+    holes.push = function (...hs) {
+        for (const h of hs) {
+            const [hx, hy, hr] = h;
+            if (!Number.isFinite(hx) || !Number.isFinite(hy) || !Number.isFinite(hr)) { hOdd.push(h); continue; }
+            if (hr > hMax) hMax = hr;
+            const k = Math.floor(hy / GB), a = hGrid.get(k);
+            if (a) a.push(h); else hGrid.set(k, [h]);
+        }
+        return Array.prototype.push.apply(this, hs);
+    };
     document.querySelectorAll('#mapDecor .decor-badge').forEach(d => {
         const b = d.getBoundingClientRect(); if (!b.width) return;
         holes.push([b.left - sr.left + b.width / 2, b.top - sr.top + b.height / 2 - 7, b.width / 2 + 10]);
     });
     // 05/12 : les dessins évitent aussi les noms de niveaux (texte qui déborde sur les côtés)
     const labs = [...document.querySelectorAll('#mapScreen .stop-label')].map(l => { const b = l.getBoundingClientRect(); return [b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]; }).filter(r => r[2] > r[0]);
-    const free = (x, y, rad) => Math.abs(x - W / 2) > 96 + rad * 0.4 && x > 4 && x < W - 4 && holes.every(([hx, hy, hr]) => Math.hypot(x - hx, y - hy) > hr + rad + 6)
-        && labs.every(([l, t, r, bt]) => x + rad + 6 < l || x - rad - 6 > r || y + rad + 6 < t || y - rad - 6 > bt);
+    labs.forEach(lb => {
+        const [l, t, rr, bt] = lb;
+        if (![l, t, rr, bt].every(Number.isFinite)) { lOdd.push(lb); return; }
+        for (let k = Math.floor(t / GB), k1 = Math.floor(bt / GB); k <= k1; k++) { const a = lGrid.get(k); if (a) a.push(lb); else lGrid.set(k, [lb]); }
+    });
+    const free = (x, y, rad) => {
+        if (!(Math.abs(x - W / 2) > 96 + rad * 0.4 && x > 4 && x < W - 4)) return false;
+        const okH = ([hx, hy, hr]) => Math.hypot(x - hx, y - hy) > hr + rad + 6;
+        const okL = ([l, t, rr, bt]) => x + rad + 6 < l || x - rad - 6 > rr || y + rad + 6 < t || y - rad - 6 > bt;
+        if (!V16 || !Number.isFinite(y) || !Number.isFinite(rad)) return holes.every(okH) && labs.every(okL);
+        if (!hOdd.every(okH) || !lOdd.every(okL)) return false;
+        const D = hMax + rad + 6;
+        for (let k = Math.floor((y - D) / GB), k1 = Math.floor((y + D) / GB); k <= k1; k++) { const a = hGrid.get(k); if (a && !a.every(okH)) return false; }
+        for (let k = Math.floor((y - rad - 6) / GB), k1 = Math.floor((y + rad + 6) / GB); k <= k1; k++) { const a = lGrid.get(k); if (a && !a.every(okL)) return false; }
+        return true;
+    };
     const sign = (txt, sub, x, y, h, sky) => {
         const s = el('div', sky ? 'mount-sign is-sky' : 'mount-sign'); const p = el('div', 'mount-plate');
         const sm = document.createElement('small'); sm.textContent = sub; p.append(document.createTextNode(txt), sm);
@@ -243,6 +284,7 @@ function mountDraw() {
         }
         layer.prepend(s);
     }
+    if (V16) live.replaceChildren(...layer.childNodes);   // 15/12 : le nouveau dessin remplace l'ancien d'un coup
 }
 
 function mountHouse(A, sv, V, x, y, s, wood, church) {

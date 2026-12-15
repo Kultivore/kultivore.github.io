@@ -6168,16 +6168,15 @@ html.v14 .friend-head .league-avatar.is-big.fx-deco { margin-bottom: 26px; }
    cartes célestes gagnées à l'instant (coffre du sommet ouvert tout seul) mises en valeur */
 html.v16 .medal-bubble { color: #1f2a44; }
 .summit-skycard.is-new { box-shadow: 0 0 0 2px #ffd24a, 0 0 10px 2px rgba(255, 210, 74, 0.85); }
-/* 15/12 (V16) : livre terminé : plus de contour doré (jugé pas beau) → tranche dorée, barre dorée, reflet qui passe, ✨ qui scintille */
-html.v16 .enc-book.is-full { overflow: hidden; box-shadow: inset 7px 0 0 var(--gold), 0 3px 0 color-mix(in srgb, var(--gold) 45%, var(--line));
-    border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
-html.v16 .enc-book.is-full .enc-book-bar i { background: linear-gradient(90deg, var(--gold-deep, #d99a0b), var(--gold), #fff3b0, var(--gold)); background-size: 200% 100%; animation: encGoldBar 3s linear infinite; }
+/* 15/12 (V16) : livre terminé : plus de contour doré (jugé pas beau) ; couleurs d'origine du livre (tranche, barre), seulement un reflet
+   brillant qui passe toutes les 5 s et un ✨ qui scintille en haut à gauche (choix de l'utilisateur) */
+html.v16 .enc-book.is-full { overflow: hidden; box-shadow: inset 7px 0 0 var(--c), 0 3px 0 color-mix(in srgb, var(--c) 30%, var(--line)); }
+html.v16 .enc-book.is-full:active { box-shadow: inset 7px 0 0 var(--c); }
 html.v16 .enc-book.is-full::before { content: ""; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 40%; pointer-events: none;
     background: linear-gradient(100deg, transparent, rgba(255, 236, 150, 0.55), transparent); transform: skewX(-18deg); animation: encBookShine 5s ease-in-out infinite; }
-html.v16 .enc-book.is-full::after { top: 5px; bottom: auto; right: 7px; font-size: 0.85rem; animation: encTwinkle 2.4s ease-in-out infinite; }
+html.v16 .enc-book.is-full::after { top: 3px; left: 10px; right: auto; bottom: auto; font-size: 0.8rem; animation: encTwinkle 2.4s ease-in-out infinite; }
 @keyframes encBookShine { 0%, 62% { left: -60%; } 86%, 100% { left: 130%; } }
-@keyframes encGoldBar { to { background-position: -200% 0; } }
 @keyframes encTwinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.7) rotate(15deg); opacity: 0.6; } }
-@media (prefers-reduced-motion: reduce) { html.v16 .enc-book.is-full::before, html.v16 .enc-book.is-full::after, html.v16 .enc-book.is-full .enc-book-bar i { animation: none; } html.v16 .enc-book.is-full::before { display: none; } }
+@media (prefers-reduced-motion: reduce) { html.v16 .enc-book.is-full::before, html.v16 .enc-book.is-full::after { animation: none; } html.v16 .enc-book.is-full::before { display: none; } }
 /* 15/12 (V16) : « Continuer » de fin de partie : enfoncé tout de suite pendant le retour au parcours */
 html.v16 #endPrimary.is-busy { transform: translateY(4px); box-shadow: none; filter: brightness(0.95); }
