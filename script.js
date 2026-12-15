@@ -14037,7 +14037,7 @@ function iosGuideRender(body, title, text, next, skip) {
     const step = t => { const li = el('li'); li.textContent = nbspPunct(t); steps.append(li); };
     if (onboard.ios === 'inapp') {
         title.textContent = 'Ouvre Kultivore dans Safari';
-        text.textContent = nbspPunct(`Tu es dans le navigateur ${inAppName() || 'd’une appli'} : ici, ta partie risque de ne pas être gardée.`);
+        text.textContent = nbspPunct(`Tu es dans le navigateur ${inAppName() || (onboard.iosDemo ? 'd’Instagram' : 'd’une appli')} : ici, ta partie risque de ne pas être gardée.`);
         step('Touche « Copier le lien » ci-dessous.');
         step('Ouvre Safari et colle le lien dans la barre d’adresse.');
         const url = el('p', 'ios-url');
@@ -14071,8 +14071,8 @@ function iosGuideAction(which) {
     onboard.ios = null;
     renderOnboard();   // puis l'accueil normal
 }
-function iosGuideDemo() {
-    onboard.step = 0; onboard.loggedOut = false; onboard.ios = 'inapp'; onboard.iosDemo = true;
+function iosGuideDemo(kind = 'inapp') {
+    onboard.step = 0; onboard.loggedOut = false; onboard.ios = kind; onboard.iosDemo = true;
     showScreen('onboard');
     renderOnboard();
 }
@@ -15178,8 +15178,8 @@ function initBac() {
         const noel = await askConfirm({ title: '🧪 Bac à sable', text: `🎄 Essayer Noël : choisir un faux jour de décembre (calendrier, tournée, boutique).${noelSimDay() ? ` Jour simulé : ${shortDate(noelSimDay())}.` : ''}`, yes: 'Choisir le jour', no: 'Plus d’options' });
         if (noel) { openNoelBacMenu(); return; }
         if (V16) {   // 15/12 : les écrans pour iPhone (le bac s'ouvre sur Android : on les montre à la demande)
-            const ios = await askConfirm({ title: '🧪 Bac à sable', text: '🍎 Voir les écrans pour iPhone (lien ouvert dans Instagram, puis Safari) ?', yes: 'Les voir', no: 'Plus d’options' });
-            if (ios) { iosGuideDemo(); return; }
+            const ios = await askConfirm({ title: '🧪 Bac à sable', text: '🍎 Voir l’écran que voit un joueur iPhone à son tout 1er lancement : lien ouvert depuis Instagram, ou dans Safari ?', yes: '📸 Depuis Instagram', alt: '🧭 Dans Safari', no: 'Plus d’options' });
+            if (ios) { iosGuideDemo(ios === 'alt' ? 'safari' : 'inapp'); return; }
         }
         const more = await askConfirm({ title: '🧪 Bac à sable', text: `Une copie de ta partie : tout ce que tu fais ici reste ici. Rien n’est envoyé en ligne, ton vrai jeu ne change pas. ${realLv ? `Copie : niveau ${Math.min(state.data.unlocked, MAX_LEVEL)} (vraie partie : niveau ${Math.min(realLv, MAX_LEVEL)}).` : 'Ta vraie partie n’est pas sur ce navigateur : ouvre le bac à sable dans le navigateur où tu joues.'}${(() => { const m = (document.querySelector('script[src*="script.js"]')?.getAttribute('src') || '').match(/v=(\w+)/); return m ? ` (Version ${m[1]}.)` : ''; })()}`,
             yes: '+1 000 🪙 pour tester', no: 'Plus d’options' });
