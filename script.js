@@ -14048,12 +14048,15 @@ function iosGuideRender(body, title, text, next, skip) {
         skip.hidden = false;
     } else {
         title.textContent = `Installe Kultivore sur ton ${device}`;   // « sur ton iPhone » jamais coupé
-        text.textContent = nbspPunct('Comme une vraie appli : en plein écran, et ta partie reste bien rangée.');
+        text.textContent = nbspPunct('Comme une vraie appli : en plein écran, et ta partie reste bien sauvegardée.');
         step(otherBrowser ? 'Touche le bouton Partager ⬆️ de ton navigateur.' : 'Touche le bouton Partager ⬆️ de Safari (sur les iPhone récents, il est dans le menu ⋯).');
         step('Choisis « Sur l’écran d’accueil » (fais défiler la liste si besoin).');
         step('Ouvre Kultivore depuis la nouvelle icône.');
         body.append(kultiEl('content', 'onboard-kulti kulti-blink kulti-float'), title, text, steps);
-        next.textContent = otherBrowser ? 'Continuer ici' : 'Continuer dans Safari';
+        // 15/12 : PAS de gros bouton bleu (on le toucherait sans lire, alors qu'on veut que le joueur installe l'icône) : seulement le bouton gris
+        next.hidden = true;
+        skip.textContent = otherBrowser ? 'Rester dans ce navigateur' : 'Rester dans Safari';   // court : tient sur une ligne à 360 px
+        skip.hidden = false;
     }
 }
 function iosGuideAction(which) {
@@ -14126,6 +14129,7 @@ function renderOnboard(animate = true) {
     const next = $('onboardNext');
     const skip = $('onboardSkip');
     next.disabled = false;
+    next.hidden = false;   // 15/12 : caché seulement sur l’écran « Installe Kultivore sur ton iPhone »
     skip.hidden = true;
 
     const title = el('h2', 'onboard-title');
