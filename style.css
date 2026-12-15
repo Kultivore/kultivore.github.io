@@ -6181,4 +6181,11 @@ html.v16 .enc-book-n i.enc-book-done { display: block; width: max-content; margi
     color: #fff; font-size: 0.66rem; font-weight: 900; line-height: 1.5; }
 @keyframes encBookShine { 0%, 62% { left: -60%; } 86%, 100% { left: 130%; } }
 @media (prefers-reduced-motion: reduce) { html.v16 .enc-book.is-full::before { display: none; } }
+/* 15/12 (V16) : ORDINATEUR (900 px de large et plus) : #themeBars était encore une grille de 4 colonnes (faite pour les anciennes barres des thèmes)
+   → chaque morceau de l'encyclopédie tombait dans une case de ~300 px et les livres étaient coupés (3 colonnes de ~94 px). Maintenant : une seule colonne
+   de 820 px au plus, centrée, et les livres 4 par ligne. Rien ne change sous 900 px (téléphones, petites tablettes). */
+@media (min-width: 900px) {
+    html.v16 .card-themes #themeBars { display: block; max-width: 820px; margin-inline: auto; }
+    html.v16 .card-themes #themeBars .enc-books { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 html.v16 #endPrimary.is-busy { transform: translateY(4px); box-shadow: none; filter: brightness(0.95); }
