@@ -2488,6 +2488,7 @@ function renderEncyclopedia(box) {
         kn.textContent = fmtNum(b.known);
         cnt.append(kn, document.createTextNode(` / ${fmtNum(b.total)}`), el('i'));
         cnt.lastChild.textContent = b.known > 1 ? 'questions sues' : 'question sue';   // le mot dit ce que compte le x / y (et la barre juste dessous)
+        if (V16 && b.known >= b.total) { cnt.lastChild.className = 'enc-book-done'; cnt.lastChild.textContent = '✓ Complet'; }   // 15/12 : livre terminé = pastille « ✓ Complet » comme les étagères complètes (l'étoile ✨ se cachait derrière l'icône / le titre et se confondait avec « ✨ maîtrisés »)
         const m = el('small');
         m.textContent = `✨ ${b.mastered} maîtrisé${b.mastered > 1 ? 's' : ''}`;
         const r = el('small');
