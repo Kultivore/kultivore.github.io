@@ -14012,11 +14012,77 @@ function welcomeGiftBox() {
     return box;
 }
 
+/* 15/12 (V16) : IPHONE SUR LE SITE. Un lien touché dans Instagram, TikTok, Facebook… s'ouvre DANS leur appli : ce navigateur intégré a sa
+   propre mémoire, séparée de Safari → en revenant plus tard par Safari, la partie n'y est pas (le joueur croit l'avoir perdue). L'icône
+   « Sur l'écran d'accueil » a aussi sa propre mémoire, et Safari peut effacer les données d'un site après ~7 jours sans visite (règle d'Apple).
+   Au tout 1er lancement sur iPhone / iPad, AVANT l'accueil : navigateur intégré → « Ouvre Kultivore dans Safari » (bouton « Copier le lien ») ;
+   Safari (ou Chrome…) → « Installe Kultivore sur ton iPhone » (Partager → Sur l'écran d'accueil). Rien dans l'appli Android, rien une fois
+   installé (icône), rien sur Android ni sur ordinateur. Bac à sable : menu 🧪 → « Voir les écrans pour iPhone ». */
+const IOS_DEVICE = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const INAPP_APPS = [[/Instagram/i, 'd’Instagram'], [/FBAN|FBAV|FB_IAB|FBIOS/i, 'de Facebook'], [/musical_ly|Bytedance|TikTok/i, 'de TikTok'],
+    [/Snapchat/i, 'de Snapchat'], [/LinkedInApp/i, 'de LinkedIn'], [/Pinterest/i, 'de Pinterest'], [/GSA\//, 'de l’appli Google'], [/MicroMessenger|Line\//i, 'd’une appli']];
+const inAppName = () => (INAPP_APPS.find(([re]) => re.test(navigator.userAgent)) || [])[1] || null;
+const gameAddr = () => GAME_URL.replace(/^https:\/\//, '').replace(/\/$/, '');
+function iosGuideKind() {
+    if (!V16 || IS_APP || !IOS_DEVICE) return null;
+    if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) return null;   // déjà installé (icône)
+    try { if (localStorage.getItem('kultivo_ios_guide')) return null; } catch (err) { /* mémoire indisponible : on montre l'écran */ }
+    return inAppName() ? 'inapp' : 'safari';
+}
+function iosGuideRender(body, title, text, next, skip) {
+    const ua = navigator.userAgent;
+    const otherBrowser = /CriOS|FxiOS|EdgiOS/.test(ua);   // Chrome, Firefox, Edge sur iPhone
+    const device = /iPad/.test(ua) || navigator.platform === 'MacIntel' ? 'iPad' : 'iPhone';
+    const steps = el('ol', 'ios-steps');
+    const step = t => { const li = el('li'); li.textContent = nbspPunct(t); steps.append(li); };
+    if (onboard.ios === 'inapp') {
+        title.textContent = 'Ouvre Kultivore dans Safari';
+        text.textContent = nbspPunct(`Tu es dans le navigateur ${inAppName() || 'd’une appli'} : ici, ta partie risque de ne pas être gardée.`);
+        step('Touche « Copier le lien » ci-dessous.');
+        step('Ouvre Safari et colle le lien dans la barre d’adresse.');
+        const url = el('p', 'ios-url');
+        url.textContent = gameAddr();
+        body.append(kultiEl('inquiet', 'onboard-kulti kulti-blink kulti-float'), title, text, steps, url);
+        next.textContent = '📋 Copier le lien';
+        skip.textContent = 'Jouer quand même ici';
+        skip.hidden = false;
+    } else {
+        title.textContent = `Installe Kultivore sur ton ${device}`;   // « sur ton iPhone » jamais coupé
+        text.textContent = nbspPunct('Comme une vraie appli : en plein écran, et ta partie reste bien rangée.');
+        step(otherBrowser ? 'Touche le bouton Partager ⬆️ de ton navigateur.' : 'Touche le bouton Partager ⬆️ de Safari (sur les iPhone récents, il est dans le menu ⋯).');
+        step('Choisis « Sur l’écran d’accueil » (fais défiler la liste si besoin).');
+        step('Ouvre Kultivore depuis la nouvelle icône.');
+        body.append(kultiEl('content', 'onboard-kulti kulti-blink kulti-float'), title, text, steps);
+        next.textContent = otherBrowser ? 'Continuer ici' : 'Continuer dans Safari';
+    }
+}
+function iosGuideAction(which) {
+    if (onboard.ios === 'inapp' && which === 'next') {   // « Copier le lien »
+        const ok = () => { $('onboardNext').textContent = '✓ Lien copié'; showToast('📋 Lien copié : colle-le dans Safari'); };
+        const ko = () => showToast(`Recopie l’adresse dans Safari : ${gameAddr()}`);
+        try { navigator.clipboard.writeText(GAME_URL).then(ok, ko); } catch (err) { ko(); }
+        return;
+    }
+    if (onboard.iosDemo) {   // bac à sable : navigateur intégré → Safari → retour au parcours (rien d'enregistré)
+        if (onboard.ios === 'inapp') { onboard.ios = 'safari'; renderOnboard(); return; }
+        onboard.ios = null; onboard.iosDemo = false; showScreen('map'); return;
+    }
+    try { localStorage.setItem('kultivo_ios_guide', '1'); } catch (err) { /* tant pis */ }
+    onboard.ios = null;
+    renderOnboard();   // puis l'accueil normal
+}
+function iosGuideDemo() {
+    onboard.step = 0; onboard.loggedOut = false; onboard.ios = 'inapp'; onboard.iosDemo = true;
+    showScreen('onboard');
+    renderOnboard();
+}
 function startOnboarding() {
     onboard.step = 0;
     onboard.level = null;
     // 18/11 : juste après une déconnexion, on propose d'abord de se reconnecter (au lieu de « Bienvenue » comme au 1er lancement)
     try { onboard.loggedOut = !!sessionStorage.getItem('kultivo_loggedout'); sessionStorage.removeItem('kultivo_loggedout'); } catch (err) { onboard.loggedOut = false; }
+    onboard.ios = onboard.loggedOut ? null : iosGuideKind();   // 15/12 (V16) : iPhone sur le site (écran avant l'accueil)
+    onboard.iosDemo = false;
     showScreen('onboard');
     renderOnboard();
 }
@@ -14056,7 +14122,7 @@ function renderOnboard(animate = true) {
     $('onboardDots').replaceChildren(...Array.from({ length: ONBOARD_STEPS }, (_, i) =>
         el('span', `onboard-dot${i <= step ? ' is-done' : ''}`)));
     $('onboardBack').style.visibility = step > 0 ? 'visible' : 'hidden';
-    $('onboardDots').style.visibility = step === 0 && onboard.loggedOut ? 'hidden' : '';   // 18/11 : pas d'étapes sur « Tu es déconnecté »
+    $('onboardDots').style.visibility = step === 0 && (onboard.loggedOut || onboard.ios) ? 'hidden' : '';   // 18/11 : pas d'étapes sur « Tu es déconnecté »
     const next = $('onboardNext');
     const skip = $('onboardSkip');
     next.disabled = false;
@@ -14066,7 +14132,9 @@ function renderOnboard(animate = true) {
     const text = el('p', 'onboard-text');
     const big = (emoji) => { const e = el('div', 'onboard-emoji'); e.textContent = emoji; return e; };
 
-    if (step === 0 && onboard.loggedOut) {
+    if (step === 0 && onboard.ios) {
+        iosGuideRender(body, title, text, next, skip);
+    } else if (step === 0 && onboard.loggedOut) {
         const kulti = kultiEl('content', 'onboard-kulti kulti-blink kulti-float');
         title.textContent = 'Tu es déconnecté';
         text.textContent = nbspPunct('Ta partie est bien rangée dans ton compte. Reconnecte-toi pour la retrouver, ou commence une nouvelle partie sur cet appareil.');
@@ -14165,6 +14233,7 @@ function onboardAccountDone() {
 }
 
 async function onboardNext() {
+    if (onboard.step === 0 && onboard.ios) { iosGuideAction('next'); return; }   // 15/12 (V16) : écran iPhone
     if (onboard.step === 0 && onboard.loggedOut) {   // 18/11 : « Me reconnecter » (compte retrouvé = partie rechargée)
         authDone = () => {
             // 06/12 (1.4) : compte SANS partie (ex. Google avec une autre adresse) → plus d'écran « Tu es déconnecté » : accueil normal.
@@ -14685,6 +14754,7 @@ function bindEvents() {
 
     $('onboardNext').addEventListener('click', onboardNext);
     $('onboardSkip').addEventListener('click', () => {
+        if (onboard.step === 0 && onboard.ios) { iosGuideAction('skip'); return; }   // 15/12 (V16) : « Jouer quand même ici »
         if (onboard.step === 0 && onboard.loggedOut) { onboard.loggedOut = false; renderOnboard(); return; }   // « Nouvelle partie »
         if (onboard.step === 3) {   // « Plus tard » : pas de compte, ou pas de pseudo pour l'instant
             if (cloudUser) onboard.pseudoSkipped = true;
@@ -15107,6 +15177,10 @@ function initBac() {
         // 16/11 : Noël (calendrier de l'Avent, tournée du Père Noël, rayon de la boutique) : choisir un jour de décembre
         const noel = await askConfirm({ title: '🧪 Bac à sable', text: `🎄 Essayer Noël : choisir un faux jour de décembre (calendrier, tournée, boutique).${noelSimDay() ? ` Jour simulé : ${shortDate(noelSimDay())}.` : ''}`, yes: 'Choisir le jour', no: 'Plus d’options' });
         if (noel) { openNoelBacMenu(); return; }
+        if (V16) {   // 15/12 : les écrans pour iPhone (le bac s'ouvre sur Android : on les montre à la demande)
+            const ios = await askConfirm({ title: '🧪 Bac à sable', text: '🍎 Voir les écrans pour iPhone (lien ouvert dans Instagram, puis Safari) ?', yes: 'Les voir', no: 'Plus d’options' });
+            if (ios) { iosGuideDemo(); return; }
+        }
         const more = await askConfirm({ title: '🧪 Bac à sable', text: `Une copie de ta partie : tout ce que tu fais ici reste ici. Rien n’est envoyé en ligne, ton vrai jeu ne change pas. ${realLv ? `Copie : niveau ${Math.min(state.data.unlocked, MAX_LEVEL)} (vraie partie : niveau ${Math.min(realLv, MAX_LEVEL)}).` : 'Ta vraie partie n’est pas sur ce navigateur : ouvre le bac à sable dans le navigateur où tu joues.'}${(() => { const m = (document.querySelector('script[src*="script.js"]')?.getAttribute('src') || '').match(/v=(\w+)/); return m ? ` (Version ${m[1]}.)` : ''; })()}`,
             yes: '+1 000 🪙 pour tester', no: 'Plus d’options' });
         if (more) { state.data.coins += 1000; saveData(); renderHeader(); if (!$('shopScreen').hidden) renderShop(); return; }
@@ -15345,7 +15419,7 @@ function shareKultivore() {
     // avec un pseudo : le lien d'invitation (un toucher = « Ajouter X en ami ? » dans l'appli ou sur le site)
     const text = `🧠 Je joue à Kultivore, un quiz de culture G où on tape ses réponses !\n`
         + (pseudo ? `Ajoute-moi en ami (${pseudo}) : ${inviteUrl(pseudo)}\n` : '')
-        + `Android : ${PLAY_URL}\niPhone et ordinateur : ${GAME_URL}`;
+        + `Android : ${PLAY_URL}\n${V16 ? 'iPhone' : 'iPhone et ordinateur'} : ${GAME_URL}`;   // 15/12 (V16) : l'ordinateur n'est plus mis en avant
     if (navigator.share) { navigator.share({ title: 'Kultivore', text }).catch(() => {}); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
         .then(() => showToast('📋 Message copié : colle-le à tes amis !'))
