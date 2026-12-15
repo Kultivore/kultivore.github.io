@@ -6196,3 +6196,5 @@ html.v16 .ios-steps li::before { content: counter(ios); flex: none; display: gri
     background: var(--green); color: #fff; font-size: 0.9rem; font-weight: 900; }
 html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2px dashed var(--line); border-radius: 12px; background: var(--surface);
     font-size: 1.05rem; font-weight: 900; -webkit-user-select: text; user-select: text; }
+/* 15/12 (V16) : bandeau d’événement sur téléphone : sans « jusqu’au … » (sinon coupé : « jusqu’au 27 d… ») */
+@media (max-width: 480px) { html.v16 .event-banner .eb-date { display: none; } }

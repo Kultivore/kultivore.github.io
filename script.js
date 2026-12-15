@@ -3190,7 +3190,13 @@ function updateEventBanner() {
     banner.hidden = !ev || $('mapScreen').hidden;
     if (banner.hidden) return;
     const txt = `${ev.icon} ${ev.title} · jusqu’au ${shortDate(ev.end)} · Jouer ›`;
-    if (banner.textContent !== txt) banner.textContent = txt;
+    if (banner.textContent !== txt) {
+        if (V16) {   // 15/12 : « jusqu’au … » caché sur petit écran (CSS .eb-date) : le texte était coupé (« jusqu’au 27 d… », sans « Jouer ›»)
+            const dt = el('span', 'eb-date');
+            dt.textContent = ` · jusqu’au ${shortDate(ev.end)}`;
+            banner.replaceChildren(document.createTextNode(`${ev.icon} ${ev.title}`), dt, document.createTextNode(' · Jouer ›'));
+        } else banner.textContent = txt;
+    }
     // 27/11 : placé d'après la HAUTEUR de la barre du haut, retenue (topbarHeight) : la mesurer à chaque arrivée sur le Parcours
     // obligeait le téléphone à recalculer les 300 niveaux d'un coup (blocage de ~150 ms au balayage pendant Noël).
     const top = `${Math.round(topbarHeight()) + 8}px`;
@@ -14357,7 +14363,8 @@ function countUp(node, stat) {
     const start = performance.now();
     const DURATION = 700;
     function step(now) {
-        const k = Math.min(1, (now - start) / DURATION);
+        // 15/12 (V16) : jamais sous 0 (la 1re image peut dater d’avant « start » : on voyait « -75 % » un instant)
+        const k = Math.min(1, V16 ? Math.max(0, (now - start) / DURATION) : (now - start) / DURATION);
         const eased = 1 - Math.pow(1 - k, 3);   // rapide au début, ralentit à la fin
         node.textContent = stat.format(Math.round(stat.value * eased));
         if (k < 1) requestAnimationFrame(step);
