@@ -86,11 +86,13 @@ const starIsOpen = c => starReleased(c) && (starDone(c) || starCurrent() >= c.fi
 const starTotalDone = () => starList().reduce((s, c) => s + starCount(c), 0);
 
 /* ---------- Contenu d'un niveau ---------- */
-/** n → 6 questions (2 classiques, 2 vrai / faux, 2 années), des plus faciles aux plus dures au fil de la constellation. */
+/** n → 6 questions : 5 classiques (des plus faciles aux plus dures au fil de la constellation) + 1 « spéciale »
+ *  (rébus, vrai ou faux ou devine l’année, dans l’ordre du fichier ciel.js : une par niveau). 16/12 : avant, 2 + 2 + 2. */
+const starSpecial = q => q.tf || q.year !== undefined || q.rebus;
 function starQuestionLevels(c) {
     const bank = window.STAR_BANKS[c.id] || [];
     const sortD = list => [...list].sort((a, b) => (a.d + escNoise(a.id) * 0.5) - (b.d + escNoise(b.id) * 0.5) || a.id - b.id);
-    const groups = [bank.filter(q => !q.tf && q.year === undefined), bank.filter(q => q.tf), bank.filter(q => q.year !== undefined)].map(sortD);
+    const groups = [sortD(bank.filter(q => !starSpecial(q))), bank.filter(starSpecial)];
     const qIdx = STAR_KINDS.map((k, i) => (k === 'q' ? i : -1)).filter(i => i >= 0);
     const out = {};
     qIdx.forEach((i, j) => {
@@ -676,7 +678,8 @@ function starRenderFoot(c) {
         const k = cur - c.first;
         const kind = STAR_KINDS[k];
         b.textContent = `${kind === 'challenge' ? 'Défi' : 'Niveau'} ${cur} · ${c.stars[k][0]}`;
-        sm.textContent = kind === 'q' ? '6 questions : classiques, vrai ou faux, devine l’année' : kind === 'pairs' ? '3 grilles de paires'
+        const sp = kind === 'q' ? (starQuestionLevels(c)[cur] || []).find(starSpecial) : null;   // 16/12 : la spéciale de ce niveau
+        sm.textContent = kind === 'q' ? `6 questions, dont ${!sp ? 'une surprise' : sp.rebus ? 'un rébus 🧩' : sp.tf ? 'un vrai ou faux' : 'une date à deviner'}` : kind === 'pairs' ? '3 grilles de paires'
             : kind === 'order' ? '3 frises de 5 cartes' : 'Réussis le défi pour allumer toute la constellation !';
         btn.textContent = '▶ Jouer';
         btn.addEventListener('click', () => starTap(c, cur));
