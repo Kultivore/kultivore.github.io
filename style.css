@@ -6198,3 +6198,121 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
     font-size: 1.05rem; font-weight: 900; -webkit-user-select: text; user-select: text; }
 /* 15/12 (V16) : bandeau d’événement sur téléphone : sans « jusqu’au … » (sinon coupé : « jusqu’au 27 d… ») */
 @media (max-width: 480px) { html.v16 .event-banner .eb-date { display: none; } }
+
+/* ============================================================================================================
+   15/12 : LES ÉTOILES (essai, bac à sable : etoiles.js). Carte du ciel en plein écran, une constellation par écran.
+   ============================================================================================================ */
+#starSky.star-sky { z-index: 45; padding: 0; align-items: stretch; justify-content: stretch; backdrop-filter: none; -webkit-backdrop-filter: none;
+    background: radial-gradient(ellipse 130% 75% at 50% 0%, #22307a 0%, #111a48 45%, #080c26 100%); color: #eef2ff; overflow: hidden; }
+html.is-app #starSky.star-sky { padding-top: env(safe-area-inset-top, 0px); }
+.star-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: #fff; opacity: 0.85; }
+.star-bg .tw { animation: starTw 3.2s ease-in-out infinite; }
+@keyframes starTw { 50% { opacity: 0.2; } }
+.star-milky { position: absolute; left: -30%; right: -30%; top: 36%; height: 26%; transform: rotate(-24deg); pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(165, 185, 255, 0.17), rgba(120, 140, 255, 0.05) 55%, transparent 72%); filter: blur(6px); }
+.star-wrap { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; max-width: 620px; height: 100%; margin: 0 auto;
+    padding: 8px 12px calc(12px + var(--sab, env(safe-area-inset-bottom, 0px))); }
+.star-head { display: flex; align-items: center; gap: 10px; }
+.star-back { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.1);
+    color: #fff; font: inherit; font-size: 1.3rem; font-weight: 900; line-height: 1; cursor: pointer; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+.star-back:active { transform: translateY(2px); box-shadow: none; }
+.star-h { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.star-h b { font-size: 1.1rem; font-weight: 900; }
+.star-h small { color: rgba(220, 228, 255, 0.7); font-size: 0.78rem; font-weight: 800; }
+.star-drops { flex: none; padding: 7px 12px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.1);
+    color: #fff; font: inherit; font-size: 0.9rem; font-weight: 900; cursor: pointer; }
+.star-nav { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.star-arrow { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.13); color: #fff;
+    cursor: pointer; }
+.star-arrow:disabled { opacity: 0.25; cursor: default; }
+.star-name { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: center; line-height: 1.2; }
+.star-name b { font-size: 1.15rem; font-weight: 900; }
+.star-name small { color: #ffe08a; font-size: 0.8rem; font-weight: 800; }
+.star-dots { display: flex; justify-content: center; gap: 9px; margin: 7px 0 2px; }
+.star-dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.55); background: transparent; cursor: pointer; }
+.star-dot.is-done { background: #ffd84d; border-color: #ffd84d; }
+.star-dot.is-locked { opacity: 0.45; }
+.star-dot.is-on { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3); transform: scale(1.2); }
+.star-dot.is-on:not(.is-done) { background: #fff; }
+.star-chart { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; touch-action: pan-y; }
+.star-chart.is-from-right .star-chart-in { animation: starSlideR 0.35s ease-out; }
+.star-chart.is-from-left .star-chart-in { animation: starSlideL 0.35s ease-out; }
+@keyframes starSlideR { from { opacity: 0; transform: translateX(40px); } }
+@keyframes starSlideL { from { opacity: 0; transform: translateX(-40px); } }
+.star-chart-in { position: relative; flex: none; }
+.star-svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.star-trail { fill: none; stroke: rgba(210, 222, 255, 0.55); stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; stroke-linejoin: round; }
+.star-trail.is-done { stroke: #ffd84d; stroke-opacity: 0.85; }
+.star-svg.is-lit .star-trail { opacity: 0.3; }
+.star-x { fill: #fff; animation: starTw 3.6s ease-in-out infinite; }
+.star-fig { stroke: #ffd84d; stroke-width: 2.4; stroke-linecap: round; opacity: 0.95; }
+.star-svg.is-dim .star-fig { stroke: rgba(225, 232, 255, 0.35); stroke-width: 1.6; stroke-dasharray: 3 5; }
+.star-svg.is-drawing .star-fig { stroke-dasharray: 1; stroke-dashoffset: 1; animation: starDraw 0.45s ease-out forwards; animation-delay: calc(var(--i) * 90ms); }
+@keyframes starDraw { to { stroke-dashoffset: 0; } }
+.star-svg.is-glow { filter: drop-shadow(0 0 6px rgba(255, 216, 77, 0.8)); }
+.star-node { position: absolute; z-index: 2; transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border-radius: 50%;
+    font: inherit; font-size: 0.68rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; cursor: pointer; transition: width 0.3s, height 0.3s; }
+.star-node.has-icon { font-size: 0.95rem; }
+.star-node.is-done { border: 0; background: radial-gradient(circle at 35% 30%, #fffbe0, #ffd84d 45%, #e9a113 100%); color: #4a3200;
+    box-shadow: 0 0 10px 1px rgba(255, 210, 74, 0.7), 0 0 0 2px rgba(255, 236, 160, 0.35); }
+.star-node.is-current { border: 0; background: radial-gradient(circle at 35% 30%, #fff, #dbe8ff 50%, #8fb4ff 100%); color: #0d1a4a;
+    box-shadow: 0 0 0 4px rgba(143, 180, 255, 0.35), 0 0 18px 4px rgba(190, 215, 255, 0.85); animation: starPulse 1.8s ease-in-out infinite; }
+@keyframes starPulse { 50% { box-shadow: 0 0 0 8px rgba(143, 180, 255, 0.12), 0 0 26px 8px rgba(190, 215, 255, 0.95); } }
+.star-node.is-locked { border: 1.5px solid rgba(255, 255, 255, 0.3); background: rgba(14, 22, 64, 0.88); color: rgba(225, 232, 255, 0.6); }
+.star-node.is-locked.has-icon { opacity: 0.75; }
+.star-node:disabled { cursor: default; }
+.star-node.is-lighting { animation: starLight 0.9s ease-out, starPulse 1.8s ease-in-out 0.9s infinite; }
+@keyframes starLight { 0% { transform: translate(-50%, -50%) scale(0.6); } 45% { transform: translate(-50%, -50%) scale(1.35); box-shadow: 0 0 30px 14px rgba(255, 255, 255, 0.85); } 100% { transform: translate(-50%, -50%) scale(1); } }
+.star-label { position: absolute; left: 0; top: 0; z-index: 1; white-space: nowrap; color: rgba(220, 228, 255, 0.72); font-size: 0.66rem; font-weight: 800;
+    line-height: 1.1; pointer-events: none; text-shadow: 0 1px 2px rgba(5, 8, 30, 0.95); }
+.star-label.is-done { color: #ffe08a; }
+.star-label.is-current { color: #fff; font-size: 0.72rem; }
+.kulti.star-kulti { position: absolute; z-index: 3; pointer-events: none; transition: left 0.55s cubic-bezier(0.3, 1.4, 0.5, 1), top 0.55s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.kulti.star-kulti.is-hopping { animation: starHop 0.55s ease-out; }
+@keyframes starHop { 40% { transform: translateY(-14px); } }
+.star-sign { position: absolute; z-index: 1; padding: 3px 8px 4px; border-radius: 5px; background: #ffd84d; color: #3a2a00; text-align: center; line-height: 1.1;
+    white-space: nowrap; pointer-events: none; box-shadow: 0 3px 0 #b88a10, 0 0 12px rgba(255, 216, 77, 0.3); }
+.star-sign b { display: block; font-size: 0.66rem; font-weight: 900; }
+.star-sign small { display: block; font-size: 0.74rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.star-foot { margin-top: 8px; }
+.star-foot-card { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.1);
+    border: 1.5px solid rgba(255, 255, 255, 0.16); }
+.star-foot-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+.star-foot-txt b { font-size: 0.98rem; font-weight: 900; }
+.star-foot-txt small { color: rgba(220, 228, 255, 0.8); font-size: 0.78rem; font-weight: 700; }
+.star-sky .btn.star-play { flex: none; padding: 12px 18px; font-size: 1rem; }
+.star-sky .btn.star-gold { --btn: #ffd84d; --btn-deep: #c79a12; --btn-ink: #3a2a00; padding: 12px 18px; font-size: 1rem; }
+.star-fete { position: relative; z-index: 5; display: flex; flex-direction: column; gap: 5px; padding: 14px 16px 14px;
+    border-radius: 20px; background: linear-gradient(180deg, #1d2a6e, #111a4a); border: 2px solid rgba(255, 216, 77, 0.75); box-shadow: 0 0 28px rgba(255, 216, 77, 0.35);
+    text-align: center; animation: starFeteIn 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.star-fete small { color: #ffe08a; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+.star-fete b { font-size: 1.5rem; font-weight: 900; }
+.star-fete p { margin: 0 0 6px; color: rgba(230, 236, 255, 0.88); font-size: 0.85rem; font-weight: 700; line-height: 1.35; }
+@keyframes starFeteIn { from { opacity: 0; transform: translateY(24px) scale(0.85); } }
+/* Le portail, tout en haut du parcours (au-dessus du niveau 400) */
+.star-portal { position: relative; z-index: 2; width: min(300px, 84vw); list-style: none; }
+.star-portal-btn { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding: 16px 14px 14px;
+    border: 2px solid rgba(255, 216, 77, 0.55); border-radius: 22px; background: radial-gradient(ellipse at 50% 0%, #2a3a8c, #10184a 60%, #090d2c);
+    color: #fff; font: inherit; cursor: pointer; box-shadow: 0 5px 0 #060a22, 0 0 22px rgba(120, 150, 255, 0.35); }
+.star-portal-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #060a22; }
+.star-portal-btn b { position: relative; font-size: 1.2rem; font-weight: 900; }
+.star-portal-btn small { position: relative; color: rgba(220, 228, 255, 0.82); font-size: 0.78rem; font-weight: 800; }
+.star-portal-go { position: relative; margin-top: 6px; padding: 6px 16px; border-radius: 999px; background: #ffd84d; color: #3a2a00; font-size: 0.9rem; font-weight: 900;
+    box-shadow: 0 3px 0 #b88a10; }
+.star-portal.is-locked .star-portal-go { background: rgba(255, 255, 255, 0.15); color: #fff; box-shadow: none; }
+.star-portal.has-fete .star-portal-go { animation: starGo 1.2s ease-in-out infinite; }
+@keyframes starGo { 50% { transform: scale(1.08); } }
+.star-portal-sky { position: absolute; inset: 0; pointer-events: none; }
+.star-portal-sky i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; opacity: 0.8; animation: starTw 3s ease-in-out infinite; }
+.star-portal-sky i.is-big { width: 3px; height: 3px; box-shadow: 0 0 4px #fff; }
+/* Cartes « Constellations » : ciel de nuit, la forme de la constellation en or */
+.kcard.is-const { border-color: #8d9bff; background: radial-gradient(circle at 50% 35%, #2b3c8f, #0e1540 75%); color: #eef2ff; box-shadow: 0 0 10px rgba(140, 160, 255, 0.5); }
+.kcard-v2.is-const { background: var(--surface); color: inherit; }
+.kcard-v2.is-const .kcard-top { background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 1px, transparent 1.6px) 0 0 / 13px 13px,
+    radial-gradient(ellipse at 50% 30%, #33449a, #0d1440 80%); }
+.kcard-v2.is-const .kcard-meta { color: #4a5bd6; }
+.card-theme-head.is-const { color: #5b6cff; }
+@media (prefers-reduced-motion: reduce) {
+    .star-bg .tw, .star-x, .star-node.is-current, .star-node.is-lighting, .star-portal-sky i, .star-portal.has-fete .star-portal-go, .star-chart-in { animation: none !important; }
+    .star-svg.is-drawing .star-fig { animation-duration: 0.01s; animation-delay: 0s; }
+}

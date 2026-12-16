@@ -6445,7 +6445,7 @@ function cardFaceV1(card, big = false, shiny = false) {
     }
     if (big) {
         const meta = el('div', 'kcard-meta');
-        meta.textContent = card.rarity === 'master' ? `Carte Maître · ${card.theme}` : card.theme === 'Escales' ? 'Carte d’escale'
+        meta.textContent = card.rarity === 'master' ? `Carte Maître · ${card.theme}` : card.theme === 'Escales' ? 'Carte d’escale' : card.theme === 'Constellations' ? 'Constellation'
             : `${CARD_RARITIES[card.rarity].name}${shiny ? ' · Brillante' : ''} · ${card.theme}`;
         const text = el('p', 'kcard-text');
         text.textContent = card.text;
@@ -6456,12 +6456,14 @@ function cardFaceV1(card, big = false, shiny = false) {
 // 26/10 (choix de l'utilisateur) : style moderne en grand ; en petit (collection, coffres, boutique) l'ancien, plus léger
 const cardFace = (card, big = false, shiny = false) => {
     const box = (big ? cardFaceV2 : cardFaceV1)(card, big, shiny);
-    if (card.theme === 'Céleste') box.classList.add('is-celeste');   // 29/11 : reflet céleste permanent (gagnées une seule fois : jamais brillantes)
+    if (card.theme === 'Céleste') box.classList.add('is-celeste');   // (ligne suivante) 15/12 : cartes des étoiles (essai, bac)
+    if (card.theme === 'Constellations') box.classList.add('is-const');   // 29/11 : reflet céleste permanent (gagnées une seule fois : jamais brillantes)
     return box;
 };
 
 /** Numéro de la carte dans son thème (« 5/12 »), dans l'ordre de la collection (communes… puis Maître). */
 function cardNumber(card) {
+    if (card.theme === 'Constellations' && typeof starCardNumber === 'function') return starCardNumber(card);   // 15/12 : « 1/10 » (étoiles, essai)
     const order = Object.keys(CARD_RARITIES);
     const list = (card.theme === 'Céleste' ? SKY_CARDS : CARDS).filter(c => c.theme === card.theme).sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity));
     const i = list.indexOf(card);
@@ -6488,7 +6490,7 @@ function cardFaceV2(card, big = false, shiny = false) {
         const theme = el('span', 'kcard-theme');
         theme.textContent = card.theme;
         const meta = el('span', 'kcard-meta');
-        meta.textContent = card.rarity === 'master' ? 'Carte Maître' : card.theme === 'Escales' ? 'Carte d’escale' : `${CARD_RARITIES[card.rarity].name}${shiny ? ' · Brillante' : ''}`;
+        meta.textContent = card.rarity === 'master' ? 'Carte Maître' : card.theme === 'Escales' ? 'Carte d’escale' : card.theme === 'Constellations' ? 'Constellation' : `${CARD_RARITIES[card.rarity].name}${shiny ? ' · Brillante' : ''}`;
         top.append(num, theme, meta);
         const body = el('div', 'kcard-body');
         const name = el('div', 'kcard-name');
@@ -6513,6 +6515,7 @@ function openCardView(card, onBack = null, friendShiny = false) {
     $('chestStage').replaceChildren(cardFace(card, true, onBack ? friendShiny : isShiny(card)));
     const count = onBack ? 0 : (state.data.cards[card.id] || 0);
     $('chestNote').textContent = onBack ? (friendShiny ? '✨ Carte brillante' : '')
+        : card.theme === 'Constellations' ? ''   // 15/12 : gagnée une seule fois (étoiles, essai)
         : card.theme === 'Céleste' ? ''   // 29/11 : gagnée une seule fois au-dessus des nuages (jamais brillante)
         : card.rarity === 'master' ? `🏆 Gagnée en réussissant le palier ${TRAIN_TIERS} de l’entraînement.`
         : card.theme === 'Escales' ? ''   // 17/11 : « Gagnée en terminant l'Escale… » est déjà écrit sur la carte
@@ -6630,7 +6633,7 @@ function openLockedMaster(card) {
 }
 
 /** 17/11 : cartes comptées dans « x / y » : les 180 + les cartes d'escale (pas celles des événements). */
-const countedCards = () => CARDS.concat(EVENT_CARDS.filter(c => c.theme === 'Escales'), NUAGES ? SKY_CARDS : []);   // 29/11 : + cartes célestes
+const countedCards = () => CARDS.concat(EVENT_CARDS.filter(c => c.theme === 'Escales'), NUAGES ? SKY_CARDS : [], typeof starCountedCards === 'function' ? starCountedCards() : []);   // 29/11 : + cartes célestes ; 15/12 : + constellations (essai, bac)
 /** 29/11 : rangée « ☁️ Céleste » (12 cartes, gagnées dans les coffres au-dessus des nuages). has = profil d'un ami. */
 function skyCardsSection(container, btnFn, has = null) {
     if (!NUAGES) return;
@@ -6724,6 +6727,13 @@ function renderCollection() {
     const ev = currentEvent();
     const shown = EVENT_CARDS.filter(c => c.theme !== 'Escales' && (state.data.cards[c.id] || (ev && ev.card.id === c.id)));   // 17/11 : cartes d'escale à part
     skyCardsSection(grid, card => {   // 29/11 : cartes célestes (au-dessus des nuages)
+        const btn = el('button', 'kcard-btn');
+        btn.type = 'button';
+        btn.append(cardFace(card, false, false));
+        btn.addEventListener('click', () => openCardView(card));
+        return btn;
+    });
+    if (typeof starCardsSection === 'function') starCardsSection(grid, card => {   // 15/12 : constellations (étoiles, essai dans le bac)
         const btn = el('button', 'kcard-btn');
         btn.type = 'button';
         btn.append(cardFace(card, false, false));
@@ -15142,6 +15152,7 @@ function initBac() {
     pill.textContent = '🧪';
     pill.setAttribute('aria-label', 'Bac à sable');
     pill.addEventListener('click', async () => {
+        if (V16 && typeof starBacMenu === 'function' && await starBacMenu()) return;   // 15/12 : les étoiles (essai)
         let realLv = 0;
         try { realLv = JSON.parse(localStorage.getItem('cultureG_v2') || 'null')?.unlocked || 0; } catch (e) { /* illisible */ }
         // 29/11 : menu simplifié (demande de l'utilisateur) : nuages, Noël, pièces, nouvelle copie, retour au vrai jeu
