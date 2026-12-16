@@ -4683,7 +4683,16 @@ async function playSkyPass() {
     face('fier');
     playSound('unlock');
     landOnMap();
-    await wait(4200);   // le temps de lire les 3 lignes
+    if (V16) {   // 16/12 (demande de l'utilisateur) : un bouton « Continuer » au lieu de partir tout seul après 4,2 s
+        const go = el('button', 'btn sp-go');
+        go.type = 'button';
+        go.textContent = 'Continuer';
+        go.disabled = true;   // actif après 1,3 s : pas de tap par erreur juste après les tapotements
+        ov.append(go);   // en bas de l’écran, sous Kulti (dans la bulle de texte, Kulti le cachait)
+        setTimeout(() => { go.disabled = false; ov._goReady = true; }, 1300);
+        await new Promise(res => { ov._continue = res; go.addEventListener('click', () => res(), { once: true }); });
+        playSound('tap');
+    } else await wait(4200);   // le temps de lire les 3 lignes
     ov.classList.add('is-closing');
     await wait(500);
     live = false;
@@ -15301,7 +15310,7 @@ function closePatchNotes() {
 
 function closeTopOverlay() {
     const open = id => !$(id).hidden;
-    if ($('skyPass')) return true;   // 29/11 : la traversée des nuages ne se passe pas (le retour ne fait rien)
+    if ($('skyPass')) { const sp = $('skyPass'); if (sp._goReady && sp._continue) sp._continue(); return true; }   // 29/11 : la traversée ne se passe pas ; 16/12 (V16) : une fois « Continuer » affiché, retour = Continuer
     if ($('streakAnim') && !$('streakAnim').hidden) { closeStreakAnim(); return true; }
     if ($('freezeAnim') && !$('freezeAnim').hidden && $('freezeAnim')._done) { $('freezeAnim')._done(); return true; }
     if (closeCelebrationLayer('titleAnim') || closeCelebrationLayer('freezeAnim') || closeCelebrationLayer('medalAnim')) return true;

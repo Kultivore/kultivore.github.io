@@ -6021,6 +6021,8 @@ body.acct-lost .brand::after { content: '!'; position: absolute; left: 22px; top
 .sp-win { left: 16px; right: 16px; top: max(16vh, 80px); display: flex; flex-direction: column; gap: 6px; text-align: center; opacity: 0; transform: scale(0.7); transition: opacity 0.5s 0.5s, transform 0.5s 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .sp-win b { font-size: 1.7rem; font-weight: 900; }
 .sp-win span { font-weight: 800; opacity: 0.85; }
+.sky-pass .sp-go { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(max(12vh, 64px) + var(--sab, env(safe-area-inset-bottom, 0px))); width: fit-content; min-width: 200px; margin: 0 auto; opacity: 0; transition: opacity 0.4s 1.1s; }   /* 16/12 (V16) : bouton Continuer, en bas sous Kulti (centré sans transform : .btn:active en a déjà un) */
+.sky-pass.is-out .sp-go { opacity: 1; }
 .sp-win .sp-win-note { margin: 8px auto 0; max-width: 320px; padding: 7px 14px; border-radius: 14px; background: color-mix(in srgb, var(--sp-fog2) 72%, transparent); font-size: 0.95rem; font-weight: 800; line-height: 1.35; }
 .sky-pass.is-out .sp-title, .sky-pass.is-out .sp-dots, .sky-pass.is-out .sp-hint { opacity: 0; transition-delay: 0s; }
 .sky-pass.is-out .sp-fog { opacity: 0; transition: opacity 0.9s; }
