@@ -1,12 +1,12 @@
 /* ============================================================================================================
    15/12 : LES ÉTOILES (essai, BAC À SABLE seulement : STARS_ON). Après le niveau 400 : des constellations de 10 niveaux.
-   Chaque constellation a SA « carte du ciel » : un écran, sa vraie forme, et ses 10 niveaux sont ses étoiles
-   (choix fait pour le téléphone en portrait : un chemin qui défile vers le haut étirerait les formes).
+   16/12 (choix A) : elles sont DANS le parcours, au-dessus du niveau 400 : une constellation par bloc, empilées (on continue
+   de monter), chacune avec sa vraie forme (ses 10 niveaux sont ses étoiles) et un bouton « ▶ Jouer » (étoiles petites).
    - sorties à des dates communes (« from »), sans attente forcée : ce qui est sorti reste ouvert ;
-   - 7 niveaux de questions (2 classiques + 2 « Vrai ou faux » + 2 « Devine l'année »), 1 de paires, 1 de frises, 1 défi ;
+   - 7 niveaux de questions (5 classiques + 1 spéciale : rébus, vrai ou faux ou date), 1 de paires, 1 de frises, 1 défi ;
    - la dernière étoile allumée : la forme de la constellation se dessine en or, et sa carte est gagnée.
    Questions : etoiles/ciel.js (window.STAR_BANKS). Ce fichier est chargé APRÈS montagne.js : il enveloppe escTakePending,
-   showCard, endSession, returnToMap, showScreen, renderMap et closeTopOverlay. Sauvegarde : data.stars = { done, fete }.
+   showCard, endSession, returnToMap, renderMap, drawMapTrail, updateToCurrentBtn et placeMapKulti. Sauvegarde : data.stars = { done, fete }.
    Positions des étoiles : vraies coordonnées du ciel (projection), dans une boîte de 100 × 130.
    ============================================================================================================ */
 const STARS_ON = BAC && NUAGES && typeof window.STAR_BANKS === 'object';
@@ -157,6 +157,7 @@ function starStart(c, n) {
 }
 const starName = (c, n) => c.stars[n - c.first][0];
 async function starTap(c, n) {
+    if (!starGate()) { showToast(`🔒 Termine le niveau ${MAX_LEVEL} pour monter jusqu’aux étoiles.`); return; }
     const sd = starData();
     const done = !!sd.done[n];
     const cur = starCurrent();
@@ -167,7 +168,8 @@ async function starTap(c, n) {
     const kind = STAR_KINDS[n - c.first];
     const lv = kind === 'q' ? starQuestionLevels(c) : null;
     const rv = lv ? starReviews(c, n, lv).length : 0;
-    const what = kind === 'q' ? `6 questions${rv ? ` + ${plural(rv, 'révision', 'révisions')}` : ''} · vrai ou faux, années…`
+    const sp = lv ? (lv[n] || []).find(starSpecial) : null;
+    const what = kind === 'q' ? `6 questions${rv ? ` + ${plural(rv, 'révision', 'révisions')}` : ''}${sp ? ` · dont ${sp.rebus ? 'un rébus 🧩' : sp.tf ? 'un vrai ou faux' : 'une date à deviner'}` : ''}`
         : kind === 'pairs' ? '3 grilles de paires' : kind === 'order' ? '3 frises de 5 cartes · 2 cœurs' : '10 questions de la constellation · 2 cœurs';
     syncDrops();
     const drops = state.data.drops;
@@ -216,7 +218,6 @@ endSession = function (win) {
     $('pairsView').hidden = true;
     $('orderView').hidden = true;
     $('endView').hidden = false;
-    starUi.view = c.id;
     if (!win) {
         playSound('lose');
         setEnd({
@@ -270,77 +271,23 @@ endSession = function (win) {
     checkBadges();
 };
 
-/* ---------- Retour : on revient sur la carte du ciel ---------- */
+/* ---------- Retour d'un niveau des étoiles : le parcours, ouvert sur la constellation ---------- */
 const starOrigReturn = returnToMap;
 returnToMap = function () {
     const s = state.star;
-    starOrigReturn.apply(this, arguments);
-    if (s && STARS_ON) { state.star = null; starOpen(s.c); }
-};
-const starOrigShowScreen = showScreen;
-showScreen = function (name) {
-    starOrigShowScreen(name);
-    if (name !== 'map') starClose();
-};
-const starOrigCloseTop = closeTopOverlay;
-closeTopOverlay = function () {
-    if (starOrigCloseTop()) return true;
-    const sky = $('starSky');
-    if (sky && !sky.hidden) { starClose(); return true; }
-    return false;
+    state.star = null;
+    if (s && STARS_ON) starUi.focus = s.c;   // le parcours s'ouvrira sur cette constellation (Kulti y allume l'étoile suivante)
+    return starOrigReturn.apply(this, arguments);
 };
 
-/* ---------- Le portail, tout en haut du parcours (au-dessus du niveau 400) ---------- */
-const starOrigRenderMap = renderMap;
-renderMap = function () {
-    starOrigRenderMap.apply(this, arguments);
-    try { starEnsurePortal(); } catch (err) { console.warn('[étoiles]', err); }
-};
-function starEnsurePortal() {
-    const list = $('mapPath');
-    if (!list || !STARS_ON) return;
-    let p = list.querySelector(':scope > .star-portal');
-    if (p && p === list.lastElementChild) { starFillPortal(p); return; }
-    // Ajouté en haut de la carte : ce qui est dessous descend → on compense le défilement (pas de saut)
-    const anchor = list.querySelector(':scope > .stop');
-    const before = anchor ? anchor.getBoundingClientRect().top : 0;
-    if (!p) {
-        p = el('li', 'star-portal');
-        const btn = el('button', 'star-portal-btn');
-        btn.type = 'button';
-        btn.innerHTML = '<span class="star-portal-sky" aria-hidden="true"></span><b>✨ Les étoiles</b><small></small><span class="star-portal-go"></span>';
-        const sky = btn.querySelector('.star-portal-sky');
-        for (let i = 0; i < 22; i++) {
-            const s = el('i');
-            s.style.left = `${Math.round(escNoise(i * 7 + 3) * 96) + 2}%`;
-            s.style.top = `${Math.round(escNoise(i * 11 + 5) * 90) + 4}%`;
-            s.style.animationDelay = `${(escNoise(i * 13 + 1) * 3).toFixed(2)}s`;
-            if (i % 4 === 0) s.className = 'is-big';
-            sky.append(s);
-        }
-        btn.addEventListener('click', () => {
-            if (!starGate()) { showToast(`🔒 Termine le niveau ${MAX_LEVEL} pour monter jusqu’aux étoiles.`); return; }
-            starOpen();
-        });
-        p.append(btn);
-    }
-    list.append(p);
-    starFillPortal(p);
-    if (anchor) { const d = anchor.getBoundingClientRect().top - before; if (d) window.scrollBy(0, d); }
-}
-function starFillPortal(p) {
-    const list = starList();
-    const all = list.length * 10;
-    const done = starTotalDone();
-    p.querySelector('small').textContent = !starGate() ? `Après le niveau ${MAX_LEVEL} : ${plural(list.length, 'constellation', 'constellations')} à allumer`
-        : `${done} / ${all} étoiles allumées · niveaux ${list[0]?.first || 401} à ${(list[list.length - 1]?.first || 401) + 9}`;
-    p.querySelector('.star-portal-go').textContent = starGate() ? (done ? 'Continuer ›' : 'Entrer ›') : '🔒';
-    p.classList.toggle('is-locked', !starGate());
-    p.classList.toggle('has-fete', starGate() && list.some(c => starDone(c) && !starData().fete[c.id]));
-}
-
-/* ---------- La carte du ciel ---------- */
-const starUi = { view: null, hop: null, feting: null, fetePlanned: null, drawn: null };
+/* ============================================================================================================
+   16/12 (choix A de l'utilisateur) : les constellations DANS le parcours, au-dessus du niveau 400.
+   Plus d'écran à part ni de bouton d'entrée : on continue de monter. Une « porte » (✨ Les étoiles), puis les constellations
+   empilées (la 1re juste au-dessus du 400), chacune à peu près de la hauteur de l'écran, avec sa vraie forme et son « ▶ Jouer ».
+   La barre du haut et les onglets restent là. Fond de nuit : #starNight (derrière, comme la bande du ciel des nuages).
+   Une constellation n'est redessinée que si quelque chose a changé pour elle (empreinte data-sig) : « Continuer » reste rapide.
+   ============================================================================================================ */
+const starUi = { hop: null, feting: null, drawn: null, focus: null, feteWait: 0, gate: null, blocks: {} };
 const starWait = ms => new Promise(r => setTimeout(r, ms));
 const starViews = () => [...starList(), ...STAR_CONSTS.filter(c => c.soon)];
 function starDefaultView() {
@@ -348,144 +295,254 @@ function starDefaultView() {
     const c = cur ? starOf(cur) : starList()[starList().length - 1];
     return (c || STAR_CONSTS[0]).id;
 }
-function starBuild() {
-    const ov = el('div', 'modal-overlay star-sky');
-    ov.id = 'starSky';
-    ov.hidden = true;
-    ov.setAttribute('role', 'dialog');
-    ov.setAttribute('aria-label', 'Les étoiles');
-    // Fond : petites étoiles qui scintillent (toujours les mêmes places) et une Voie lactée très douce
-    const ns = 'http://www.w3.org/2000/svg';
-    const bg = document.createElementNS(ns, 'svg');
-    bg.setAttribute('class', 'star-bg');
-    bg.setAttribute('viewBox', '0 0 100 100');
-    bg.setAttribute('preserveAspectRatio', 'none');
-    bg.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < 90; i++) {
-        const s = document.createElementNS(ns, 'circle');
-        s.setAttribute('cx', (escNoise(i * 3 + 11) * 100).toFixed(2));
-        s.setAttribute('cy', (escNoise(i * 5 + 17) * 100).toFixed(2));
-        s.setAttribute('r', (0.08 + escNoise(i * 7 + 23) * 0.16).toFixed(3));
-        if (i % 3 === 0) { s.setAttribute('class', 'tw'); s.style.animationDelay = `${(escNoise(i + 29) * 4).toFixed(2)}s`; }
-        bg.append(s);
-    }
-    const milky = el('div', 'star-milky');
-    const wrap = el('div', 'star-wrap');
-    wrap.innerHTML = `
-        <div class="star-head">
-            <button type="button" class="star-back" aria-label="Retour au parcours">←</button>
-            <div class="star-h"><b>✨ Les étoiles</b><small></small></div>
-            <button type="button" class="star-drops" aria-label="Gouttes"></button>
-        </div>
-        <div class="star-nav">
-            <button type="button" class="star-arrow is-prev" aria-label="Constellation précédente"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-            <div class="star-name"><b></b><small></small></div>
-            <button type="button" class="star-arrow is-next" aria-label="Constellation suivante"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        </div>
-        <div class="star-dots"></div>
-        <div class="star-chart" id="starChart"></div>
-        <div class="star-foot"></div>`;
-    ov.append(bg, milky, wrap);
-    document.body.append(ov);
-    wrap.querySelector('.star-back').addEventListener('click', () => starClose());
-    wrap.querySelector('.star-drops').addEventListener('click', () => openDropsModal());
-    wrap.querySelector('.is-prev').addEventListener('click', () => starNav(-1));
-    wrap.querySelector('.is-next').addEventListener('click', () => starNav(1));
-    // Balayage gauche / droite = constellation suivante / précédente
-    const chart = wrap.querySelector('.star-chart');
-    let sx = 0, sy = 0, down = false;
-    chart.addEventListener('pointerdown', e => { down = true; sx = e.clientX; sy = e.clientY; });
-    chart.addEventListener('pointerup', e => {
-        if (!down) return;
-        down = false;
-        const dx = e.clientX - sx, dy = e.clientY - sy;
-        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) starNav(dx < 0 ? 1 : -1);
-    });
-    chart.addEventListener('pointercancel', () => { down = false; });
-    let rz = 0;
-    window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!ov.hidden) starRender(); }, 150); });
-    return ov;
-}
-function starOpen(cid) {
-    if (!STARS_ON || !starGate()) return;
-    const ov = $('starSky') || starBuild();
-    const views = starViews();
-    starUi.view = cid && views.some(v => v.id === cid) ? cid : starUi.view && views.some(v => v.id === starUi.view) ? starUi.view : starDefaultView();
-    ov.hidden = false;
-    starRender();
-}
-function starClose() {
-    const ov = $('starSky');
-    if (!ov || ov.hidden) return;
-    ov.hidden = true;
-    starUi.feting = null;
-    starUi.drawn = null;
-    starUi.fetePlanned = null;
-    const p = document.querySelector('#mapPath > .star-portal');
-    if (p) starFillPortal(p);
-}
-function starNav(d) {
-    if (starUi.feting) return;
-    const views = starViews();
-    const i = views.findIndex(v => v.id === starUi.view);
-    const j = Math.max(0, Math.min(views.length - 1, i + d));
-    if (j === i) return;
-    starUi.view = views[j].id;
-    starRender(d);
-}
-function starRender(dir = 0) {
-    const ov = $('starSky');
-    if (!ov || ov.hidden) return;
-    const views = starViews();
-    const c = starById(starUi.view) || views[0];
-    const idx = views.indexOf(c);
-    const list = starList();
-    syncDrops();
-    ov.querySelector('.star-h small').textContent = list.length ? `Niveaux ${list[0].first} à ${list[list.length - 1].first + 9}` : '';
-    ov.querySelector('.star-drops').textContent = `💧 ${state.data.drops}`;
-    ov.querySelector('.is-prev').disabled = idx <= 0;
-    ov.querySelector('.is-next').disabled = idx >= views.length - 1;
-    const name = ov.querySelector('.star-name');
-    name.querySelector('b').textContent = `${c.icon} ${c.name}`;
-    name.querySelector('small').textContent = c.soon ? 'Bientôt' : !starReleased(c) ? `S’ouvre le ${starDateLabel(c.from)}`
-        : starDone(c) ? '✓ Constellation complète' : `${starCount(c)} / 10 étoiles allumées`;
-    // Points : une constellation chacun (or = complète, anneau = celle qu'on regarde)
-    const dots = ov.querySelector('.star-dots');
-    dots.replaceChildren(...views.map(v => {
-        const b = el('button', `star-dot${v === c ? ' is-on' : ''}${!v.soon && starDone(v) ? ' is-done' : ''}${v.soon || !starIsOpen(v) ? ' is-locked' : ''}`);
-        b.type = 'button';
-        b.setAttribute('aria-label', v.name);
-        b.addEventListener('click', () => { if (starUi.feting) return; const d = views.indexOf(v) - views.indexOf(starById(starUi.view)); starUi.view = v.id; starRender(Math.sign(d)); });
-        return b;
-    }));
-    const chart = $('starChart');
-    chart.classList.remove('is-from-left', 'is-from-right');
-    if (dir) { void chart.offsetWidth; chart.classList.add(dir > 0 ? 'is-from-right' : 'is-from-left'); }
-    starRenderChart(c);
-    starRenderFoot(c);
-    // Une constellation complète dont la fête n'a pas encore eu lieu : on la fait (une fois)
-    const pend = list.find(x => starDone(x) && !starData().fete[x.id]);
-    if (pend && !starUi.feting && starUi.fetePlanned !== pend.id) {
-        starUi.fetePlanned = pend.id;
-        setTimeout(() => { if (!ov.hidden) starFete(pend); }, 500);
-    }
-}
 const starDateLabel = day => new Date(`${day}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+const starBlock = id => starUi.blocks[id] && starUi.blocks[id].isConnected ? starUi.blocks[id] : null;
 
-function starRenderChart(c) {
+/** Ce qui cache le haut de la page : la barre du haut, le bandeau d'un événement et l'interrupteur « Parcours | Escales »
+ *  (collés en haut). Leur place VOULUE (style.top) + leur hauteur : la mesure à l'écran est fausse pendant l'arrivée sur la page. */
+function starTopCover() {
+    let top = topbarHeight();
+    const eb = $('eventBanner');
+    if (eb && !eb.hidden) top = Math.max(top, (parseFloat(eb.style.top) || 0) + eb.offsetHeight);
+    const sw = $('escSwitch');
+    if (sw && !sw.hidden && sw.offsetParent !== null) top = Math.max(top, (parseFloat(sw.style.top) || top) + sw.offsetHeight);
+    return top + 4;
+}
+/** Hauteur des onglets du bas (téléphone) : 0 sur grand écran (onglets en haut). */
+function starNavH() {
+    const nav = document.querySelector('nav.nav');
+    if (!nav) return 0;
+    const r = nav.getBoundingClientRect();
+    return r.height && r.top > innerHeight / 2 ? Math.max(0, innerHeight - r.top) : 0;
+}
+/** Place visible pour une constellation, entre la barre du haut et les onglets du bas. Hauteur STABLE (clientHeight ne bouge
+ *  pas quand la barre d'adresse de Chrome se cache en défilant) et arrondie : pas de dessin refait pour quelques pixels. */
+function starAvail() {
+    const h = document.documentElement.clientHeight || innerHeight;
+    return Math.max(300, Math.round((h - starTopCover() - starNavH()) / 20) * 20);
+}
+
+/** Texte sous le nom de la constellation. */
+function starStatus(c) {
+    if (c.soon) return 'Bientôt';
+    if (!starReleased(c)) return `🔒 S’ouvre le ${starDateLabel(c.from)}`;
+    if (starDone(c)) return '✓ Constellation complète';
+    return `${starCount(c)} / 10 étoiles allumées · niveaux ${c.first} à ${c.first + 9}`;
+}
+/** Empreinte : tout ce qui change le dessin d'une constellation. Même empreinte = rien à refaire. */
+function starBlockSig(c, w, avail) {
+    const sd = starData();
+    const bits = c.soon ? '' : Array.from({ length: 10 }, (_, i) => (sd.done[c.first + i] ? 1 : 0)).join('');
+    return [w, avail, starGate() ? 1 : 0, c.soon ? 's' : starReleased(c) ? 'r' : 'l', !c.soon && starIsOpen(c) ? 'o' : '', bits,
+        starGate() ? starCurrent() : 0, sd.fete[c.id] ? 'f' : '', c.card && state.data.cards[c.card.id] ? 'k' : '',
+        starUi.feting === c.id ? `F${starUi.drawn === c.id ? 'd' : ''}` : '', kultiPending() ? '!' : ''].join('|');
+}
+
+/** Ajoute (ou remet) la porte et les constellations tout en haut du parcours, et redessine celles qui ont changé.
+ *  La vue ne bouge pas : ce qui est au milieu de l'écran reste à sa place (la page grandit au-dessus). */
+function starEnsureZone() {
+    const list = $('mapPath');
+    if (!STARS_ON || !list || !list.querySelector(':scope > .stop')) return;
+    const scr = $('mapScreen');
+    const visible = !scr.hidden && !scr.classList.contains('is-esc');
+    let anchor = null, before = 0;
+    if (visible) {   // repère : l'élément du parcours au milieu de l'écran
+        const hit = document.elementsFromPoint(innerWidth / 2, innerHeight / 2).find(e => e.closest('#mapPath > li'));
+        anchor = hit ? hit.closest('#mapPath > li') : list.querySelector(':scope > .stop');
+        before = anchor.getBoundingClientRect().top;
+    }
+    let gate = starUi.gate;
+    if (!gate) {
+        gate = starUi.gate = el('li', 'star-gate');
+        gate.innerHTML = '<b>✨ Les étoiles</b><small></small>';
+    }
+    const views = starViews();
+    const blocks = views.map(c => {
+        let li = starUi.blocks[c.id];
+        if (!li) {
+            li = starUi.blocks[c.id] = el('li', 'star-block');
+            li.dataset.c = c.id;
+            li.innerHTML = '<div class="star-block-head"><b></b><small></small></div><div class="star-chart"></div><div class="star-foot"></div>';
+        }
+        return li;
+    });
+    const want = [gate, ...blocks];   // liste à l'envers : la dernière est tout en haut
+    const tail = [...list.children].slice(-want.length);
+    if (!want.every((x, i) => tail[i] === x)) list.append(...want);
+    starFillGate(gate);
+    const w = visible ? Math.round(list.clientWidth) : 0;
+    if (w) {
+        const avail = starAvail();
+        views.forEach((c, i) => {
+            const sig = starBlockSig(c, w, avail);
+            if (blocks[i].dataset.sig === sig) return;
+            starRenderBlock(blocks[i], c);
+            blocks[i].dataset.sig = sig;
+        });
+    }
+    if (anchor && anchor.isConnected) {
+        const d = anchor.getBoundingClientRect().top - before;
+        if (Math.abs(d) > 0.5) window.scrollBy(0, d);
+    }
+}
+function starFillGate(gate) {
+    const list = starList();
+    gate.querySelector('small').textContent = starGate() ? `${starTotalDone()} / ${list.length * 10} étoiles allumées`
+        : `🔒 Termine le niveau ${MAX_LEVEL} pour y monter`;
+    gate.classList.toggle('is-locked', !starGate());
+}
+function starRenderBlock(li, c) {
+    const head = li.querySelector('.star-block-head');
+    head.querySelector('b').textContent = `${c.icon} ${c.name}`;
+    head.querySelector('small').textContent = starStatus(c);
+    li.classList.toggle('is-done', !c.soon && starDone(c));
+    li.classList.toggle('is-locked', c.soon || !starGate() || !starIsOpen(c));
+    starRenderFoot(c, li);
+    starRenderChart(c, li);
+}
+
+/** Fait défiler pour montrer toute la constellation entre la barre du haut et les onglets (sinon : son bas, avec « ▶ Jouer »). */
+function starScrollToBlock(li, smooth) {
+    if (!li || !li.isConnected) return;
+    const r = li.getBoundingClientRect();
+    const top = starTopCover(), bottom = innerHeight - starNavH();
+    const room = bottom - top;
+    const y = r.height <= room ? r.top - top - (room - r.height) / 2 : r.bottom - bottom + 6;
+    if (Math.abs(y) > 2) window.scrollBy({ top: y, behavior: smooth ? 'smooth' : 'auto' });
+}
+/** Après le dessin du parcours : comme pour le niveau en cours, on arrive sur la constellation en cours (sauf si un niveau
+ *  précis du parcours devait être montré : niveau refait, traversée des nuages…). */
+function starFocusAfterMap(wanted) {
+    const id = starUi.focus;
+    starUi.focus = null;
+    const scr = $('mapScreen');
+    if (!STARS_ON || !starGate() || wanted || skyPassPending() || scr.hidden || scr.classList.contains('is-esc')) return;
+    starScrollToBlock(starBlock(id || starDefaultView()));
+    starFeteCheck();
+}
+
+const starOrigRenderMap = renderMap;
+renderMap = function () {
+    const wanted = mapFocusLevel;   // un niveau précis à montrer : on ne monte pas aux étoiles
+    const out = starOrigRenderMap.apply(this, arguments);
+    try { starEnsureZone(); starFocusAfterMap(wanted); } catch (err) { console.warn('[étoiles]', err); }
+    return out;
+};
+/* Pointillés du parcours (et montagne) : la zone des étoiles est mise en place AVANT (les mesures en tiennent compte),
+   puis le fond de nuit est posé. */
+const starOrigTrail = drawMapTrail;
+drawMapTrail = function () {
+    if (STARS_ON) try { starEnsureZone(); } catch (err) { console.warn('[étoiles]', err); }
+    const out = starOrigTrail.apply(this, arguments);
+    if (STARS_ON) try { starNightLayer(); } catch (err) { console.warn('[étoiles]', err); }
+    return out;
+};
+/** Le ciel de nuit derrière la zone des étoiles : du haut de la page jusqu'un peu sous la porte, où il se fond dans le ciel. */
+function starNightLayer() {
+    const scr = $('mapScreen'), gate = starUi.gate;
+    if (!gate || !gate.isConnected || scr.hidden || scr.classList.contains('is-esc')) return;
+    const sr = scr.getBoundingClientRect(), g = gate.getBoundingClientRect();
+    const bottom = Math.round(g.top - sr.top + g.height / 2 + 170);
+    let night = $('starNight');
+    if (!night) {
+        night = el('div', 'star-night');
+        night.id = 'starNight';
+        night.setAttribute('aria-hidden', 'true');
+        scr.prepend(night);
+    }
+    const ml = $('mountLayer');   // par-dessus la montagne, sous le parcours
+    if (ml && (night.compareDocumentPosition(ml) & Node.DOCUMENT_POSITION_FOLLOWING)) ml.after(night);
+    const W = Math.round(scr.clientWidth);
+    const key = `${W}|${bottom}`;
+    if (night.dataset.k !== key) {
+        night.dataset.k = key;
+        night.style.height = `${bottom}px`;
+        night.replaceChildren(starDots(W, Math.max(0, bottom - 120)));
+    }
+    // Les icônes à anecdotes des côtés s'arrêtent où commencent les étoiles (elles cacheraient des étoiles des bords)
+    document.querySelectorAll('#mapDecor .decor-badge').forEach(b => b.classList.toggle('is-starzone', b.offsetTop < bottom - 130));
+}
+/** Petites étoiles fixes (pas d'animation : le défilement reste fluide), toujours aux mêmes places. */
+function starDots(W, H) {
     const ns = 'http://www.w3.org/2000/svg';
-    const box = $('starChart');
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'star-night-dots');
+    svg.setAttribute('width', W);
+    svg.setAttribute('height', H);
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const n = Math.min(900, Math.round(W * H / 2600));
+    for (let i = 0; i < n; i++) {
+        const s = document.createElementNS(ns, 'circle');
+        s.setAttribute('cx', (escNoise(i * 3 + 11) * W).toFixed(1));
+        s.setAttribute('cy', (escNoise(i * 5 + 17) * H).toFixed(1));
+        const big = escNoise(i * 7 + 23);
+        s.setAttribute('r', (0.45 + big * big * 1.1).toFixed(2));
+        s.setAttribute('opacity', (0.35 + escNoise(i * 11 + 5) * 0.6).toFixed(2));
+        svg.append(s);
+    }
+    return svg;
+}
+
+/* « 📍 Mon niveau » : au-dessus du 400, il montre l'étoile en cours. Le bouton d'origine cherche un niveau « en cours » du
+   parcours (il n'y en a plus une fois le 400 fini) : on corrige après lui. */
+function starUpdateToCurrent() {
+    if (!STARS_ON || !starGate() || $('mapScreen').hidden) return;
+    const btn = $('toCurrentBtn');
+    if (starUi.feting) { btn.hidden = true; return; }   // pendant la fête : il cacherait « Récupérer ma carte »
+    const cur = document.querySelector('#mapPath .star-node.is-current');
+    if (!cur) return;
+    const r = cur.getBoundingClientRect();
+    const above = r.bottom < starTopCover(), below = r.top > innerHeight - starNavH() - 30;
+    btn.hidden = !(above || below);
+    btn.textContent = above ? '⬆ Mon niveau' : '⬇ Mon niveau';
+}
+if (STARS_ON) {
+    const starOrigToCurrent = updateToCurrentBtn;
+    updateToCurrentBtn = function () { starOrigToCurrent.apply(this, arguments); starUpdateToCurrent(); };
+    window.addEventListener('scroll', starUpdateToCurrent, { passive: true });   // après celui d'origine
+    document.addEventListener('click', e => {   // avant celui d'origine (phase de capture)
+        if (!e.target.closest || !e.target.closest('#toCurrentBtn') || !starGate()) return;
+        const cur = document.querySelector('#mapPath .star-node.is-current');
+        if (!cur) return;
+        e.stopPropagation();
+        starScrollToBlock(cur.closest('.star-block'), true);
+        setTimeout(starUpdateToCurrent, 800);   // à la fin du défilement « doux »
+    }, true);
+    // Kulti du parcours : une fois le 400 fini, c'est Kulti en astronaute, dans les étoiles, qui l'accompagne
+    const starOrigPlaceKulti = placeMapKulti;
+    placeMapKulti = function () {
+        const out = starOrigPlaceKulti.apply(this, arguments);
+        if (starGate()) {
+            document.querySelectorAll('#mapPath .map-kulti').forEach(k => k.remove());
+            document.querySelectorAll('#mapPath .stop.has-kulti-right').forEach(s => s.classList.remove('has-kulti-right'));
+        }
+        return out;
+    };
+    let starRz = 0;
+    window.addEventListener('resize', () => {
+        clearTimeout(starRz);
+        starRz = setTimeout(() => { if (!$('mapScreen').hidden) requestAnimationFrame(drawMapTrail); }, 200);
+    });
+}
+
+/* ---------- Le dessin d'une constellation (dans son bloc du parcours) ---------- */
+function starRenderChart(c, li) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const box = li.querySelector('.star-chart');
     box.replaceChildren();
-    const W0 = box.clientWidth, H0 = box.clientHeight;
-    const s = Math.max(1.4, Math.min(W0 / 100, H0 / 130));
+    const W0 = box.clientWidth;
+    const room = starAvail() - li.querySelector('.star-block-head').offsetHeight - li.querySelector('.star-foot').offsetHeight - 34;
+    const s = Math.max(2.4, Math.min(5, W0 / 100, room / 130));
     const W = 100 * s, H = 130 * s;
+    box.style.height = `${Math.round(H)}px`;
     const inn = el('div', 'star-chart-in');
     inn.style.width = `${W}px`;
     inn.style.height = `${H}px`;
     box.append(inn);
     const sd = starData();
-    const cur = starCurrent();
-    const open = !c.soon && starIsOpen(c);
+    const gate = starGate();
+    const cur = gate ? starCurrent() : 0;
+    const open = !c.soon && gate && starIsOpen(c);
     const complete = !c.soon && starDone(c);
     const feting = starUi.feting === c.id;
     const drawn = feting && starUi.drawn === c.id;   // fête : forme déjà dessinée (carte affichée en bas)
@@ -559,7 +616,8 @@ function starRenderChart(c) {
         nodes.push({ x: pos[nm][0], y: pos[nm][1], r: size / 2, el: b, n, nm, cur: isCur });
     });
 
-    // Kulti (casque d'astronaute) à côté de l'étoile en cours ; tout fini : à côté de la dernière étoile
+    // Kulti (casque d'astronaute) à côté de l'étoile en cours ; tout fini : à côté de la dernière étoile.
+    // Il remplace Kulti du parcours : même pastille « ! » du défi de Kulti, mêmes petites phrases quand on le touche.
     const obstacles = nodes.map(o => ({ x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2, node: o }));
     let kRect = null;
     const kNode = open ? (nodes.find(o => o.cur) || (!cur && c === starList()[starList().length - 1] ? nodes[nodes.length - 1] : null)) : null;
@@ -571,7 +629,24 @@ function starRenderChart(c) {
         const cands = [[kNode.r + 3, -kw * 0.72], [-kNode.r - 3 - kw, -kw * 0.72], [-kw / 2, -kNode.r - kw - 2], [-kw / 2, kNode.r + 2]]
             .map(([dx, dy]) => ({ x: kNode.x + dx, y: kNode.y + dy, w: kw, h: kw }));
         kRect = cands.reduce((a, b) => (hit(b) < hit(a) ? b : a));
-        kulti = kultiEl(starDone(c) ? 'fier' : 'content', 'star-kulti', false, 'astro');
+        kulti = el('button', 'star-kulti');
+        kulti.type = 'button';
+        kulti.setAttribute('aria-label', 'Kulti, la mascotte');
+        kulti.append(kultiEl(starDone(c) ? 'fier' : 'content', '', false, 'astro'));
+        if (kultiPending()) {
+            const bd = el('span', 'map-kulti-badge');
+            bd.textContent = '!';
+            kulti.append(bd);
+        }
+        kulti.addEventListener('click', e => {
+            e.stopPropagation();
+            if (kultiPending()) { openKultiDefi(); return; }
+            const now = Date.now();
+            kultiTaps = now - kultiTapAt < 1500 ? kultiTaps + 1 : 1;
+            kultiTapAt = now;
+            if (SECRET_ON && kultiTaps >= 10) { kultiTaps = 0; kultiTickled(kulti); return; }
+            kultiSay(kulti);
+        });
         kulti.style.width = kulti.style.height = `${kw}px`;
         let start = kRect;
         if (hop) {   // il part de l'étoile qu'on vient d'allumer
@@ -581,17 +656,28 @@ function starRenderChart(c) {
         kulti.style.left = `${start.x}px`;
         kulti.style.top = `${start.y}px`;
         inn.append(kulti);
-        obstacles.push(kRect);
+        obstacles.push({ x: kRect.x, y: kRect.y - 9, w: kRect.w + 9, h: kRect.h + 9 });   // avec la pastille « ! » du coin
     }
 
-    // Panneau de distance (comme ceux de la montagne), dans le coin le plus libre
+    // Panneau de distance et noms des étoiles : tout est ajouté d'un coup, puis mesuré d'un coup (une seule mise en page)
+    let sign = null;
     if (c.sign) {
-        const sign = el('div', 'star-sign');
+        sign = el('div', 'star-sign');
         sign.innerHTML = '<b></b><small></small>';
         sign.querySelector('b').textContent = `${c.sign[0]} ${c.sign[1]}`;
         sign.querySelector('small').textContent = c.sign[2];
         inn.append(sign);
-        const sw = sign.offsetWidth, sh = sign.offsetHeight;
+    }
+    const labels = nodes.map(o => {
+        const t = el('span', `star-label${o.el.classList.contains('is-done') ? ' is-done' : ''}${o.cur ? ' is-current' : ''}`);
+        t.textContent = o.nm;
+        inn.append(t);
+        return { o, t };
+    });
+    const sw = sign ? sign.offsetWidth : 0, sh = sign ? sign.offsetHeight : 0;
+    labels.forEach(l => { l.w = l.t.offsetWidth; l.h = l.t.offsetHeight; });
+    // Panneau (comme ceux de la montagne), dans le coin le plus libre
+    if (sign) {
         const corners = [[4, 4], [W - sw - 4, 4], [4, H - sh - 4], [W - sw - 4, H - sh - 4]].map(([x, y]) => ({ x, y, w: sw, h: sh }));
         const score = r => obstacles.reduce((k, o) => k + (r.x < o.x + o.w + 6 && o.x < r.x + r.w + 6 && r.y < o.y + o.h + 6 && o.y < r.y + r.h + 6 ? 10 : 0), 0)
             + samples.reduce((k, [x, y]) => k + (x > r.x - 2 && x < r.x + r.w + 2 && y > r.y - 2 && y < r.y + r.h + 2 ? 1 : 0), 0);
@@ -600,14 +686,7 @@ function starRenderChart(c) {
         sign.style.top = `${best.y}px`;
         obstacles.push(best);
     }
-
     // Noms des étoiles : placés là où ils ne touchent ni une étoile, ni un nom, ni le chemin
-    const labels = nodes.map(o => {
-        const t = el('span', `star-label${o.el.classList.contains('is-done') ? ' is-done' : ''}${o.cur ? ' is-current' : ''}`);
-        t.textContent = o.nm;
-        inn.append(t);
-        return { o, t, w: t.offsetWidth, h: t.offsetHeight };
-    });
     const placed = [];
     const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     labels.forEach(({ o, t, w, h }) => {
@@ -641,12 +720,13 @@ function starRenderChart(c) {
                 target.el.classList.remove('is-locked');
                 target.el.classList.add('is-current', 'is-lighting');
                 playSound('unlock');
+                starUpdateToCurrent();
             }, 380);
         }, 420);
     }
 }
-function starRenderFoot(c) {
-    const foot = $('starSky').querySelector('.star-foot');
+function starRenderFoot(c, li) {
+    const foot = li.querySelector('.star-foot');
     if (starUi.feting === c.id && foot.querySelector('.star-fete')) return;   // la fête est affichée à la place
     foot.replaceChildren();
     const card = el('div', 'star-foot-card');
@@ -664,7 +744,10 @@ function starRenderFoot(c) {
     } else if (!starReleased(c)) {
         b.textContent = `🔒 S’ouvre le ${starDateLabel(c.from)}`;
         sm.textContent = nbspPunct(c.myth);
-    } else if (!starIsOpen(c)) {
+    } else if (!starGate() && c === starList()[0]) {
+        b.textContent = `🔒 Après le niveau ${MAX_LEVEL}`;
+        sm.textContent = nbspPunct(c.myth);
+    } else if (!starGate() || !starIsOpen(c)) {
         const prev = starList()[starList().indexOf(c) - 1];
         b.textContent = '🔒 Pas encore';
         sm.textContent = `Allume d’abord toutes les étoiles ${prev ? prev.of : 'de la constellation d’avant'}.`;
@@ -689,19 +772,36 @@ function starRenderFoot(c) {
 }
 
 /* ---------- La fête : toutes les étoiles allumées → la forme se dessine en or, puis la carte ---------- */
+/** Une constellation complète dont la fête n'a pas eu lieu : on la fait (une fois), quand rien d'autre n'est ouvert. */
+function starFeteCheck(tries = 0) {
+    clearTimeout(starUi.feteWait);
+    if (!STARS_ON || starUi.feting || !starGate()) return;
+    const c = starList().find(x => starDone(x) && !starData().fete[x.id]);
+    if (!c) return;
+    if (skyPassBusy() || !starBlock(c.id)) {   // parcours caché, leçon, fenêtre, fête… : on attend
+        if (tries < 200) starUi.feteWait = setTimeout(() => starFeteCheck(tries + 1), 600);
+        return;
+    }
+    starUi.feteWait = setTimeout(() => {
+        if (skyPassBusy() || !starBlock(c.id)) { starFeteCheck(tries + 1); return; }
+        starFete(c);
+    }, 500);
+}
 async function starFete(c) {
     if (starUi.feting || !STARS_ON) return;
-    const ov = $('starSky');
-    if (!ov || ov.hidden) return;
+    const li = starBlock(c.id);
+    if (!li) return;
     starUi.feting = c.id;
-    starUi.view = c.id;
-    starRender();
+    starUi.drawn = null;
+    $('toCurrentBtn').hidden = true;
+    starRenderBlock(li, c);
+    li.dataset.sig = starBlockSig(c, Math.round($('mapPath').clientWidth), starAvail());
+    starScrollToBlock(li, true);
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (state.data.sound) try { c.lines.forEach((l, i) => synthTone(784 * Math.pow(2, (i % 8) / 12), 0.05 + i * 0.09, 0.45, 'sine', 0.045)); } catch (err) { /* pas de son */ }
     await starWait(reduce ? 200 : 600 + c.lines.length * 90);
-    if (starUi.feting !== c.id || ov.hidden) return;
-    const chart = $('starChart');
-    chart.querySelector('.star-svg')?.classList.add('is-glow');
+    if (starUi.feting !== c.id || !li.isConnected) { starUi.feting = null; return; }
+    li.querySelector('.star-svg')?.classList.add('is-glow');
     starUi.drawn = c.id;
     const ban = el('div', 'star-fete');
     const idx = STAR_CONSTS.indexOf(c) + 1;
@@ -719,13 +819,16 @@ async function starFete(c) {
         saveData();
         starUi.feting = null;
         starUi.drawn = null;
-        starRender();
+        starEnsureZone();
+        updateToCurrentBtn();
         if (!owned) openCardBoxes([{ fixed: [c.card] }], `✨ Carte de la constellation !`);
         const next = starList()[starList().indexOf(c) + 1];
-        if (next) setTimeout(() => showToast(`${next.icon} ${next.opened} : va voir à droite ›`), owned ? 300 : 2600);
+        if (next) setTimeout(() => showToast(`${next.icon} ${next.opened} : juste au-dessus ⬆️`), owned ? 300 : 2600);
     });
-    $('starSky').querySelector('.star-foot').replaceChildren(ban);
-    starRenderChart(c);   // la carte du bas est plus haute : la constellation est redessinée à la place qui reste
+    li.querySelector('.star-foot').replaceChildren(ban);
+    starRenderChart(c, li);   // la carte du bas est plus haute : la constellation est redessinée à la place qui reste
+    li.dataset.sig = starBlockSig(c, Math.round($('mapPath').clientWidth), starAvail());
+    starScrollToBlock(li, true);
     playSound('win');
     launchConfetti(['#ffd84d', '#fff3b0', '#9fc2ff', '#ffffff', '#c9b5ff']);
 }
@@ -779,16 +882,15 @@ async function starBacMenu() {
     const top = starGate();
     const r = await askConfirm({
         title: '🧪 Bac à sable',
-        text: top ? `✨ Ouvrir LES ÉTOILES : ${plural(starList().length, 'constellation', 'constellations')} à allumer (essai) ?`
+        text: top ? `✨ Aller aux ÉTOILES : ${plural(starList().length, 'constellation', 'constellations')} à allumer, tout en haut du parcours (essai) ?`
             : `✨ Essayer LES ÉTOILES (essai) : ${plural(starList().length, 'constellation', 'constellations')} après le niveau ${MAX_LEVEL}. Dans la copie, les ${MAX_LEVEL} premiers niveaux sont comptés comme faits.`,
-        yes: top ? 'Ouvrir' : 'Y aller', alt: any ? '↺ Recommencer les étoiles' : '', no: 'Plus d’options'
+        yes: 'Y aller', alt: any ? '↺ Recommencer les étoiles' : '', no: 'Plus d’options'
     });
     if (!r) return false;
     const d = state.data;
     if (r === 'alt') {
         d.stars = { done: {}, fete: {} };
         STAR_CARDS.forEach(card => { delete d.cards[card.id]; });
-        starUi.view = null;
     }
     if (!top) {
         for (let n = 1; n <= MAX_LEVEL; n++) { d.done[n] = d.done[n] || todayKey(); if (n % CHEST_EVERY === 0) d.chests[n] = d.chests[n] || Date.now(); }
@@ -800,10 +902,9 @@ async function starBacMenu() {
         d.skyTopDone = d.skyTopDone || todayKey();
     }
     saveData();
-    mapFocusLevel = MAX_LEVEL;
+    starUi.focus = starDefaultView();
     showScreen('map');
     renderMap({ full: true });
     renderHeader();
-    starOpen();
     return true;
 }

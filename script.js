@@ -6298,7 +6298,7 @@ function drawMapTrail() {
     const base = list.getBoundingClientRect();
     if (!base.height) return;
     const pts = [];
-    [...list.children].filter(li => !li.classList.contains('nuages-divider')).forEach(li => {
+    [...list.children].filter(li => !li.classList.contains('nuages-divider') && !li.classList.contains('star-block') && !li.classList.contains('star-gate')).forEach(li => {   // 16/12 : pas de pointillés dans les étoiles
         const node = li.querySelector('.node');
         const box = (node || li).getBoundingClientRect();
         const outer = li.getBoundingClientRect();
