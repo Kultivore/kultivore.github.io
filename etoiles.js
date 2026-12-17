@@ -183,7 +183,9 @@ function starReviews(c, n, lv) {
 function starPairGrids() {
     const near = f => f.pairs.filter(p => Math.abs(p[2] - STAR_T) <= 1.2).length;
     const fams = [];
-    for (const f of shuffle(PAIR_FAMILIES.filter(f => near(f) >= PAIRS_PER_GRID))) {
+    // 17/12 : d'abord les familles réservées aux étoiles (etoiles/ciel.js), les autres seulement s'il en manque
+    const mine = shuffle((window.STAR_PAIRS || []).filter(f => near(f) >= PAIRS_PER_GRID));
+    for (const f of [...mine, ...shuffle(PAIR_FAMILIES.filter(f => near(f) >= PAIRS_PER_GRID))]) {
         if (fams.length < PAIRS_GRIDS && !fams.some(g => g.theme === f.theme)) fams.push(f);
     }
     return fams.map(family => ({ family, pairs: pickPairs(family, STAR_T), matched: new Set(), failed: new Set(), order: null }));
@@ -193,7 +195,10 @@ function starOrderRounds() {
     const near = f => f.items.filter(it => Math.abs(it[3] - STAR_T) <= 1.2).length;
     const recent = state.data.orderRecent || [];
     const fams = [];
-    for (const f of weightedPick(ORDER_FAMILIES.filter(f => near(f) >= 5), f => (recent.includes(f.id) ? 0.15 : 1), ORDER_FAMILIES.length)) {
+    // 17/12 : d'abord les frises réservées aux étoiles (etoiles/ciel.js), les autres seulement s'il en manque
+    const mine = (window.STAR_ORDER || []).filter(f => near(f) >= 5);
+    const w = f => (recent.includes(f.id) ? 0.15 : 1);
+    for (const f of [...weightedPick(mine, w, mine.length), ...weightedPick(ORDER_FAMILIES.filter(f => near(f) >= 5), w, ORDER_FAMILIES.length)]) {
         if (fams.length < ORDER_ROUNDS && !fams.some(g => g.theme === f.theme)) fams.push(f);
     }
     state.data.orderRecent = [...fams.map(f => f.id), ...recent.filter(id => !fams.some(f => f.id === id))].slice(0, 6);
