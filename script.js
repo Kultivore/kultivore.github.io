@@ -6049,7 +6049,8 @@ ${star ? `<g fill="#ffffff">${Array.from({ length: 46 }, (_, i) => `<circle cx="
         const list = STAR_CONSTS.filter(c => c.card);
         list.forEach((c, i) => {
             const has = !!state.data.cards[c.card.id];
-            const cell = el('span', `summit-skycard${has ? ' is-has' : ''}`);
+            const fresh = has && (state.starNewCards || []).includes(c.card.id);   // 17/12 : gagnée juste avant la fête
+            const cell = el('span', `summit-skycard${has ? ' is-has' : ''}${fresh ? ' is-new' : ''}`);
             cell.style.animationDelay = `${0.12 * i}s`;
             if (has) cell.append(emojiImg(c.icon)); else cell.textContent = '?';
             grid.append(cell);

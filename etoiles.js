@@ -441,7 +441,7 @@ function starEnsureZone() {
         if (!li) {
             li = starUi.blocks[c.id] = el('li', 'star-block');
             li.dataset.c = c.id;
-            li.innerHTML = '<div class="star-block-head"><b></b><small></small></div><div class="star-chart"></div><div class="star-foot"></div>';
+            li.innerHTML = '<div class="star-block-head"><b></b><small></small><em class="star-far" hidden></em></div><div class="star-chart"></div><div class="star-foot"></div>';
         }
         return li;
     });
@@ -474,6 +474,8 @@ function starRenderBlock(li, c) {
     const head = li.querySelector('.star-block-head');
     head.querySelector('b').textContent = `${c.icon} ${c.name}`;
     head.querySelector('small').textContent = starStatus(c);
+    const far = head.querySelector('.star-far');   // 17/12 : « 🌕 À 384 400 km de la Terre, comme la Lune »
+    if (far) { far.textContent = starFarText(c); far.hidden = !far.textContent; }
     li.classList.toggle('is-done', !c.soon && starDone(c));
     li.classList.toggle('is-locked', c.soon || !starGate() || !starIsOpen(c));
     starRenderFoot(c, li);
@@ -770,13 +772,7 @@ function starRenderChart(c, li) {
 
     // Panneau de distance et noms des étoiles : tout est ajouté d'un coup, puis mesuré d'un coup (une seule mise en page)
     let sign = null;
-    if (c.sign) {
-        sign = el('div', 'star-sign');
-        sign.innerHTML = '<b></b><small></small>';
-        sign.querySelector('b').textContent = `${c.sign[0]} ${c.sign[1]}`;
-        sign.querySelector('small').textContent = c.sign[2];
-        inn.append(sign);
-    }
+    // 17/12 : plus de panneau dans le dessin : la distance est écrite dans l'en-tête (starFarText)
     const labels = nodes.map(o => {
         const t = el('span', `star-label${o.el.classList.contains('is-done') ? ' is-done' : ''}${o.cur ? ' is-current' : ''}`);
         t.textContent = o.nm;
@@ -934,6 +930,7 @@ async function starFete(c) {
         starEnsureZone();
         updateToCurrentBtn();
         if (!owned) openCardBoxes([{ fixed: [c.card] }], `✨ Carte de la constellation !`);
+        if (!owned) state.starNewCards = [c.card.id];   // 17/12 : brillera dans la grande fête de l'étoile Polaire
         const next = starList()[starList().indexOf(c) + 1];
         if (next) setTimeout(() => showToast(`${next.icon} ${next.opened} : juste au-dessus ⬆️`), owned ? 300 : 2600);
         else setTimeout(() => starTopCheck(), owned ? 400 : 1200);   // 17/12 : la dernière : la grande fête de l'étoile Polaire
@@ -1220,4 +1217,34 @@ function openStarRecap(fromQueue = false) {
     recapSlides = starRecapSlides();
     recapOverlay();
     showRecapSlide(0);
+}
+
+/* ---------- 17/12 : distance de chaque constellation, écrite dans son en-tête ---------- */
+const STAR_FAR_NAMES = { 'Station spatiale': 'la Station spatiale', 'Satellites GPS': 'les satellites GPS', 'La Lune': 'la Lune', 'Le Soleil': 'le Soleil',
+    'Voyager 1': 'la sonde Voyager 1', 'Étoile polaire': 'l’étoile Polaire' };
+function starFarText(c) {
+    if (!c.sign || c.soon) return '';
+    const [icon, label, dist] = c.sign;
+    return `${icon} À ${dist.replace(/\s*\n\s*/g, ' ')} de la Terre, comme ${STAR_FAR_NAMES[label] || label}`;
+}
+
+/* ---------- 17/12 (choix A sur l'aperçu) : COLLECTION « ASTRONAUTE », gagnée dans les étoiles, jamais vendue ----------
+   emoji 🧑‍🚀 en allumant l'étoile du niveau 425, fond « Orbite » au 450, cadre « Hublot » au 500. Styles en fin de style.css. */
+const STAR_LOOKS = [
+    { id: 'pic-🧑‍🚀', type: 'pic', emoji: '🧑‍🚀', name: 'Emoji', level: 425 },
+    { id: 'bg-orbite', type: 'bg', name: 'Orbite', level: 450 },
+    { id: 'fr-hublot', type: 'frame', fx: 'tag', name: 'Hublot', level: 500 }
+];
+if (STARS_ON && typeof AV_ALL !== 'undefined') STAR_LOOKS.forEach(({ level, ...x }) => {
+    const it = { ...x, kind: 'earn', star: true, how: `Allume l’étoile du niveau ${level} (dans les étoiles)`, test: () => !!starData().done[level] };
+    if (!AVI[it.id]) { AV_ALL.push(it); AVI[it.id] = it; }
+});
+if (STARS_ON && typeof avOutfitList === 'function') {
+    const starOrigOutfits = avOutfitList;
+    avOutfitList = function () {
+        const list = starOrigOutfits.apply(this, arguments);
+        const items = AV_ALL.filter(it => it.star);
+        if (items.length) list.push({ id: 'astronaute', name: 'Astronaute', icon: '🚀', items });
+        return list;
+    };
 }

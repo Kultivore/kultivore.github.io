@@ -6303,3 +6303,16 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
 .rp-starcards { grid-template-columns: repeat(5, 40px); }
 .star-friends .map-friend .league-avatar.is-small { width: 26px; height: 26px; box-shadow: 0 0 0 2px #142155, 0 2px 6px rgba(0, 0, 0, 0.35); }
 .star-friends .map-friends-more { color: #cfdcff; }
+/* 17/12 : distance de la constellation dans son en-tête (avant : panneau jaune dans le dessin, mal lisible) */
+.star-far { margin-top: 5px; padding: 3px 11px; border-radius: 999px; background: rgba(255, 216, 77, 0.12); border: 1px solid rgba(255, 216, 77, 0.4);
+    color: #ffe08a; font-size: 0.78rem; font-weight: 800; font-style: normal; line-height: 1.3; }
+.star-block.is-locked .star-far { color: rgba(220, 228, 255, 0.8); background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.18); }
+/* 17/12 (choix A) : collection « Astronaute » gagnée dans les étoiles : fond « Orbite » (450), cadre « Hublot » (500) */
+.league-avatar.bg-orbite { background:
+    radial-gradient(circle at 50% 168%, #7fd28a 0 30%, #3a9bff 31% 47%, #1d5fc4 54%, rgba(120, 190, 255, 0.55) 56%, transparent 61%),
+    radial-gradient(1.2px 1.2px at 18% 22%, #fff 99%, transparent), radial-gradient(1px 1px at 72% 16%, #fff 99%, transparent),
+    radial-gradient(1.2px 1.2px at 40% 46%, #fff 99%, transparent), radial-gradient(1px 1px at 84% 44%, #fff 99%, transparent),
+    linear-gradient(180deg, #040a1e, #12245a); }
+.league-avatar.fr-hublot::before { background: radial-gradient(circle, #2b3445 0 2px, transparent 2.5px) 0 0 / 9px 9px,
+    conic-gradient(#eef2f7, #9aa6b8, #f7f9fc, #8a95a8, #e6ebf2, #9aa6b8, #eef2f7); }
+.league-avatar.fr-hublot::after { background-image: url(emoji/1f6f0.svg); }
