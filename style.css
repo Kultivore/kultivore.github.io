@@ -6291,3 +6291,15 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
     .star-x, .star-node.is-current, .star-node.is-lighting, .star-kulti.is-hopping { animation: none !important; }
     .star-svg.is-drawing .star-fig { animation-duration: 0.01s; animation-delay: 0s; }
 }
+
+/* 17/12 : étoiles, comme pour les nuages : fête de l'étoile Polaire (nuit), cadeau de constellation, amis sur les étoiles */
+.summit-anim.is-star { background: radial-gradient(ellipse at 50% 18%, #2c3f8f 0%, #16245a 45%, #0a1230 100%); }
+.summit-anim.is-star .summit-stars { display: block; }
+.summit-anim.is-star .summit-lvl { fill: #d6e3ff; }
+.star-fete .star-gift { align-self: center; padding: 3px 12px; border-radius: 999px; background: rgba(255, 216, 77, 0.16); border: 1px solid rgba(255, 216, 77, 0.55);
+    color: #ffe08a; font-size: 0.85rem; font-weight: 900; font-style: normal; }
+.star-friends { position: absolute; top: 0; left: 0; z-index: 4; display: flex; align-items: center; }
+.star-friends .map-friend { padding: 0; }
+.rp-starcards { grid-template-columns: repeat(5, 40px); }
+.star-friends .map-friend .league-avatar.is-small { width: 26px; height: 26px; box-shadow: 0 0 0 2px #142155, 0 2px 6px rgba(0, 0, 0, 0.35); }
+.star-friends .map-friends-more { color: #cfdcff; }

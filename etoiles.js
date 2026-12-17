@@ -413,7 +413,8 @@ function starBlockSig(c, w, avail) {
     const bits = c.soon ? '' : Array.from({ length: 10 }, (_, i) => (sd.done[c.first + i] ? 1 : 0)).join('');
     return [w, avail, starGate() ? 1 : 0, c.soon ? 's' : starReleased(c) ? 'r' : 'l', !c.soon && starIsOpen(c) ? 'o' : '', bits,
         starGate() ? starCurrent() : 0, sd.fete[c.id] ? 'f' : '', c.card && state.data.cards[c.card.id] ? 'k' : '',
-        starUi.feting === c.id ? `F${starUi.drawn === c.id ? 'd' : ''}` : '', kultiPending() ? '!' : ''].join('|');
+        starUi.feting === c.id ? `F${starUi.drawn === c.id ? 'd' : ''}` : '', kultiPending() ? '!' : '',
+        c.soon ? '' : Array.from({ length: 10 }, (_, i) => starFriendsAt(c.first + i).map(f => f.pseudo).join('+')).join(',')].join('|');   // 17/12 : amis
 }
 
 /** Ajoute (ou remet) la porte et les constellations tout en haut du parcours, et redessine celles qui ont changé.
@@ -688,6 +689,7 @@ function starRenderChart(c, li) {
         b.style.top = `${pos[nm][1]}px`;
         b.textContent = STAR_KIND_ICON[kind] || String(n);
         b.setAttribute('aria-label', `Niveau ${n} : ${nm}`);
+        b.dataset.n = String(n);   // 17/12 : les amis se placent à côté de leur étoile
         if (c.soon || !starReleased(c)) b.disabled = true;
         b.addEventListener('click', () => starTap(c, n));
         inn.append(b);
@@ -736,6 +738,35 @@ function starRenderChart(c, li) {
         inn.append(kulti);
         obstacles.push({ x: kRect.x, y: kRect.y - 9, w: kRect.w + 9, h: kRect.h + 9 });   // avec la pastille « ! » du coin
     }
+    // 17/12 : les amis qui sont sur une étoile de cette constellation (2 avatars au plus, puis « +N »)
+    nodes.forEach(o => {
+        const friends = starFriendsAt(o.n);
+        if (!friends.length) return;
+        const fw = friends.length > 1 ? 50 : 30, fh = 30;
+        const hit = r => obstacles.reduce((k, ob) => k + (r.x < ob.x + ob.w && ob.x < r.x + r.w && r.y < ob.y + ob.h && ob.y < r.y + r.h ? 1 : 0), 0)
+            + (r.x < 0 || r.x + r.w > W || r.y < 0 || r.y + r.h > H ? 5 : 0);
+        const cands = [[o.r + 2, -fh / 2], [-o.r - 2 - fw, -fh / 2], [-fw / 2, -o.r - fh - 2], [-fw / 2, o.r + 2], [o.r * 0.7, o.r * 0.7], [-o.r * 0.7 - fw, -o.r * 0.7 - fh]]
+            .map(([dx, dy]) => ({ x: o.x + dx, y: o.y + dy, w: fw, h: fh }));
+        const at = cands.reduce((a, b) => (hit(b) < hit(a) ? b : a));
+        const box = el('div', 'star-friends');   // pas « map-friends » : renderMapFriends les effacerait
+        friends.slice(0, 2).forEach(f => {
+            const b = el('button', 'map-friend');
+            b.type = 'button';
+            b.setAttribute('aria-label', `${f.pseudo} est à l’étoile ${o.n}`);
+            b.append(avatarEl(f.pseudo, f.look, 'is-small'));
+            b.addEventListener('click', e => { e.stopPropagation(); openFriendProfile(f); });
+            box.append(b);
+        });
+        if (friends.length > 2) {
+            const more = el('span', 'map-friends-more');
+            more.textContent = `+${friends.length - 2}`;
+            box.append(more);
+        }
+        box.style.left = `${at.x}px`;
+        box.style.top = `${at.y}px`;
+        inn.append(box);
+        obstacles.push(at);
+    });
 
     // Panneau de distance et noms des étoiles : tout est ajouté d'un coup, puis mesuré d'un coup (une seule mise en page)
     let sign = null;
@@ -855,7 +886,7 @@ function starFeteCheck(tries = 0) {
     clearTimeout(starUi.feteWait);
     if (!STARS_ON || starUi.feting || !starGate()) return;
     const c = starList().find(x => starDone(x) && !starData().fete[x.id]);
-    if (!c) return;
+    if (!c) { starTopCheck(); return; }   // 17/12 : plus de fête de constellation en attente : la grande fête de l'étoile Polaire ?
     if (skyPassBusy() || !starBlock(c.id)) {   // parcours caché, leçon, fenêtre, fête… : on attend
         if (tries < 200) starUi.feteWait = setTimeout(() => starFeteCheck(tries + 1), 600);
         return;
@@ -883,10 +914,11 @@ async function starFete(c) {
     starUi.drawn = c.id;
     const ban = el('div', 'star-fete');
     const idx = STAR_CONSTS.indexOf(c) + 1;
-    ban.innerHTML = '<small></small><b></b><p></p><button type="button" class="btn star-gold"></button>';
+    ban.innerHTML = '<small></small><b></b><p></p><em class="star-gift" hidden></em><button type="button" class="btn star-gold"></button>';
     ban.querySelector('small').textContent = `Constellation ${idx} / ${STAR_PLANNED}`;
     ban.querySelector('b').textContent = `${c.icon} ${c.name}`;
     ban.querySelector('p').textContent = nbspPunct(c.myth);
+    if (!(starData().gift || {})[c.id]) { const gi = ban.querySelector('.star-gift'); gi.textContent = `🎁 En prime : ${starGiftLabel(starGift(c))}`; gi.hidden = false; }   // 17/12
     const btn = ban.querySelector('button');
     btn.textContent = state.data.cards[c.card.id] ? 'Super !' : '🃏 Récupérer ma carte';
     btn.addEventListener('click', () => {
@@ -894,7 +926,9 @@ async function starFete(c) {
         const sd = starData();
         sd.fete[c.id] = todayKey();
         const owned = !!state.data.cards[c.card.id];
+        const gift = starGiveGift(c);   // 17/12 : le cadeau de la constellation (pièces ou objet utile)
         saveData();
+        if (gift) renderHeader();
         starUi.feting = null;
         starUi.drawn = null;
         starEnsureZone();
@@ -902,6 +936,7 @@ async function starFete(c) {
         if (!owned) openCardBoxes([{ fixed: [c.card] }], `✨ Carte de la constellation !`);
         const next = starList()[starList().indexOf(c) + 1];
         if (next) setTimeout(() => showToast(`${next.icon} ${next.opened} : juste au-dessus ⬆️`), owned ? 300 : 2600);
+        else setTimeout(() => starTopCheck(), owned ? 400 : 1200);   // 17/12 : la dernière : la grande fête de l'étoile Polaire
     });
     li.querySelector('.star-foot').replaceChildren(ban);
     starRenderChart(c, li);   // la carte du bas est plus haute : la constellation est redessinée à la place qui reste
@@ -964,6 +999,27 @@ async function starBacMenu() {
             : `✨ Essayer LES ÉTOILES (essai) : ${plural(starList().length, 'constellation', 'constellations')} après le niveau ${MAX_LEVEL}. Dans la copie, les ${MAX_LEVEL} premiers niveaux sont comptés comme faits.`,
         yes: 'Y aller', alt: any ? '↺ Recommencer les étoiles' : '', no: 'Plus d’options'
     });
+    if (!r && top) {   // 17/12 : essayer la fin (étoile Polaire) sans jouer les 100 niveaux
+        const r2 = await askConfirm({ title: '🧪 Bac à sable', text: '✨ Étoiles : aller juste avant l’étoile Polaire (99 étoiles allumées), ou voir tout de suite la grande fête de la fin ?',
+            yes: 'Juste avant', alt: 'Voir la fête', no: 'Plus d’options' });
+        if (!r2) return false;
+        if (r2 === 'alt') { celebrate(() => showSummitAnim({ star: true })); return true; }
+        const sd = starData();
+        const last = STAR_CONSTS[STAR_CONSTS.length - 1];
+        if (!sd.gift || typeof sd.gift !== 'object') sd.gift = {};
+        STAR_CONSTS.filter(c => !c.soon).forEach(c => {
+            for (let i = 0; i < 10; i++) { const n = c.first + i; if (n < last.first + 9) sd.done[n] = sd.done[n] || todayKey(); else delete sd.done[n]; }
+            if (c !== last) { sd.fete[c.id] = sd.fete[c.id] || todayKey(); sd.gift[c.id] = sd.gift[c.id] || todayKey(); state.data.cards[c.card.id] = state.data.cards[c.card.id] || 1; }
+            else { delete sd.fete[c.id]; delete sd.gift[c.id]; delete state.data.cards[c.card.id]; }
+        });
+        delete sd.top;
+        saveData();
+        starUi.focus = last.id;
+        showScreen('map');
+        renderMap({ full: true });
+        renderHeader();
+        return true;
+    }
     if (!r) return false;
     const d = state.data;
     if (r === 'alt') {
@@ -985,4 +1041,183 @@ async function starBacMenu() {
     renderMap({ full: true });
     renderHeader();
     return true;
+}
+
+/* ====================================================================================================
+   17/12 : COMME POUR LES NUAGES (demande de l'utilisateur) : bandeau du Profil, Records, profil des amis, 3 badges, un cadeau à
+   chaque fête de constellation, amis sur les constellations, grande fête de l'étoile Polaire (niveau 500) et récap à partager.
+   ==================================================================================================== */
+const STAR_TOTAL = STAR_PLANNED * 10;   // 100 étoiles (niveaux 401 à 500)
+
+/** Bandeau fin « ✨ Les étoiles · 12 / 100 » sous les cases du Profil (et du profil d'un ami), comme celui des nuages. */
+function starWideTile(grid, n, show) {
+    if (!grid) return;
+    let t = grid.querySelector('.tile-star-wide');
+    if (!STARS_ON || !show) { if (t) t.remove(); return; }
+    if (!t) {
+        t = el('div', 'tile tile-sky-wide tile-star-wide');
+        const l = el('span', 'tile-label');
+        l.textContent = '✨ Les étoiles';
+        t.append(l, el('b'));
+        grid.append(t);
+    }
+    t.querySelector(':scope > b').textContent = `${n}\u00a0/\u00a0${STAR_TOTAL}`;
+}
+/** L'étoile où en est le joueur (son avatar chez ses amis) : celle à allumer, sinon la dernière allumée. */
+function starWhere() {
+    const cur = starCurrent();
+    if (cur) return cur;
+    const sd = starData();
+    const done = Object.keys(sd.done).map(Number).filter(n => sd.done[n] && n > MAX_LEVEL);
+    return done.length ? Math.max(...done) : 0;
+}
+/** Ajouté au résumé envoyé aux amis (profileSummary). */
+function starSummary() {
+    if (!STARS_ON || !starGate()) return {};
+    return { stars: starTotalDone(), starAt: starWhere() || null };
+}
+
+/* ---------- Badges : famille « ✨ Les étoiles » (15 🪙 comme les autres) ---------- */
+const STAR_BADGES = [
+    { id: 'et1',   icon: '⭐', name: 'Première étoile', desc: 'Allumer une étoile (un niveau après le 400)', test: () => STARS_ON && starTotalDone() >= 1 },
+    { id: 'et50',  icon: '🔭', name: 'Astronome',        desc: 'Allumer 50 étoiles',                         test: () => STARS_ON && starTotalDone() >= 50 },
+    { id: 'et100', icon: '🌌', name: 'Jusqu’à l’étoile Polaire', desc: 'Allumer les 100 étoiles, jusqu’à l’étoile Polaire', test: () => STARS_ON && starTotalDone() >= STAR_TOTAL }
+];
+if (STARS_ON && typeof NUAGES_BADGES !== 'undefined' && typeof BADGE_FAMS !== 'undefined') {
+    NUAGES_BADGES.push(...STAR_BADGES);
+    const i = BADGE_FAMS.findIndex(f => f[1] === 'Au-dessus des nuages');
+    BADGE_FAMS.splice(i >= 0 ? i + 1 : 1, 0, ['✨', 'Les étoiles', 'étoiles allumées',
+        [['et1', '1 étoile', 1, () => starTotalDone()], ['et50', '50 étoiles', 50, () => starTotalDone()], ['et100', 'les 100', STAR_TOTAL, () => starTotalDone()]]]);
+}
+
+/* ---------- Un cadeau à chaque fête de constellation (en plus de la carte), comme les coffres des nuages ----------
+   Constellations 1, 3, 5… : 30 pièces ; 2, 4, 6… : un objet utile. Donné en touchant le bouton de la fête. */
+const STAR_GIFT_ITEMS = ['hintLetter', 'nudge', 'freeze', 'heart', 'hintStart'];
+const STAR_GIFT_COINS = 30;
+function starGift(c) {
+    const i = STAR_CONSTS.indexOf(c);
+    if (i % 2 === 0) return { coins: STAR_GIFT_COINS, item: null };
+    return { coins: 0, item: STAR_GIFT_ITEMS[((i - 1) / 2) % STAR_GIFT_ITEMS.length] };
+}
+function starGiftLabel(g) {
+    if (g.coins) return `+${g.coins} 🪙`;
+    const it = typeof SHOP !== 'undefined' ? SHOP.find(x => x.id === g.item) : null;
+    return it ? `${it.icon} ${it.short}` : '🎁';
+}
+/** Donne le cadeau de la constellation (une seule fois). Renvoie le cadeau donné, ou null. */
+function starGiveGift(c) {
+    const sd = starData();
+    if (!sd.gift || typeof sd.gift !== 'object') sd.gift = {};
+    if (sd.gift[c.id]) return null;
+    const g = starGift(c);
+    const d = state.data;
+    if (g.coins) d.coins += g.coins;
+    if (g.item) d.inv[g.item] = (d.inv[g.item] || 0) + 1;
+    sd.gift[c.id] = todayKey();
+    return g;
+}
+
+/* ---------- Les amis sur les constellations (placés par starRenderChart, comme Kulti) ---------- */
+function starFriendsAt(n) {
+    if (!STARS_ON || typeof league === 'undefined' || !league?.friends?.length) return [];
+    return league.friends.filter(f => f.summary?.starAt === n);
+}
+if (STARS_ON) {
+    const starOrigMapFriends = renderMapFriends;
+    renderMapFriends = function () {
+        if (typeof league === 'undefined' || !league?.friends) return starOrigMapFriends.apply(this, arguments);
+        const all = league.friends;
+        league.friends = all.filter(f => !(f.summary?.starAt > MAX_LEVEL));   // ceux qui sont dans les étoiles n'attendent plus au niveau 400
+        try { starOrigMapFriends.apply(this, arguments); } finally { league.friends = all; }
+        starEnsureZone();   // les constellations où un ami a bougé sont redessinées
+    };
+}
+
+/* ---------- Grande fête de l'étoile Polaire (les 100 étoiles allumées), puis le récap ---------- */
+function starTopCheck(tries = 0) {
+    if (!STARS_ON || !starGate()) return;
+    const sd = starData();
+    if (sd.top || starTotalDone() < STAR_TOTAL) return;
+    if (starList().some(c => starDone(c) && !sd.fete[c.id])) return;   // la fête de la dernière constellation passe d'abord
+    if (skyPassBusy() || starUi.feting) { if (tries < 300) setTimeout(() => starTopCheck(tries + 1), 500); return; }
+    sd.top = todayKey();
+    saveData();
+    celebrate(() => showSummitAnim({ star: true }));
+}
+function starRecap() {
+    const d = state.data, sd = starData();
+    const qs = Object.values(window.STAR_BANKS || {}).flat();
+    let tries = 0, right = 0, seen = 0, resisted = null;
+    const byTheme = {};
+    for (const q of qs) {
+        const st = d.stats[q.id];
+        if (!st || !st.tries) continue;
+        seen++;
+        tries += st.tries;
+        right += st.right || 0;
+        const t = byTheme[q.theme] = byTheme[q.theme] || { theme: q.theme, tries: 0, right: 0 };
+        t.tries += st.tries; t.right += st.right || 0;
+        const miss = st.tries - (st.right || 0);
+        if (st.right >= 1 && miss >= 2 && !q.tf && !q.year && (!resisted || miss > resisted.miss)) resisted = { q, miss };
+    }
+    const rate = tries ? Math.round(right / tries * 100) : 0;
+    const dayOf = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+    const firsts = qs.map(q => d.stats[q.id]?.first).filter(Boolean).sort();
+    const start = dayOf(sd.done[MAX_LEVEL + 1]) || firsts[0] || todayKey();
+    const end = dayOf(sd.top) || todayKey();
+    const span = Math.max(1, Math.round((new Date(end) - new Date(start)) / 86400000) + 1);
+    const owned = STAR_CARDS.filter(c => d.cards[c.id]).length;
+    const badges = STAR_BADGES.filter(b => d.badges[b.id]).length;
+    const themes = Object.values(byTheme).filter(t => t.tries >= 3).map(t => ({ ...t, rate: Math.round(t.right / t.tries * 100) })).sort((a, b) => b.rate - a.rate);
+    return { tries, right, seen, resisted, rate, start, end, span, owned, badges, themes };
+}
+function starRecapSlides() {
+    const d = state.data;
+    const fmt = n => n.toLocaleString('fr-FR');
+    const icon = th => (THEME_DECOR.find(t => t.theme === th) || {}).icon || '⭐';
+    const { tries, seen, resisted, rate, start, end, span, owned, badges, themes } = starRecap();
+    const NIGHT = 'linear-gradient(180deg,#24357a,#0d1838)';
+    const slides = [{ bg: NIGHT, face: 'fier', hat: 'astro', h: 'Les étoiles', p: `Du niveau ${MAX_LEVEL + 1} au niveau ${MAX_LEVEL + STAR_TOTAL}, jusqu’à l’étoile Polaire. On revoit ce voyage ensemble ?` }];
+    slides.push({ bg: 'linear-gradient(160deg,#6366f1,#312e81)', big: plural(span, 'jour', 'jours'), h: 'dans les étoiles',
+        p: `Première étoile allumée le ${fmtDay(start)}, étoile Polaire le ${fmtDay(end)}.` });
+    if (tries) slides.push({ bg: 'linear-gradient(160deg,#0ea5e9,#1e3a8a)', big: fmt(tries), h: tries > 1 ? 'réponses dans les étoiles' : 'réponse dans les étoiles',
+        p: `${fmt(seen)} questions différentes, et ${rate} % de bonnes réponses.${rate >= 75 ? ' Une vraie tête d’astronaute !' : ''}` });
+    if (themes.length >= 3) {
+        const top = themes.slice(0, 3), best = themes[0], worst = themes[themes.length - 1];
+        slides.push({ bg: 'linear-gradient(160deg,#f59e0b,#b45309)', h: 'Ton podium des thèmes',
+            node: () => {
+                const box = el('div', 'rp-themes');
+                top.forEach(t => {
+                    const row = el('div');
+                    const name = el('span'); name.textContent = `${icon(t.theme)} ${t.theme}`;
+                    const bar = el('i'); const fill = el('b'); fill.style.width = `${t.rate}%`; bar.append(fill);
+                    const v = el('span'); v.textContent = `${t.rate} %`;
+                    row.append(name, bar, v);
+                    box.append(row);
+                });
+                return box;
+            },
+            p: `Dans les étoiles, ton point fort : ${icon(best.theme)} ${best.theme}. Le plus coriace : ${icon(worst.theme)} ${worst.theme}.` });
+    }
+    if (resisted) slides.push({ bg: 'linear-gradient(160deg,#ef4444,#991b1b)', h: 'Celle qui t’a résisté',
+        node: () => { const q = el('div', 'rp-quote'); q.textContent = `« ${resisted.q.q} »`; return q; },
+        p: `Ratée ${resisted.miss} fois avant de la réussir. La réponse : ${resisted.q.a[0]}.` });
+    slides.push({ bg: 'linear-gradient(160deg,#4338ca,#1e1b4b)', h: 'Tes constellations',
+        node: () => {
+            const box = el('div', 'rp-skycards rp-starcards');
+            STAR_CONSTS.filter(c => c.card).forEach(c => { const has = !!d.cards[c.card.id]; const cell = el('span', has ? 'is-has' : ''); if (has) cell.append(emojiImg(c.icon)); else cell.textContent = '?'; box.append(cell); });
+            return box;
+        },
+        p: owned >= STAR_CARDS.length ? `Les ${STAR_CARDS.length} cartes « Constellation », toutes à toi !` : `${owned} / ${STAR_CARDS.length} cartes « Constellation ».` });
+    slides.push({ bg: NIGHT, face: 'fier', hat: 'astro', h: 'Étoile Polaire atteinte !',
+        node: recapTiles([[String(STAR_TOTAL), 'étoiles allumées'], [fmt(tries), 'réponses'], [`${rate} %`, 'réussite'], [`${badges} / ${STAR_BADGES.length}`, 'badges des étoiles']]),
+        p: 'Merci d’avoir voyagé aussi loin avec Kulti !' });
+    return slides;
+}
+function openStarRecap(fromQueue = false) {
+    recapFromQueue = fromQueue;
+    recapMonth = 'etoiles';
+    recapSlides = starRecapSlides();
+    recapOverlay();
+    showRecapSlide(0);
 }

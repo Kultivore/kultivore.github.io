@@ -5270,7 +5270,7 @@ function showRecapSlide(i) {
     ov.querySelector('.recap-prog').innerHTML = recapSlides.map((_, k) => `<i class="${k < recapIdx ? 'is-done' : k === recapIdx ? 'is-cur' : ''}"><b></b></i>`).join('');
     const sl = ov.querySelector('.recap-slide');
     sl.replaceChildren();
-    if (s.face) { const k = el('div', 'recap-kulti'); k.append(kultiEl(s.face, 'kulti-blink kulti-float', false, s.crown ? 'crown' : null)); sl.append(k); }
+    if (s.face) { const k = el('div', 'recap-kulti'); k.append(kultiEl(s.face, 'kulti-blink kulti-float', false, s.hat || (s.crown ? 'crown' : null))); sl.append(k); }
     if (s.big) { const b = el('div', 'recap-big'); b.textContent = s.big; sl.append(b); }
     const h = el('h3');
     h.textContent = s.h;
@@ -5280,15 +5280,16 @@ function showRecapSlide(i) {
     if (RECAP_SHARE && recapIdx === recapSlides.length - 1) {
         const share = el('button', 'btn recap-share-btn');
         share.type = 'button';
-        share.textContent = recapMonth === 'parcours' ? '📤 Partager mon parcours' : recapMonth === 'nuages' ? '📤 Partager mon ciel' : '📤 Partager mon mois';
-        if (recapMonth === 'nuages') share.style.setProperty('--share-ink', '#2a6dc4');   // 29/11 : texte bleu ciel sur le bouton blanc
+        share.textContent = recapMonth === 'parcours' ? '📤 Partager mon parcours' : recapMonth === 'nuages' ? '📤 Partager mon ciel' : recapMonth === 'etoiles' ? '📤 Partager mes étoiles' : '📤 Partager mon mois';
+        if (recapMonth === 'nuages') share.style.setProperty('--share-ink', '#2a6dc4');
+        if (recapMonth === 'etoiles') share.style.setProperty('--share-ink', '#24357a');   // 17/12 : bleu nuit   // 29/11 : texte bleu ciel sur le bouton blanc
         share.addEventListener('click', e => { e.stopPropagation(); openRecapShare(recapMonth); });
         sl.append(share);
     }
     // Temps de lecture selon la longueur du texte (2026-10-27 : la « bête noire » passait trop vite) : 5 à 14 s ;
     // récap du parcours (10/11, « on n'a pas le temps de tout lire ») : 9 à 16 s
     const len = sl.textContent.length;
-    const ms = recapMonth === 'parcours' || recapMonth === 'nuages' ? Math.min(16000, Math.max(9000, 3500 + len * 55)) : Math.min(14000, Math.max(5000, 2500 + len * 60));
+    const ms = recapMonth === 'parcours' || recapMonth === 'nuages' || recapMonth === 'etoiles' ? Math.min(16000, Math.max(9000, 3500 + len * 55)) : Math.min(14000, Math.max(5000, 2500 + len * 60));
     const bar = ov.querySelector('.recap-prog .is-cur b');
     if (bar) bar.style.animationDuration = `${ms}ms`;
     clearTimeout(recapTimer);
@@ -5451,7 +5452,7 @@ function skyRecapSlides() {
         p: owned >= SKY_CARDS.length ? `Les ${SKY_CARDS.length} cartes célestes, toutes à toi !` : `${owned} / ${SKY_CARDS.length} cartes célestes : les dernières sont dans le coffre du sommet.` });
     slides.push({ bg: SKY, face: 'fier', crown: true, h: 'Ciel conquis !',
         node: recapTiles([[String(MAX_LEVEL - SUMMIT), 'niveaux dans le ciel'], [fmt(tries), 'réponses'], [`${rate} %`, 'réussite'], [`${badges} / ${NUAGES_BADGES.length}`, 'badges des nuages']]),
-        p: 'Et plus haut ? Les étoiles… un jour !' });
+        p: typeof STARS_ON !== 'undefined' && STARS_ON ? 'Et plus haut ? Les étoiles t’attendent !' : 'Et plus haut ? Les étoiles… un jour !' });
     return slides;
 }
 function openSkyRecap(fromQueue = false) {
@@ -5487,8 +5488,10 @@ const GAME_URL = 'https://kultivore.github.io/';   // 19/11 : nouvelle adresse (
 const loadImg = src => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; });
 async function drawRecapImage(m) {
     const S = m === 'nuages';   // 29/11 : récap des nuages (niveaux 301 à 400)
+    const E = m === 'etoiles';   // 17/12 : récap des étoiles (niveaux 401 à 500)
     const P = m === 'parcours';   // récap du parcours (10/11)
-    const r = P || S ? null : monthRecap(m);
+    const r = P || S || E ? null : monthRecap(m);
+    const re = E ? starRecap() : null;
     const rp = P ? parcoursRecap() : null;
     const rs = S ? skyRecap() : null;
     const W = 1080, H = 1920;
@@ -5499,6 +5502,7 @@ async function drawRecapImage(m) {
     const font = (w, px) => `${w} ${px}px KCoin, Nunito, "Segoe UI", Roboto, sans-serif`;
     const grad = g.createLinearGradient(0, 0, W * 0.4, H);
     if (S) { grad.addColorStop(0, '#7cc0ff'); grad.addColorStop(0.45, '#3f8ee2'); grad.addColorStop(1, '#2a6dc4'); }
+    else if (E) { grad.addColorStop(0, '#2b3f8f'); grad.addColorStop(0.5, '#162457'); grad.addColorStop(1, '#0b1230'); }
     else { grad.addColorStop(0, '#8b5cf6'); grad.addColorStop(1, '#ec4899'); }
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
     if (S) {   // quelques nuages blancs, derrière tout le reste
@@ -5508,6 +5512,13 @@ async function drawRecapImage(m) {
                 g.beginPath(); g.ellipse(cx + dx * k, cy + dy * k, rx * k, ry * k, 0, 0, Math.PI * 2); g.fill();
             });
         });
+    }
+    if (E) {   // 17/12 : un ciel étoilé (toujours le même dessin)
+        for (let i = 0; i < 140; i++) {
+            const x = (i * 397) % W, y = (i * 613 + 89) % H, rad = 1.5 + (i % 5) * 0.9;
+            g.fillStyle = `rgba(255,255,255,${0.25 + (i % 4) * 0.15})`;
+            g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+        }
     }
     // petits points en fond
     g.fillStyle = 'rgba(255,255,255,0.08)';
@@ -5534,17 +5545,17 @@ async function drawRecapImage(m) {
     g.textAlign = 'center';
     g.font = font(800, 54);
     g.fillStyle = 'rgba(255,255,255,0.85)';
-    g.fillText(S ? 'Au-dessus des nuages' : P ? 'Mon parcours' : 'Mon mois', W / 2, 330);
+    g.fillText(E ? 'Les étoiles' : S ? 'Au-dessus des nuages' : P ? 'Mon parcours' : 'Mon mois', W / 2, 330);
     g.fillStyle = '#fff';
     g.font = font(900, 110);
-    g.fillText(S ? 'Ciel conquis !' : P ? 'Sommet atteint !' : monthOf(m), W / 2, 450);
+    g.fillText(E ? 'Étoile Polaire !' : S ? 'Ciel conquis !' : P ? 'Sommet atteint !' : monthOf(m), W / 2, 450);
     // Kulti fier
     try {
         const svg = kultiSVG('fier').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="420" ');
         const k = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
         g.drawImage(k, W / 2 - 210, 480, 420, 420);
-        if ((P || S) && KULTI_HATS.crown) {   // Kulti couronné
-            const hat = KULTI_HATS.crown.replace(/<svg [^>]*>/, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="420" height="420" style="overflow:visible">');
+        if ((P || S || E) && (E ? KULTI_HATS.astro : KULTI_HATS.crown)) {   // Kulti couronné (17/12 : en astronaute pour les étoiles)
+            const hat = (E ? KULTI_HATS.astro : KULTI_HATS.crown).replace(/<svg [^>]*>/, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="420" height="420" style="overflow:visible">');
             const hi = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(hat));
             g.drawImage(hi, W / 2 - 210, 480, 420, 420);
         }
@@ -5554,7 +5565,15 @@ async function drawRecapImage(m) {
     const themeIcon = r && r.theme ? (THEME_DECOR.find(t => t.theme === r.theme[0]) || {}).icon || '⭐' : '';
     const best = P && rp.themes[0];
     const bestS = S && rs.themes[0];
-    const cells = S ? [
+    const bestE = E && re.themes[0];
+    const cells = E ? [
+        ['✨', fmt(STAR_TOTAL), 'étoiles allumées'],
+        ['❓', fmt(re.tries), re.tries > 1 ? 'réponses dans les étoiles' : 'réponse dans les étoiles'],
+        ['✅', re.tries ? `${re.rate} %` : '—', 'de bonnes réponses'],
+        ['🌌', `${re.owned} / ${STAR_CARDS.length}`, 'constellations'],
+        [bestE ? (THEME_DECOR.find(t => t.theme === bestE.theme) || {}).icon || '🎯' : '🎯', bestE ? bestE.theme : '—', 'mon thème star'],
+        ['📅', fmt(re.span), re.span > 1 ? 'jours dans les étoiles' : 'jour dans les étoiles']
+    ] : S ? [
         ['☁️', fmt(MAX_LEVEL - SUMMIT), 'niveaux dans le ciel'],
         ['❓', fmt(rs.tries), rs.tries > 1 ? 'réponses là-haut' : 'réponse là-haut'],
         ['✅', rs.tries ? `${rs.rate} %` : '—', 'de bonnes réponses'],
@@ -5636,9 +5655,9 @@ async function openRecapShare(m) {
 }
 async function shareRecapImage(m) {
     if (!recapShareBlob) return;
-    const name = m === 'nuages' ? 'kultivore-nuages.png' : m === 'parcours' ? 'kultivore-parcours.png' : `kultivore-${monthName(m)}.png`;
+    const name = m === 'nuages' ? 'kultivore-nuages.png' : m === 'etoiles' ? 'kultivore-etoiles.png' : m === 'parcours' ? 'kultivore-parcours.png' : `kultivore-${monthName(m)}.png`;
     const file = new File([recapShareBlob], name, { type: 'image/png' });
-    const text = m === 'nuages' ? `J’ai conquis le ciel de Kultivore : ${MAX_LEVEL - SUMMIT} niveaux au-dessus des nuages ☁️ À toi de jouer : ${GAME_URL}` : m === 'parcours' ? `J’ai terminé les ${SUMMIT} niveaux de Kultivore 🏔️ À toi de jouer : ${GAME_URL}` : `Mon mois ${monthOf(m)} sur Kultivore 🧠 À toi de jouer : ${GAME_URL}`;
+    const text = m === 'etoiles' ? `J’ai allumé les 100 étoiles de Kultivore, jusqu’à l’étoile Polaire ✨ À toi de jouer : ${GAME_URL}` : m === 'nuages' ? `J’ai conquis le ciel de Kultivore : ${MAX_LEVEL - SUMMIT} niveaux au-dessus des nuages ☁️ À toi de jouer : ${GAME_URL}` : m === 'parcours' ? `J’ai terminé les ${SUMMIT} niveaux de Kultivore 🏔️ À toi de jouer : ${GAME_URL}` : `Mon mois ${monthOf(m)} sur Kultivore 🧠 À toi de jouer : ${GAME_URL}`;
     // 02/12 : message DANS l'écran de partage (les messages habituels s'affichent derrière lui : on ne les voyait pas)
     const say = t => { const ov = $('recapShare'); if (!ov || !V14) { showToast(t); return; } let p = ov.querySelector('.recap-share-msg'); if (!p) { p = el('p', 'recap-share-msg'); ov.append(p); } p.textContent = t; };
     // 02/12 : dans l'appli Android, image passée au menu « Partager » du téléphone (appli.js) ; avant, le bouton ne faisait rien
@@ -5959,8 +5978,9 @@ function summitCatchUp(tries = 0) {
     celebrate(() => showSummitAnim());
 }
 function showSummitAnim(opts = {}) {
-    const sky = !!opts.sky && NUAGES;   // 29/11 : niveau 400, tout en haut des nuages (même fête, dans les nuages)
-    const ov = celebrationLayer('summitAnim', 'summit-anim' + (sky ? ' is-sky' : ''));
+    const star = !!opts.star && typeof STARS_ON !== 'undefined' && STARS_ON;   // 17/12 : niveau 500, l'étoile Polaire (même fête, de nuit)
+    const sky = (!!opts.sky && NUAGES) || star;   // 29/11 : niveau 400, tout en haut des nuages (même fête, dans les nuages)
+    const ov = celebrationLayer('summitAnim', 'summit-anim' + (sky ? ' is-sky' : '') + (star ? ' is-star' : ''));
     if (!ov._noScroll) { ov._noScroll = true; ov.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); }   // 29/11 : la page derrière ne défile pas
     let muted = !state.data.sound;
     const sfx = fn => { if (!muted) try { fn(); } catch (err) { /* pas de son */ } };
@@ -5982,13 +6002,13 @@ function showSummitAnim(opts = {}) {
     const world = el('div', 'summit-world');
     const pathD = 'M60 430 L210 396 L90 352 L220 318 L100 270 L215 236 L112 190 L200 158 L132 118 L176 88 L150 52';
     world.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 300 440" aria-hidden="true">
-${sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse cx="250" cy="372" rx="110" ry="40"/><ellipse cx="70" cy="300" rx="78" ry="26"/>
+${star ? `<g fill="#ffffff">${Array.from({ length: 46 }, (_, i) => `<circle cx="${(i * 67) % 300}" cy="${(i * 97 + 40) % 440}" r="${(0.7 + (i % 4) * 0.45).toFixed(2)}" opacity="${(0.35 + (i % 3) * 0.25).toFixed(2)}"/>`).join('')}</g>` : sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse cx="250" cy="372" rx="110" ry="40"/><ellipse cx="70" cy="300" rx="78" ry="26"/>
         <ellipse cx="240" cy="236" rx="72" ry="24"/><ellipse cx="90" cy="160" rx="60" ry="20"/><ellipse cx="210" cy="104" rx="52" ry="17"/></g>
         <g fill="#ffffff"><ellipse cx="0" cy="430" rx="110" ry="40"/><ellipse cx="300" cy="420" rx="110" ry="40"/><ellipse cx="150" cy="64" rx="46" ry="15"/></g>`
         : `<path d="M-30 440 L40 250 L80 290 L150 40 L220 230 L250 200 L330 440 Z" fill="#2c3e66"/>
         <path d="M150 40 L125 92 L139 84 L150 100 L161 84 L175 92 Z" fill="#eef3ff"/>
         <path d="M-30 440 L30 330 L80 370 L140 300 L200 360 L260 310 L330 440 Z" fill="#1d2a4a"/>`}
-        <path d="${pathD}" fill="none" stroke="${sky ? 'rgba(30,80,160,.28)' : 'rgba(255,255,255,.22)'}" stroke-width="4" stroke-dasharray="5 8" stroke-linecap="round"/>
+        <path d="${pathD}" fill="none" stroke="${sky && !star ? 'rgba(30,80,160,.28)' : 'rgba(255,255,255,.22)'}" stroke-width="4" stroke-dasharray="5 8" stroke-linecap="round"/>
         <path class="summit-trail" d="${pathD}" fill="none" stroke="#ffd54a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
         <g class="summit-lamps"></g>
         ${sky ? `<g class="summit-const"><line x1="132" y1="2" x2="132" y2="24"/><line x1="132" y1="24" x2="132" y2="46"/>
@@ -5997,11 +6017,11 @@ ${sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
         : `<g class="summit-flag"><line x1="150" y1="48" x2="150" y2="4" stroke="#f4f4f4" stroke-width="3" stroke-linecap="round"/>
         <g class="summit-cloth"><path d="M151 5 L194 14 L151 25 Z" fill="${BRAND}"/><g transform="translate(161 9) scale(.065)"><path d="${K_PATH}" fill="#fff"/></g></g></g>`}</svg>`);
     const climber = el('div', 'summit-climber');
-    climber.append(kultiEl('content', 'kulti-blink'));
+    climber.append(kultiEl('content', 'kulti-blink', false, star ? 'astro' : null));
     const crownS = el('img', 'summit-crown-s');
     crownS.src = 'emoji/1f451.svg';
     crownS.alt = '';
-    climber.append(crownS);
+    if (!star) climber.append(crownS);   // 17/12 : dans les étoiles, Kulti garde son casque
     world.append(climber);
     view.append(world);
     const flash = el('div', 'summit-flash');
@@ -6009,7 +6029,7 @@ ${sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
     const count = el('div', 'summit-count');
     count.append(document.createTextNode(sky ? '0' : '1'));
     const cs = el('small');
-    cs.textContent = sky ? 'niveaux au-dessus des nuages' : 'niveaux réussis';
+    cs.textContent = star ? 'étoiles allumées' : sky ? 'niveaux au-dessus des nuages' : 'niveaux réussis';
     count.append(cs);
     const ribbon = el('div', 'summit-ribbon');
     const k = document.createElementNS(svgNS, 'svg');
@@ -6017,12 +6037,29 @@ ${sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
     k.setAttribute('aria-hidden', 'true');
     k.innerHTML = `<circle cx="50" cy="50" r="48" fill="#fff"/><g transform="translate(28 27) scale(.245)"><path d="${K_PATH}" fill="#e5484d"/></g>`;
     const rt = el('span');
-    rt.textContent = sky ? 'Ciel conquis !' : 'Parcours terminé !';
+    rt.textContent = star ? 'Étoile Polaire !' : sky ? 'Ciel conquis !' : 'Parcours terminé !';
     ribbon.append(k, rt);
     const step = (cls, text) => { const e = el('div', `summit-step ${cls}`); if (text) e.textContent = text; return e; };
-    const title = step('summit-title', sky ? 'Tout là-haut !' : 'Sommet atteint !');
-    const sub = step('summit-sub', sky ? `${MAX_LEVEL - SUMMIT} niveaux au-dessus des nuages, du ${SUMMIT + 1} au ${MAX_LEVEL} !` : `Les ${SUMMIT} niveaux du parcours, jusqu’au dernier.`);
-    const skyCards = sky ? (() => {   // 29/11 : la collection céleste, carte par carte (les dernières sont dans le coffre du sommet)
+    const title = step('summit-title', star ? 'Jusqu’aux étoiles !' : sky ? 'Tout là-haut !' : 'Sommet atteint !');
+    const sub = step('summit-sub', star ? `${STAR_TOTAL} étoiles allumées, du niveau ${MAX_LEVEL + 1} au ${MAX_LEVEL + STAR_TOTAL} !` : sky ? `${MAX_LEVEL - SUMMIT} niveaux au-dessus des nuages, du ${SUMMIT + 1} au ${MAX_LEVEL} !` : `Les ${SUMMIT} niveaux du parcours, jusqu’au dernier.`);
+    const skyCards = star ? (() => {   // 17/12 : les 10 constellations (une carte chacune)
+        const box = step('summit-skycards');
+        const grid = el('div', 'summit-skygrid');
+        grid.style.gridTemplateColumns = `repeat(${STAR_CARDS.length}, 22px)`;
+        const list = STAR_CONSTS.filter(c => c.card);
+        list.forEach((c, i) => {
+            const has = !!state.data.cards[c.card.id];
+            const cell = el('span', `summit-skycard${has ? ' is-has' : ''}`);
+            cell.style.animationDelay = `${0.12 * i}s`;
+            if (has) cell.append(emojiImg(c.icon)); else cell.textContent = '?';
+            grid.append(cell);
+        });
+        const cap = el('small');
+        const owned = list.filter(c => state.data.cards[c.card.id]).length;
+        cap.textContent = owned >= list.length ? `Les ${list.length} constellations, toutes allumées !` : `${owned} / ${list.length} cartes « Constellation »`;
+        box.append(grid, cap);
+        return box;
+    })() : sky ? (() => {   // 29/11 : la collection céleste, carte par carte (les dernières sont dans le coffre du sommet)
         const box = step('summit-skycards');
         const grid = el('div', 'summit-skygrid');
         const owned = SKY_CARDS.filter(c => state.data.cards[c.id]).length;
@@ -6045,13 +6082,13 @@ ${sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
     const pill = sky ? skyCards : AVI && AVI['bg-or'] ? step('summit-pill', '🎨 Nouveau fond d’avatar : Or') : null;
     const row = step('summit-kulti');
     const face = el('div', 'summit-face');
-    face.append(kultiEl('fier', 'kulti-blink'));
+    face.append(kultiEl('fier', 'kulti-blink', false, star ? 'astro' : null));
     const crown = el('img', 'summit-crown');
     crown.src = 'emoji/1f451.svg';
     crown.alt = '';
-    face.append(crown);
+    if (!star) face.append(crown);
     const bubble = el('div', 'medal-bubble');
-    bubble.textContent = sky ? 'Quelle vue, tout là-haut ! Merci à toi !' : 'J’ai même eu une couronne ! Merci à toi !';
+    bubble.textContent = star ? 'On est allés jusqu’à l’étoile Polaire ! Merci à toi !' : sky ? 'Quelle vue, tout là-haut ! Merci à toi !' : 'J’ai même eu une couronne ! Merci à toi !';
     row.append(face, bubble);
     const go = el('button', 'btn summit-step summit-go');
     go.type = 'button';
@@ -6100,7 +6137,7 @@ ${sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
             t.setAttribute('x', pt.x + (pt.x < 150 ? -9 : 9)); t.setAttribute('y', pt.y + 4);
             t.setAttribute('text-anchor', pt.x < 150 ? 'end' : 'start');
             t.setAttribute('class', 'summit-lvl');
-            t.textContent = String(SUMMIT + (i + 1) * 10);
+            t.textContent = String((star ? MAX_LEVEL : SUMMIT) + (i + 1) * 10);
             lamps.append(t);
             c._label = t;
         }
@@ -6154,7 +6191,7 @@ ${sky ? `<g fill="#e3f0ff"><ellipse cx="40" cy="400" rx="120" ry="46"/><ellipse 
         cancelAnimationFrame(raf);
         cancelAnimationFrame(fxRaf);
         muted = true;
-        celebrations.unshift(() => (sky ? openSkyRecap(true) : openParcoursRecap(true)));   // 10/11 : le récap juste après (29/11 : celui des nuages après le 400)
+        celebrations.unshift(() => (star ? openStarRecap(true) : sky ? openSkyRecap(true) : openParcoursRecap(true)));   // 10/11 : le récap juste après (29/11 : celui des nuages après le 400)
         closeCelebrationLayer('summitAnim');
     };
     go.addEventListener('click', e => { e.stopPropagation(); close(); });
@@ -6934,6 +6971,7 @@ function renderProfile() {
     const split = levelSplit(data.done);   // 29/11 : le parcours sur 300, les nuages à part (après le sommet)
     $('tileLevels').textContent = `${NUAGES ? split.parcours : finished}${nbsp}/${nbsp}${SUMMIT}`;
     skyWideTile($('tileLevels').closest('.hero-tiles'), split.sky, NUAGES && !!(data.summitDone || data.done[SUMMIT]));   // après le sommet
+    if (typeof starWideTile === 'function') starWideTile($('tileLevels').closest('.hero-tiles'), starTotalDone(), starGate());   // 17/12 : les étoiles (après le 400)
     // Valeur longue (« 100 / 170 », « 120 jours ») : un peu plus petite, pour ne pas déborder de la case (2026-10-28)
     ['tileStreak', 'tileRate', 'tileLevels'].forEach(id => $(id).classList.toggle('is-long', $(id).textContent.length >= 9));
 
@@ -6953,7 +6991,8 @@ function renderProfile() {
         ['📅 Meilleur défi du jour', bestDaily],
         ['✅ Réussies du premier coup', `${data.totals.right} / ${data.totals.tries} réponses`],   // y = réponses données, pas des questions (29/10)
         ...(NUAGES ? [['🗺️ Niveaux du parcours', `${levelSplit(data.done).parcours} / ${SUMMIT}`],
-            ...(data.summitDone || data.done[SUMMIT] ? [['☁️ Au-dessus des nuages', `${levelSplit(data.done).sky} / ${MAX_LEVEL - SUMMIT}`]] : [])]
+            ...(data.summitDone || data.done[SUMMIT] ? [['☁️ Au-dessus des nuages', `${levelSplit(data.done).sky} / ${MAX_LEVEL - SUMMIT}`]] : []),
+            ...(typeof starWideTile === 'function' && STARS_ON && starGate() ? [['✨ Les étoiles', `${starTotalDone()} / ${STAR_TOTAL}`]] : [])]   // 17/12
             : [['🗺️ Niveaux terminés', `${doneCount} / ${MAX_LEVEL}`]]),
         ...(V11 ? [['✨ Niveaux sans faute', String(data.totals.flawless || 0)]] : []),   // 23/11 (1.1)
         ['🎯 Jours d’objectif atteint', String(Object.keys(data.goalDays).length)],
@@ -7015,6 +7054,19 @@ function renderProfile() {
         b.type = 'button';
         b.textContent = 'Revoir';
         b.addEventListener('click', () => openSkyRecap());
+        right.append(b);
+        li.append(left, right);
+        list.append(li);
+    }
+    if (typeof starRecap === 'function' && STARS_ON && starData().top) {   // 17/12 : récap des étoiles, pour toujours
+        const li = el('li', 'records-recaps');
+        const left = el('span');
+        left.textContent = '✨ Mon récap des étoiles';
+        const right = el('div', 'records-recap-list');
+        const b = el('button', 'records-recap');
+        b.type = 'button';
+        b.textContent = 'Revoir';
+        b.addEventListener('click', () => openStarRecap());
         right.append(b);
         li.append(left, right);
         list.append(li);
@@ -12675,6 +12727,7 @@ function profileSummary() {
         bestStreak: Math.max(d.best.streak, currentStreak()),
         levels: Object.values(d.done).filter(Boolean).length,
         ...(NUAGES ? { sky: levelSplit(d.done).sky } : {}),   // 29/11 : niveaux au-dessus des nuages
+        ...(typeof starSummary === 'function' ? starSummary() : {}),   // 17/12 : étoiles allumées + l'étoile où il est
         unlocked: d.unlocked,   // niveau en cours (avatar sur le parcours des amis)
         look: d.avatar ? { bg: d.avatar.bg || null, frame: d.avatar.frame || null, tone: d.avatar.tone || null } : null,   // fond et cadre (26/10), vif / pastel (13/11)
         event: (ev => ev ? { id: ev.id, found: Object.keys(eventData(ev).found).length } : null)(currentEvent()),
@@ -12741,6 +12794,7 @@ function openFriendProfile(f) {
             tiles.append(t);
         });
         skyWideTile(tiles, s.sky || 0, NUAGES && s.levels != null && ((s.sky || 0) > 0 || s.levels - (s.sky || 0) >= SUMMIT));   // 29/11 : ses niveaux au-dessus des nuages
+        if (typeof starWideTile === 'function') starWideTile(tiles, s.stars || 0, s.stars != null);   // 17/12 : ses étoiles allumées
         body.append(tiles);
 
         // 16/11 (demande de l'utilisateur : on voyait mal ses badges) : deux onglets « Badges » et « Cartes » ; badges rangés par
