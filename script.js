@@ -5553,11 +5553,15 @@ async function drawRecapImage(m) {
     try {
         const svg = kultiSVG('fier').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="420" ');
         const k = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
-        g.drawImage(k, W / 2 - 210, 480, 420, 420);
+        g.drawImage(k, W / 2 - 210, 480 + (E ? 10 : 0), 420, 420);
         if ((P || S || E) && (E ? KULTI_HATS.astro : KULTI_HATS.crown)) {   // Kulti couronné (17/12 : en astronaute pour les étoiles)
-            const hat = (E ? KULTI_HATS.astro : KULTI_HATS.crown).replace(/<svg [^>]*>/, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="420" height="420" style="overflow:visible">');
+            // 17/12 : le casque des étoiles dépasse du carré (antenne, attaches) → carré élargi de 8 de chaque côté, pour lui seulement
+            // (sans l'antenne, qui toucherait le titre)
+            const m8 = E ? 8 : 0, hs = 420 * (36 + 2 * m8) / 36, ho = 420 * m8 / 36;
+            let hatSvg = E ? KULTI_HATS.astro.replace(/<line [^>]*\/><circle cx="28\.6"[^>]*\/>/, '') : KULTI_HATS.crown;
+            const hat = hatSvg.replace(/<svg [^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-m8} ${-m8} ${36 + 2 * m8} ${36 + 2 * m8}" width="${hs}" height="${hs}" style="overflow:visible">`);
             const hi = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(hat));
-            g.drawImage(hi, W / 2 - 210, 480, 420, 420);
+            g.drawImage(hi, W / 2 - 210 - ho, 480 + (E ? 10 : 0) - ho, hs, hs);
         }
     } catch (err) { /* sans Kulti */ }
     // 6 cases de chiffres
