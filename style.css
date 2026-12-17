@@ -6264,7 +6264,7 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
 .star-sign { position: absolute; z-index: 1; padding: 3px 8px 4px; border-radius: 5px; background: #ffd84d; color: #3a2a00; text-align: center; line-height: 1.1;
     white-space: nowrap; pointer-events: none; box-shadow: 0 3px 0 #b88a10, 0 0 12px rgba(255, 216, 77, 0.3); }
 .star-sign b { display: block; font-size: 0.66rem; font-weight: 900; }
-.star-sign small { display: block; font-size: 0.74rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.star-sign small { display: block; font-size: 0.74rem; font-weight: 900; font-variant-numeric: tabular-nums; white-space: pre-line; }
 .star-foot { width: min(100%, 460px); margin-top: 8px; }
 .star-foot-card { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px; border-radius: 16px; background: rgba(16, 24, 74, 0.82);
     border: 1.5px solid rgba(255, 255, 255, 0.18); }

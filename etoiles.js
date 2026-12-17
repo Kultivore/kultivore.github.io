@@ -8,6 +8,8 @@
    Questions : etoiles/ciel.js (window.STAR_BANKS). Ce fichier est chargé APRÈS montagne.js : il enveloppe escTakePending,
    showCard, endSession, returnToMap, renderMap, drawMapTrail, updateToCurrentBtn et placeMapKulti. Sauvegarde : data.stars = { done, fete }.
    Positions des étoiles : vraies coordonnées du ciel (projection), dans une boîte de 100 × 130.
+   17/12 : les 10 constellations sont écrites (Grande Ourse → Petite Ourse, niveaux 401 à 500). Les 7 dernières : projection
+   gnomonique (scratchpad etoiles/sky7_build.js), étoiles des listes Wikipédia ; panneaux de distance croissante (Soleil → étoile Polaire).
    ============================================================================================================ */
 const STARS_ON = BAC && NUAGES && typeof window.STAR_BANKS === 'object';
 const STAR_KINDS = ['q', 'q', 'pairs', 'q', 'q', 'order', 'q', 'q', 'q', 'challenge'];
@@ -53,13 +55,84 @@ const STAR_CONSTS = [
               ['Antarès', 'Paikauhale'], ['Paikauhale', 'Larawag'], ['Larawag', 'Xamidimura'], ['Xamidimura', 'ζ2'], ['ζ2', 'La Queue'],
               ['La Queue', 'Sargas'], ['Sargas', 'ι1'], ['ι1', 'Girtab'], ['Girtab', 'Le Dard'], ['Le Dard', 'Lesath']],
       via: { 6: ['ζ2'], 8: ['ι1', 'Girtab'] } },
-    // Pas encore écrite : seulement sa forme, en aperçu (« Bientôt »)
-    { id: 'cassiopee', name: 'Cassiopée', of: 'de Cassiopée', opened: 'Cassiopée est ouverte', icon: '👑', soon: true,
-      myth: 'La reine vaniteuse de la mythologie grecque. Ses 5 étoiles dessinent un grand W.',
-      stars: [], extra: [['Caph', 88, 70.5, 2.27], ['Schedar', 65.4, 85.6, 2.24], ['Navi', 53.7, 61.5, 2.15], ['Ruchbah', 32.6, 64.2, 2.68], ['Segin', 12, 44.4, 3.37]],
-      lines: [['Caph', 'Schedar'], ['Schedar', 'Navi'], ['Navi', 'Ruchbah'], ['Ruchbah', 'Segin']], via: {} }
+    // 17/12 : les 7 suivantes (niveaux 431 à 500). Panneaux : le voyage continue, toujours plus loin, jusqu’à l’étoile Polaire.
+    { id: 'cassiopee', name: 'Cassiopée', of: 'de Cassiopée', opened: 'Cassiopée est ouverte', icon: '👑', first: 431, from: '2027-02-15',
+      sign: ['☀️', 'Le Soleil', '150 millions\nde km'],
+      myth: 'Une reine de la mythologie grecque, assise sur son trône. Dans le ciel du nord, on la voit toute l’année.',
+      card: { id: 'st4', theme: 'Constellations', icon: '✨', name: 'Cassiopée', rarity: 'epic', text: 'En 1572, une « étoile nouvelle » y a brillé aussi fort que Vénus, même en plein jour : une supernova.' },
+      stars: [['Rhô', 87, 103.8], ['Caph', 76.9, 92.6], ['Kappa', 64.7, 67.6], ['Schedar', 49.7, 102.2], ['Fulu', 48.4, 118],
+              ['Marfak', 23.3, 101.7], ['Navi', 45.3, 75.2], ['Ruchbah', 24.9, 69.8], ['Psi', 45, 28], ['Segin', 17.3, 42.7]],
+      extra: [['Achird', 45.4, 93.1, 3.46], ['Iota', 13, 12, 4.46]],
+      lines: [['Caph', 'Schedar'], ['Schedar', 'Navi'], ['Navi', 'Ruchbah'], ['Ruchbah', 'Segin']],
+      via: {} },
+    { id: 'cygne', name: 'Cygne', of: 'du Cygne', opened: 'Le Cygne est ouvert', icon: '🦢', first: 441, from: '2027-03-01',
+      sign: ['🪐', 'Neptune', '4,5 milliards\nde km'],
+      myth: 'Un grand cygne en plein vol, ailes déployées, au milieu de la Voie lactée. On le voit surtout l’été.',
+      card: { id: 'st5', theme: 'Constellations', icon: '✨', name: 'Cygne', rarity: 'epic', text: '61 du Cygne est la toute première étoile dont on a mesuré la distance, en 1838.' },
+      stars: [['Azelfafage', 16.7, 21.4], ['Deneb', 42.4, 48.8], ['Sadr', 50.7, 66.1], ['Fawaris', 73.5, 52.5], ['Kappa', 88, 25.3],
+              ['Albireo', 82.7, 108.6], ['Êta', 65.3, 84.1], ['Aljanah', 32.6, 83.1], ['Zêta', 12, 90.7], ['61 du Cygne', 23.3, 65.4]],
+      extra: [['Thêta', 78.4, 36.2, 4.49], ['Iota', 81.8, 31.2, 3.76], ['Omicron', 58.1, 46.5, 3.8], ['Nu', 30.9, 59.5, 3.94],
+              ['Xi', 28.6, 50, 3.72], ['Rhô', 14.5, 39.9, 3.98], ['Pi2', 12.2, 26.1, 4.23], ['Phi', 76.3, 100.9, 4.68]],
+      lines: [['Deneb', 'Sadr'], ['Sadr', 'Êta'], ['Êta', 'Albireo'], ['Fawaris', 'Sadr'], ['Sadr', 'Aljanah'], ['Fawaris', 'Thêta'],
+              ['Thêta', 'Iota'], ['Iota', 'Kappa'], ['Aljanah', 'Zêta']],
+      via: { 3: ['Thêta', 'Iota'] } },
+    { id: 'lion', name: 'Lion', of: 'du Lion', opened: 'Le Lion est ouvert', icon: '🦁', first: 451, from: '2027-03-15',
+      sign: ['🛰️', 'Voyager 1', '26 milliards\nde km'],
+      myth: 'Le lion de Némée, tué par Héraclès lors de ses douze travaux. On le voit surtout au printemps.',
+      card: { id: 'st6', theme: 'Constellations', icon: '✨', name: 'Lion', rarity: 'epic', text: 'Régulus tourne si vite sur elle-même, en 16 heures, qu’elle est toute aplatie aux pôles.' },
+      stars: [['Kappa', 84.5, 117.2], ['Alterf', 72.3, 114.7], ['Ras Elased', 72, 103.3], ['Adhafera', 65.5, 80.7], ['Algieba', 53.6, 80.5],
+              ['Al Jabhah', 45.7, 92.1], ['Régulus', 30.2, 94.5], ['Chertan', 32.8, 41.1], ['Zosma', 49.4, 39.2], ['Denebola', 26.8, 12.4]],
+      extra: [['Rasalas', 77.9, 96.5, 3.88], ['Subra', 28, 118, 3.52], ['Rhô', 18, 76.9, 3.84], ['Iota', 15.5, 35, 4],
+              ['93 Leo', 46.1, 12, 4.5]],
+      lines: [['Kappa', 'Alterf'], ['Alterf', 'Ras Elased'], ['Ras Elased', 'Rasalas'], ['Rasalas', 'Adhafera'], ['Adhafera', 'Algieba'], ['Algieba', 'Al Jabhah'],
+              ['Al Jabhah', 'Régulus'], ['Algieba', 'Zosma'], ['Zosma', 'Denebola'], ['Denebola', 'Chertan'], ['Chertan', 'Régulus']],
+      via: {} },
+    { id: 'pegase', name: 'Pégase', of: 'de Pégase', opened: 'Pégase est ouvert', icon: '🐴', first: 461, from: '2027-03-29',
+      sign: ['⭐', 'Proxima', '4,2\nannées-lumière'],
+      myth: 'Le cheval ailé de la mythologie grecque. Dans le ciel d’automne, on le voit… la tête en bas !',
+      card: { id: 'st7', theme: 'Constellations', icon: '✨', name: 'Pégase', rarity: 'epic', text: 'Pégase est la 7e plus grande des 88 constellations du ciel.' },
+      stars: [['Salm', 34.8, 76], ['Algenib', 52.5, 115.9], ['Scheat', 24.3, 64.1], ['Matar', 19.6, 51.1], ['Sadalbari', 34.7, 56.7],
+              ['Helvetios', 44.7, 62.3], ['Markab', 59.4, 68.7], ['Homam', 73, 54.2], ['Biham', 88, 33.1], ['Enif', 78.1, 14.1]],
+      extra: [['Alpheratz', 14, 103.5, 2.07], ['Pi', 12, 31.1, 4.28], ['Iota', 34, 29.7, 3.77], ['Kappa', 33, 15.3, 4.14]],
+      lines: [['Markab', 'Scheat'], ['Scheat', 'Alpheratz'], ['Alpheratz', 'Algenib'], ['Algenib', 'Markab'], ['Markab', 'Homam'], ['Homam', 'Biham'],
+              ['Biham', 'Enif'], ['Scheat', 'Matar'], ['Matar', 'Pi'], ['Scheat', 'Sadalbari'], ['Sadalbari', 'Iota'], ['Iota', 'Kappa']],
+      via: { 1: ['Alpheratz'] } },
+    { id: 'andromede', name: 'Andromède', of: 'd’Andromède', opened: 'Andromède est ouverte', icon: '👸', first: 471, from: '2027-04-12',
+      sign: ['✨', 'Sirius', '8,6\nannées-lumière'],
+      myth: 'Une princesse de la mythologie grecque. Tout près d’elle, on voit à l’œil nu une autre galaxie que la nôtre !',
+      card: { id: 'st8', theme: 'Constellations', icon: '✨', name: 'Andromède', rarity: 'epic', text: 'La galaxie d’Andromède est si loin que sa lumière a voyagé 2,5 millions d’années pour arriver jusqu’à nous.' },
+      stars: [['Veritate', 82.6, 104.9], ['Alpheratz', 33.1, 118], ['Delta', 18.5, 94.3], ['Mirach', 15.5, 62.9], ['Almach', 12.4, 12],
+              ['Titawin', 20.8, 31.9], ['Nembus', 44.2, 14.2], ['Adhil', 40.4, 30.7], ['Mu', 30.9, 63.2], ['La Galaxie', 46.2, 63.6]],
+      extra: [['Pi', 28.1, 87.8, 4.34], ['Sigma', 47.3, 89.3, 4.51], ['Thêta', 53, 84.4, 4.61], ['Phi', 51.3, 33.4, 4.26],
+              ['Iota', 87.6, 88.6, 4.29]],
+      lines: [['Alpheratz', 'Delta'], ['Delta', 'Mirach'], ['Mirach', 'Almach'], ['Mirach', 'Mu']],
+      via: {} },
+    { id: 'gemeaux', name: 'Gémeaux', of: 'des Gémeaux', opened: 'Les Gémeaux sont ouverts', icon: '👬', first: 481, from: '2027-04-26',
+      sign: ['⭐', 'Pollux', '34\nannées-lumière'],
+      myth: 'Deux jumeaux inséparables de la mythologie grecque, placés côte à côte dans le ciel par Zeus.',
+      card: { id: 'st9', theme: 'Constellations', icon: '✨', name: 'Gémeaux', rarity: 'epic', text: 'Castor n’est pas une étoile, mais six : trois couples d’étoiles qui tournent ensemble.' },
+      stars: [['Tejat', 58.6, 104], ['Mebsuta', 58.7, 80.9], ['Thêta', 88, 57.1], ['Tau', 66.9, 49.2], ['Castor', 65.1, 27.1],
+              ['Pollux', 46.5, 23.8], ['Wasat', 32.1, 55.4], ['Mekbuda', 33.2, 72], ['Alhena', 29, 103.4], ['Alzirr', 12.1, 103.4]],
+      extra: [['Upsilon', 45.2, 33.7, 4.06], ['Iota', 52.3, 41.1, 3.78], ['Kappa', 32.6, 29.9, 3.57], ['Lambda', 12, 66.4, 3.58],
+              ['Nu', 47.3, 103.5, 4.13], ['Propus', 62.5, 111, 3.31], ['Jishui', 74.4, 19, 4.89]],
+      lines: [['Castor', 'Tau'], ['Tau', 'Thêta'], ['Tau', 'Mebsuta'], ['Mebsuta', 'Tejat'], ['Tejat', 'Propus'], ['Mebsuta', 'Nu'],
+              ['Pollux', 'Upsilon'], ['Upsilon', 'Wasat'], ['Wasat', 'Mekbuda'], ['Mekbuda', 'Alhena'], ['Wasat', 'Lambda'], ['Lambda', 'Alzirr'],
+              ['Pollux', 'Kappa'], ['Tau', 'Iota'], ['Iota', 'Upsilon']],
+      via: { 5: ['Upsilon'] } },
+    { id: 'petite-ourse', name: 'Petite Ourse', of: 'de la Petite Ourse', opened: 'La Petite Ourse est ouverte', icon: '🧸', first: 491, from: '2027-05-10',
+      sign: ['⭐', 'Étoile polaire', 'environ 440\nannées-lumière'],
+      myth: 'Au bout de sa queue brille l’étoile Polaire : presque immobile, tout le ciel semble tourner autour d’elle.',
+      card: { id: 'st10', theme: 'Constellations', icon: '✨', name: 'Petite Ourse', rarity: 'epic', text: 'Il y a près de 5 000 ans, ce n’était pas l’étoile Polaire qui montrait le nord, mais Thuban, une étoile du Dragon.' },
+      stars: [['Tau', 12, 116.2], ['Xi', 40.2, 112.4], ['4 UMi', 58.9, 75.5], ['Kochab', 39.1, 83.9], ['Pherkad', 23.1, 86.1],
+              ['Êta', 25, 58], ['Zêta', 39.1, 59.3], ['Epsilon', 49, 35.9], ['Yildun', 68.7, 22], ['Polaire', 88, 13.8]],
+      extra: [],
+      lines: [['Polaire', 'Yildun'], ['Yildun', 'Epsilon'], ['Epsilon', 'Zêta'], ['Zêta', 'Kochab'], ['Kochab', 'Pherkad'], ['Pherkad', 'Êta'],
+              ['Êta', 'Zêta']],
+      via: {} }
 ];
 const STAR_CARDS = STAR_CONSTS.filter(c => !c.soon).map(c => c.card);
+/* 17/12 : « descendant » n’est pas une faute de frappe d’« ascendant » (question des Gémeaux) : refusé dans les deux sens. */
+if (STARS_ON && typeof CLOSE_WRONG !== 'undefined') CLOSE_WRONG.push([/^(?:(?:mon|son|ton) )?ascendants?$/, /^(?:(?:mon|son|ton) )?descendants?$/]);
 
 /* ---------- Progression ---------- */
 function starData() {
@@ -861,8 +934,8 @@ function starCardsSection(container, btnFn) {
     const head = el('div', 'card-theme-head is-const');
     head.textContent = `✨ Constellations · ${n}/${STAR_CARDS.length}${n === STAR_CARDS.length ? ' ✓' : ''}`;
     const row = el('div', 'card-row');
-    row.style.setProperty('--per-row', String(Math.max(6, STAR_CARDS.length)));
-    row.style.setProperty('--per-row-phone', String(Math.max(6, STAR_CARDS.length)));
+    row.style.setProperty('--per-row', String(STAR_CARDS.length));   // 17/12 : 10 cartes = 1 ligne sur grand écran, 2 lignes de 5 sur téléphone
+    row.style.setProperty('--per-row-phone', String(Math.ceil(STAR_CARDS.length / 2)));
     for (const card of STAR_CARDS) {
         if (state.data.cards[card.id]) { row.append(btnFn(card)); continue; }
         const box = el('button', `kcard is-missing rarity-${card.rarity}`);
