@@ -12184,7 +12184,8 @@ function vitrineSeason(k) {
     try { demo = new URLSearchParams(location.search).get('demo'); } catch (err) { /* sans adresse */ }
     if (demo && k === vitrineWeek() && VITRINE_SEASONS.some(se => se.id === demo)) return VITRINE_SEASONS.find(se => se.id === demo);
     const md = shiftDays(VITRINE_START, 7 * k).slice(5);
-    return VITRINE_SEASONS.find(se => (se.from <= se.to ? md >= se.from && md <= se.to : md >= se.from || md <= se.to)) || null;
+    const ymd = shiftDays(VITRINE_START, 7 * k);
+    return VITRINE_SEASONS.find(se => (!se.year || ymd.startsWith(se.year)) && (se.from <= se.to ? md >= se.from && md <= se.to : md >= se.from || md <= se.to)) || null;   // 20/12 : year = une seule année (Médina : collection de l'escale au Maghreb, plus jamais vendue)
 }
 const vitrineCache = {};
 const VITRINE_RETURNS_FROM = 5;   // 1er retour possible : le lundi 30/11/2026
@@ -12436,7 +12437,7 @@ const AV_OUTFITS_ON = true;   // 1.3 (29/11) : pour tous
 /** 05/12 (1.4) : les 3 objets du rayon de Noël forment une vraie collection, avec son nom (≠ « 🎄 Noël » de la vitrine, semaine du 21/12). */
 const NOEL_COLL = { name: 'Veillée de Noël', icon: '🧦' };
 function avOutfitList() {
-    const list = AV_COLLECTIONS.map(c => ({ id: c.id, name: c.name, icon: c.icon, items: c.items.map(id => AVI[id]).filter(Boolean) }));
+    const list = AV_COLLECTIONS.filter(c => !c.items.some(id => AVI[id] && AVI[id].escale)).map(c => ({ id: c.id, name: c.name, icon: c.icon, items: c.items.map(id => AVI[id]).filter(Boolean) }));   // 20/12 : Médina vient de l'escale (rangée 🧳)
     const noel = AV_ALL.filter(it => it.rayon === 'noel');
     if (noel.length) list.push({ id: 'rayon-noel', name: V14 ? NOEL_COLL.name : 'Rayon de Noël', icon: V14 ? NOEL_COLL.icon : '🎄', items: noel });
     const sky = AV_ALL.filter(it => it.sky);   // 04/12 (1.4) : collection « Céleste » (au-dessus des nuages)

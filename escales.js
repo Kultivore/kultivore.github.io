@@ -15,6 +15,8 @@
    Sauvegarde : data.escales = { <id> : { open: jour, done: { n: jour }, stamp: jour } }.
    ============================================================ */
 // 18/11 : aussi dans l'APPLI Android (testeurs), pas encore sur le site
+/* 20/12 (1.6) : l'Escale au Maghreb s'ouvre le jeudi 24/12 (jour où la case du calendrier de l'Avent donne un billet). */
+const ESC_MAGHREB_FROM = '2026-12-24';
 const ESCALES_ON = true;   // 1.3 (29/11) : aussi sur le site (avant : bac à sable et appli seulement)
 const ESCALES = [
     { id: 'japon', name: 'Japon', at: 'au Japon', icon: '🗾', flag: '🇯🇵', hat: 'japon', cls: 'esc-japon', blurb: 'Mont Fuji, sushis, mangas, samouraïs…',
@@ -28,7 +30,7 @@ const ESCALES = [
       card: { id: 'esc-usa', theme: 'Escales', icon: '🗽', name: 'Escale aux États-Unis', rarity: 'event', text: 'Gagnée en terminant l’Escale aux États-Unis.' } },
     { id: 'grece', name: 'Grèce', at: 'en Grèce', icon: '🏛️', blurb: 'Acropole, dieux de l’Olympe, îles…', soon: 'Bientôt' },
     { id: 'egypte', name: 'Égypte', at: 'en Égypte', icon: '🏺', blurb: 'Pyramides, pharaons, Nil…', soon: 'Bientôt' },
-    { id: 'maghreb', name: 'Maghreb', at: 'au Maghreb', icon: '🕌', hat: 'maghreb', cls: 'esc-maghreb', blurb: 'Médinas, couscous, Sahara, raï…', soon: 'Plus tard',   // 17/11 : prêt, mais publié plus tard (choix de l'utilisateur)
+    { id: 'maghreb', name: 'Maghreb', at: 'au Maghreb', icon: '🕌', hat: 'maghreb', cls: 'esc-maghreb', blurb: 'Médinas, couscous, Sahara, raï…', soon: (V16 && (BAC || todayKey() >= ESC_MAGHREB_FROM)) ? null : 'Plus tard', opensOn: V16 ? '24 déc.' : null,   // 17/11 : prêt, mais publié plus tard (choix de l'utilisateur)
       stages: ['Premiers pas', 'Marrakech · médinas', 'Sahara · histoire'], decor: ['🕌', '🐪', '🏜️', '🫖', '🌴', '⭐', '🌙', '🥘', '🦂', '🏺'],
       card: { id: 'esc-maghreb', theme: 'Escales', icon: '🕌', name: 'Escale au Maghreb', rarity: 'event', text: 'Gagnée en terminant l’Escale au Maghreb.' } }
 ];
@@ -444,7 +446,7 @@ function escRenderPage() {
     section('Bientôt', soon, x => {
         const row = escRow(x);
         row.sub.textContent = x.blurb;
-        row.btn.textContent = `🔒 ${V11 ? 'Bientôt' : x.soon || 'Bientôt'}`;   // 23/11 (1.1) : « Bientôt » pour toutes (le Maghreb disait « Plus tard »)
+        row.btn.textContent = `🔒 ${x.opensOn || (V11 ? 'Bientôt' : x.soon || 'Bientôt')}`;   // 20/12 (1.6) : date d'ouverture si on la connaît   // 23/11 (1.1) : « Bientôt » pour toutes (le Maghreb disait « Plus tard »)
         row.btn.className = 'esc-btn is-ghost';
         row.box.classList.add('is-soon');
         return row.box;
@@ -795,6 +797,8 @@ async function escOpenLootChest(e, k) {
     const ed = escEntry(e);
     ed.chests = ed.chests || {};
     ed.chests[k] = todayKey();
+    const had = !!(d.av.owned[it.id] || d.av.grant[it.id]);   // 20/12 : déjà à moi (Médina obtenue en novembre)
+    if (had) d.coins += ESC_HAD_COINS;
     d.av.grant[it.id] = 1; d.av.known[it.id] = 1; d.av.opened[it.id] = 1;
     saveData();
     if (typeof avCheck === 'function') avCheck();
@@ -804,6 +808,12 @@ async function escOpenLootChest(e, k) {
     launchConfetti();
     const art = escLootAvatar(it);
     art.classList.add('esc-chest-reveal');
+    if (had) {
+        if (typeof renderHeader === 'function') renderHeader();
+        await askConfirm({ art, title: `🎁 +${ESC_HAD_COINS} 🪙`, text: `Tu as déjà ${AV_TYPE_NAME[it.type].toLowerCase()} « ${it.name} » de la collection « ${ESC_LOOK_NAME[e.id] || e.name} » : voici ${ESC_HAD_COINS} pièces à la place.`, yes: 'Super !' });
+        escRenderPage();
+        return;
+    }
     const wear = await askConfirm({
         art, title: '🎁 Nouveau pour ton avatar !',
         text: `${AV_TYPE_NAME[it.type]} « ${it.name} » de la collection « ${ESC_LOOK_NAME[e.id] || e.name} ». Il t’attend dans Profil → Mon avatar.`,
@@ -978,9 +988,13 @@ function escCarnet(done = x => escFinished(x.id)) {   // 17/11 : « done » = le
 const ESC_LOOKS = {
     japon:  [['pic', '🍣', 'Sushi'], ['bg', null, 'Cerisiers'], ['frame', null, 'Torii']],
     italie: [['pic', '🍕', 'Pizza'], ['bg', null, 'Toscane'], ['frame', null, 'Mosaïque']],
-    usa:    [['pic', '🗽', 'Liberté'], ['bg', null, 'Skyline'], ['frame', null, 'Stars & Stripes']]
+    usa:    [['pic', '🗽', 'Liberté'], ['bg', null, 'Skyline'], ['frame', null, 'Stars & Stripes']],
+    maghreb: [['pic', '🪬', 'Khamsa'], ['bg', null, 'Dunes'], ['frame', null, 'Zellige']]   // 20/12 (1.6) : la collection « Médina » (vendue une semaine en novembre) devient celle de l'escale
 };
-const ESC_LOOK_NAME = { japon: 'Sakura', italie: 'Dolce vita', usa: 'Big Apple' };
+const ESC_LOOK_IDS = { maghreb: ['pic-khamsa', 'bg-dunes', 'fr-zellige'] };   // objets qui existaient déjà (sinon : pic-esc-<id>…)
+const escLootId = (e, i, type) => ESC_LOOK_IDS[e.id]?.[i] || `${type === 'frame' ? 'fr' : type}-esc-${e.id}`;
+const ESC_HAD_COINS = 100;   // objet de la collection déjà possédé : 100 pièces à la place
+const ESC_LOOK_NAME = { japon: 'Sakura', italie: 'Dolce vita', usa: 'Big Apple', maghreb: 'Médina' };
 /** Étape k (1, 2, 3) d'une escale terminée ? (étape 3 = défi final réussi) */
 function escStageDone(e, k) {
     if (k >= 3) return escFinished(e.id);
@@ -988,10 +1002,12 @@ function escStageDone(e, k) {
     for (let n = 1; n <= 5 * k; n++) if (!done[n]) return false;
     return true;
 }
-const escLootItems = e => (ESC_LOOKS[e.id] || []).map((x, i) => AVI[`${x[0] === 'frame' ? 'fr' : x[0]}-esc-${e.id}`]).filter(Boolean);
+const escLootItems = e => (ESC_LOOKS[e.id] || []).map((x, i) => AVI[escLootId(e, i, x[0])]).filter(Boolean);
 if (ESCALES_ON && V11 && typeof AV_ALL !== 'undefined') {
     ESCALES.filter(escReady).forEach(e => (ESC_LOOKS[e.id] || []).forEach(([type, emoji, name], i) => {
         const k = i + 1;
+        const old = AVI[escLootId(e, i, type)];   // objet déjà existant (Médina) : il devient une récompense de l'escale, plus jamais vendu
+        if (old) { old.kind = 'earn'; delete old.price; old.escale = e.id; old.step = k; old.how = k < 3 ? `Ouvre le coffre de l’étape ${k} de l’Escale ${e.at}` : `Ouvre le coffre du défi final de l’Escale ${e.at}`; old.test = () => !!escEntry(e)?.chests?.[k]; return; }
         const it = { id: `${type === 'frame' ? 'fr' : type}-esc-${e.id}`, type, kind: 'earn', name, escale: e.id, step: k,
             how: k < 3 ? `Ouvre le coffre de l’étape ${k} de l’Escale ${e.at}` : `Ouvre le coffre du défi final de l’Escale ${e.at}`, test: () => !!escEntry(e)?.chests?.[k] };   // donné en ouvrant le coffre sur le chemin (escOpenLootChest)
         if (emoji) it.emoji = emoji;
@@ -1293,7 +1309,11 @@ const ESC_SOUVENIR = {
     40624: '🎸', 40625: '🎭', 40626: '🎬', 40627: '🎤', 40628: '👑', 40629: '🚀', 40630: '💖', 40631: '💪', 40632: '🛡️', 40633: '💋', 40634: '📱', 40635: '🚀',
     40636: '🧸', 40637: '🎷', 40638: '📺', 40639: '🎧', 40640: '🏍️', 40641: '🌳', 40642: '🚢', 40643: '🔔', 40644: '🪶', 40645: '🦬', 40646: '🗳️', 40647: '🛡️',
     40648: '⛏️', 40649: '🧸', 40650: '🎩', 40651: '🛰️', 40652: '🏛️', 40653: '📜', 40654: '🏰', 40655: '🐴', 40656: '🗿', 40657: '🏹', 40658: '⛪', 40659: '🎙️',
-    // Maghreb (publié plus tard)
+    40400: '🍲', 40401: '🐑', 40402: '🌿', 40403: '🌭', 40404: '🌶️', 40405: '🌴', 40406: '🥐', 40407: '🥟', 40408: '🫒', 40409: '🥞', 40410: '🙏', 40411: '🕊️',
+    40412: '🤏', 40413: '🛍️', 40414: '🧥', 40415: '🥿', 40416: '⛰️', 40417: '🌊', 40418: '🏙️', 40419: '💰', 40420: '🫒', 40421: '🖐️', 40422: '♨️', 40423: '🥧',
+    40424: '🧱', 40425: '🏘️', 40426: '🕌', 40427: '🌬️', 40428: '🚪', 40429: '🎨', 40430: '🎩', 40431: '🔷', 40432: '🎤', 40433: '🎶', 40434: '⚽', 40435: '🏆',
+    40436: '⚽', 40437: '🎭', 40438: '🕌', 40439: '🏝️', 40440: '🏙️', 40441: '⛴️', 40442: '🌴', 40443: '🏜️', 40444: '🦊', 40445: '🐪', 40446: '🧕', 40447: '🗣️',
+    40448: '🌬️', 40449: '🏛️', 40450: '🧭', 40451: '👑', 40452: '🎬', 40453: '📖', 40454: '🏜️', 40455: '🔤', 40456: '🏰', 40457: '🎉', 40458: '🏔️', 40459: '👔',
 };
 
 /** 17/11 : bruit d'avion qui décolle (moteur qui monte + souffle), seulement si le son est activé. */

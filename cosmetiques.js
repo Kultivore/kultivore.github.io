@@ -204,5 +204,5 @@ const VITRINE_SEASONS = [
     { id: 'chine',     from: '01-30', to: '02-07' },
     { id: 'valentin',  from: '02-08', to: '02-14' },
     { id: 'printemps', from: '03-16', to: '03-29' },
-    { id: 'maghreb',   from: '11-02', to: '11-08' }    // Escale au Maghreb : semaine du 2 novembre (2026-10-30)
+    { id: 'maghreb',   from: '11-02', to: '11-08', year: '2026' }    // Escale au Maghreb : semaine du 2 novembre (2026-10-30)
 ];
