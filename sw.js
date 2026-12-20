@@ -286,6 +286,7 @@ const FILES = [
     './emoji/1f981.svg',
     './emoji/1f987.svg',
     './emoji/1f98a.svg',
+    './emoji/1f426-200d-2b1b.svg',
     './emoji/1f98d.svg',
     './emoji/1f996.svg',
     './emoji/1f9b6.svg',

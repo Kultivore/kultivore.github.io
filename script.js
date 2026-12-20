@@ -29,6 +29,9 @@ const V15 = true;   // 06/12 : 1.5 EN LIGNE POUR TOUS (site + appli 1.5, version
 // 09/12 : MISE À JOUR 1.6 : d'abord dans le bac à sable ; pour tous (site + appli 1.6, versionCode 9) : true
 const V16 = BAC;
 if (V16) document.documentElement.classList.add('v16');
+// 20/12 : MISE À JOUR 1.7 : d'abord dans le bac à sable ; pour tous (site + appli 1.7, versionCode 10) : true
+const V17 = BAC;
+if (V17) document.documentElement.classList.add('v17');
 /* 05/12 (1.4) : noms des niveaux 301-400 cohérents avec l'altitude (niveau 400 = bord de l'espace, 100 km ; plus haut = un futur
    palier « étoiles ») : « Orbite basse » (au-delà de 160 km) devient « Mésosphère » (50-85 km), « Ligne de Kármán » (100 km)
    passe au dernier niveau de questions, juste sous le 400, à la place d'« Aux portes des étoiles ». */
@@ -99,6 +102,9 @@ if (V16) {
         if (f && f.add && Array.isArray(q.a)) for (const x of f.add) if (!q.a.includes(x)) q.a.push(x);
     }
 }
+// 20/12 (1.7) : rébus « Le Corbeau et le Renard » avec un vrai corbeau noir (avant : un oiseau rouge) ; l'explication est du texte :
+// pas de 🐦‍⬛ dedans (les téléphones d'avant Android 14 l'affichent en deux morceaux, oiseau + carré noir)
+if (V17) { const q = QUESTIONS.find(x => x.id === 2237); if (q) { q.rebus = ['🐦‍⬛', '🦊', '🧀']; q.exp = q.exp.replace('🐦 Le Corbeau', 'Le Corbeau'); } }
 const AV_TONE_ON = true;   // 13/11 : interrupteur « Vif | Pastel » des couleurs unies d'avatar (EN LIGNE POUR TOUS)
 const STORAGE_KEY = BAC ? 'kultivo_bac' : 'cultureG_v2';
 // 14/11 : copie de secours sur l'appareil = la partie telle qu'elle était avant la 1re sauvegarde du jour (« la veille »),
