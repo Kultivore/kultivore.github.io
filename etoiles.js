@@ -246,8 +246,7 @@ async function starTap(c, n) {
     const kind = STAR_KINDS[n - c.first];
     const lv = kind === 'q' ? starQuestionLevels(c) : null;
     const rv = lv ? starReviews(c, n, lv).length : 0;
-    const sp = lv ? (lv[n] || []).find(starSpecial) : null;
-    const what = kind === 'q' ? `6 questions${rv ? ` + ${plural(rv, 'révision', 'révisions')}` : ''}${sp ? ` · dont ${sp.rebus ? 'un rébus 🧩' : sp.tf ? 'un vrai ou faux' : 'une date à deviner'}` : ''}`
+    const what = kind === 'q' ? `6 questions${rv ? ` + ${plural(rv, 'révision', 'révisions')}` : ''}`   // 20/12 : le rébus / vrai ou faux est déjà dit sur la carte de la constellation
         : kind === 'pairs' ? '3 grilles de paires' : kind === 'order' ? '3 frises de 5 cartes · 2 cœurs' : '10 questions de la constellation · 2 cœurs';
     syncDrops();
     const drops = state.data.drops;

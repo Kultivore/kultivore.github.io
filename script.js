@@ -74,6 +74,31 @@ if (V14) {
         if (f.exp) q.exp = f.exp;
     }
 }
+/* 20/12 (1.6) : signalements du 07 au 19/12 (choix de l'utilisateur), réponses ajoutées au chargement comme V14_QFIX. */
+const V16_QFIX = {
+    4790: { add: ['Le trophée aux grandes oreilles', 'Trophée aux grandes oreilles'] },
+    27: { add: ['H20'] },                                                            // zéro au lieu de la lettre O
+    5186: { add: ['Gargantuesque'] },                                                // aussi un géant de Rabelais (« repas gargantuesque »)
+    5416: { add: ['Mise en bouche', 'Mise-en-bouche', 'Une mise en bouche'] },
+    13274: { add: ['Rechargement par induction', 'Rechargement sans fil'] },
+    22202: { add: ['Un travail titanesque', 'Travail titanesque'] },
+    40256: { add: ['Roberto Begnini', 'Begnini'] },                                  // gn inversé, faute très courante
+    5120: { add: ['Cril', 'Kril'] },
+    15292: { add: ['Pierre Boule', 'Boule'] },
+    14243: { add: ['Dragostea din teu'] },
+    12109: { add: ['Lugdunum'] },                                                    // nom romain de Lyon
+    10223: { add: ['IInd Empire', 'Le IInd Empire'] },
+    5235: { add: ['Redcar'] },                                                        // autre nom de scène (2022)
+    11224: { add: ['La fibre', 'Fibre', 'Fibres végétales'] }                         // singulier : « finre » (b / n voisins) passe ainsi
+};
+if (V16) {
+    const banks = [QUESTIONS, typeof TRAINING_QUESTIONS !== 'undefined' ? TRAINING_QUESTIONS : [],
+        ...Object.values(window.EVENT_BANKS || {}), ...Object.values(window.ESCALE_BANKS || {}).map(b => b.questions || [])];
+    for (const bank of banks) for (const q of (Array.isArray(bank) ? bank : [])) {
+        const f = q && V16_QFIX[q.id];
+        if (f && f.add && Array.isArray(q.a)) for (const x of f.add) if (!q.a.includes(x)) q.a.push(x);
+    }
+}
 const AV_TONE_ON = true;   // 13/11 : interrupteur « Vif | Pastel » des couleurs unies d'avatar (EN LIGNE POUR TOUS)
 const STORAGE_KEY = BAC ? 'kultivo_bac' : 'cultureG_v2';
 // 14/11 : copie de secours sur l'appareil = la partie telle qu'elle était avant la 1re sauvegarde du jour (« la veille »),
@@ -625,6 +650,7 @@ function judgeV1(input, rawAnswers, question = '') {
    Marge par mot : 1-3 lettres exact ; 4 lettres une voisine (½) ou une inversion ; 5-8 lettres 1 faute ; 9 et plus 2 fautes.
    Tout ce qui est accepté ainsi compte comme une faute de frappe (« Accepté, mais attention à l'orthographe »). */
 const JUDGE_VERSION = 2;
+let JUDGE_ALT = true;   // 20/12 : interrupteur des essais de judgeAltInputs (les tests comparent avec / sans)
 const judgeRaw = (input, rawAnswers, question = '') => (JUDGE_VERSION === 1 ? judgeV1 : judgeV2)(input, rawAnswers, question);
 // 17/11 : apostrophe oubliée (« linde », « anatomie dune chute ») = réponse sans apostrophe, essayée seulement si c'était faux
 const APOS_RE = /['’‘ʼ`´]/g;
@@ -646,11 +672,56 @@ function closeWrong(input, rawAnswers) {
         return a !== t && CLOSE_WRONG.some(([x, y]) => (x.test(t) && y.test(a)) || (y.test(t) && x.test(a)));
     });
 }
+/* 20/12 (1.6, signalements) : autres façons d'écrire la réponse, essayées seulement si c'était faux.
+   1) « 1,2,3 soleil » : plusieurs virgules entre des chiffres = une liste (pas un nombre à virgule ; « 42,195 » reste un nombre) ;
+   2) « 1 ko », « 1 année lumière » : un « 1 » au début = « un / une » (seulement si la réponse n'a pas de chiffre) ;
+   3) « bonal6 » : un chiffre collé à des lettres = la lettre de sa touche (appui long sur la rangée du haut du clavier du téléphone,
+      AZERTY a1 z2 e3… p0 ou QWERTY q1 w2…), compté comme faute de frappe (seulement si la réponse n'a pas de chiffre) ;
+   4) expressions : « zvoir la main verte » = « avoir… » (une lettre voisine sur « avoir » / « être », même longueur), faute de frappe. */
+const DIGIT_KEYS = [[...'pazertyuio'], [...'pqwertyuio']];   // index = chiffre
+let altKnownCache = { size: -1, set: null };
+function altKnown() {   // toutes les réponses du jeu (sans limite de longueur) : une réponse d'une autre question n'a jamais droit aux règles de secours
+    const W = typeof window !== 'undefined' ? window : {};
+    const banks = [typeof QUESTIONS !== 'undefined' ? QUESTIONS : [], typeof TRAINING_QUESTIONS !== 'undefined' ? TRAINING_QUESTIONS : [],
+        ...Object.values(W.EVENT_BANKS || {}), ...Object.values(W.ESCALE_BANKS || {}).map(b => (b && b.questions) || []),
+        ...Object.values(W.STAR_BANKS || {}).map(b => Array.isArray(b) ? b : ((b && b.questions) || []))];
+    const size = banks.reduce((n, b) => n + (b.length || 0), 0);
+    if (altKnownCache.size === size) return altKnownCache.set;
+    const set = new Set();
+    for (const bank of banks) for (const q of bank || []) for (const raw of q.a || []) if (typeof raw === 'string') { const n = normalize(raw); set.add(n); set.add(stripArticles(n) || n); }
+    altKnownCache = { size, set };
+    return set;
+}
+function judgeAltInputs(input, answers, question) {
+    const s = String(input);
+    const out = [];
+    const kn = altKnown(), ni = normalize(s);
+    if (kn.has(ni) || kn.has(stripArticles(ni) || ni)) return out;
+    const ansDigits = answers.some(a => /\d/.test(a));
+    if (/\d\s*,\s*\d+\s*,\s*\d/.test(s)) out.push([s.replace(/(\d)\s*,\s*(?=\d)/g, '$1 '), false]);
+    if (!ansDigits) {
+        if (/^\s*1\s+\p{L}/u.test(s)) out.push([s.replace(/^\s*1\s+/, 'un '), false], [s.replace(/^\s*1\s+/, 'une '), false]);
+        if (/\p{L}\d|\d\p{L}/u.test(s)) for (const map of DIGIT_KEYS) out.push([s.replace(/(?<=\p{L})\d|\d(?=\p{L})/gu, d => map[+d]), true]);
+    }
+    if (/expression|que veut dire|que signifie/i.test(question)) {
+        const w = normalize(s).split(' ');
+        if (w.length > 1) for (const v of ['avoir', 'etre']) {
+            if (w[0] !== v && w[0].length === v.length && typoCost(w[0], v) <= (v === 'avoir' ? 1 : 0.5) && answers.some(a => normalize(a).startsWith(v + ' ')))
+                out.push([[v, ...w.slice(1)].join(' '), true]);
+        }
+    }
+    return out;
+}
 function judge(input, rawAnswers, question = '') {
     if (closeWrong(input, rawAnswers)) return 'wrong';
     const v0 = judgeOne(input, rawAnswers, question);
     if (v0 !== 'wrong') return v0;
     const strs = rawAnswers.filter(r => typeof r === 'string');
+    if (V16 && JUDGE_ALT) for (const [alt, typoOnly] of judgeAltInputs(input, strs, question)) {
+        if (closeWrong(alt, rawAnswers)) continue;
+        const w = judgeOne(alt, rawAnswers, question);
+        if (w !== 'wrong') return typoOnly ? 'typo' : w;
+    }
     const alt = [];
     for (const r of strs) {
         if (REGNAL_ONE.test(r)) alt.push(r.replace(REGNAL_ONE, '$11'), r.replace(REGNAL_ONE, '$1I'));
@@ -15299,11 +15370,16 @@ function initBac() {
 const V13 = true;   // 1.3 en ligne pour tous (29/11)
 /* 05/12 : MISE À JOUR 1.4 (dans le bac tant que V14 = BAC). LE JOUR DE LA SORTIE : V14 = true, MOUNT_ON = true (montagne.js)
    et NOTES_DAY = le jour de la sortie (les joueurs qui ont joué AVANT ce jour voient la fenêtre une fois). */
-const NOTES_DAY = V14 ? '2026-12-06' : V13 ? '2026-11-30' : '2026-11-24';   // 24/11 : mise à jour 1.1 (avant : 12/11, l'encyclopédie des savoirs)
+const NOTES_DAY = V16 ? '2026-12-21' : V14 ? '2026-12-06' : V13 ? '2026-11-30' : '2026-11-24';   // 24/11 : mise à jour 1.1 (avant : 12/11, l'encyclopédie des savoirs)
 /* 29/11 : version COURTE (choix de l'utilisateur, après un essai plus long avec « Et aussi ») : les 3 grandes nouveautés, une ligne
    courte chacune. Sur le SITE, une 2e page explique les Escales (textes validés le 17/11, ESC_PATCH_NOTES d'escales.js).
    showPatchPage sait encore afficher un titre de partie (['§', titre]) et des lignes plus petites (4e élément 'small'). */
-const PATCH_NOTES = V14 ? [
+const PATCH_NOTES = V16 ? [   // 20/12 : 1.6, texte validé par l'utilisateur (NOTES_DAY = jour de la sortie)
+    ['✨', 'Les étoiles', '100 niveaux après le 400, en 10 constellations. Les 2 premières s’ouvrent aujourd’hui, puis 2 nouvelles chaque lundi.'],
+    ['🕌', 'Nouvelle escale le 24 décembre : le Maghreb', 'Avec sa collection d’avatar « Médina ».'],
+    ['📚', 'Livres terminés', 'Les livres terminés de l’encyclopédie ont maintenant leur marque « ✓ Complet ».'],
+    ['⚡', 'Plus rapide', 'Le parcours se recharge plus vite après chaque partie.']
+] : V14 ? [
     ['🏔️', 'Une montagne à gravir', 'Le parcours devient une vraie montagne : du village jusqu’au sommet, puis le ciel. En décembre, elle se couvre de neige !'],
     ['🔑', 'Connexion avec Google', 'Un seul bouton pour sauvegarder ta partie, sans mot de passe à retenir.'],
     ['📤', 'Invite tes amis', `Le bouton « Partager » du Profil envoie ton lien : tes amis t’ajoutent d’un seul tap.${IS_APP ? ' Et tu peux noter Kultivore !' : ''}`],
