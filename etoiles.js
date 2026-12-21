@@ -11,7 +11,7 @@
    17/12 : les 10 constellations sont écrites (Grande Ourse → Petite Ourse, niveaux 401 à 500). Les 7 dernières : projection
    gnomonique (scratchpad etoiles/sky7_build.js), étoiles des listes Wikipédia ; panneaux de distance croissante (Soleil → étoile Polaire).
    ============================================================================================================ */
-const STARS_ON = BAC && NUAGES && typeof window.STAR_BANKS === 'object';
+const STARS_ON = NUAGES && typeof window.STAR_BANKS === 'object';
 const STAR_KINDS = ['q', 'q', 'pairs', 'q', 'q', 'order', 'q', 'q', 'q', 'challenge'];
 const STAR_PLANNED = 10;   // constellations prévues en tout (numéro des cartes « 1/10 »)
 const STAR_T = 3.4;        // difficulté visée des paires et des frises : comme au-dessus des nuages

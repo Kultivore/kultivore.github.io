@@ -27,7 +27,7 @@ if (V14) document.documentElement.classList.add('v14');
 // 06/12 : MISE À JOUR 1.5 : d'abord dans le bac à sable ; pour tous (site + appli 1.5) : true
 const V15 = true;   // 06/12 : 1.5 EN LIGNE POUR TOUS (site + appli 1.5, versionCode 8)
 // 09/12 : MISE À JOUR 1.6 : d'abord dans le bac à sable ; pour tous (site + appli 1.6, versionCode 9) : true
-const V16 = BAC;
+const V16 = true;   // 21/12 : 1.6 EN LIGNE POUR TOUS (site + appli 1.6, versionCode 9)
 if (V16) document.documentElement.classList.add('v16');
 // 20/12 : MISE À JOUR 1.7 : d'abord dans le bac à sable ; pour tous (site + appli 1.7, versionCode 10) : true
 const V17 = BAC;
