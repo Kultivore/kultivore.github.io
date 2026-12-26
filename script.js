@@ -8912,8 +8912,8 @@ function kultiEndLine(mood, stamp) {
     return pickOne(list);
 }
 
-// bouton « J'avais juste » : retiré dans l'appli Android (18/11), gardé sur le site (demande de l'utilisateur, 18/11)
-const FORCE_ON = !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+// bouton « J'avais juste » : retiré dans l'appli Android (18/11), puis aussi sur le site (26/12)
+const FORCE_ON = false;   // 26/12 : « J'avais juste » retiré du site aussi (déjà absent de l'appli depuis le 18/11), demande de l'utilisateur
 /* 27/11 (BAC À SABLE, QPCT_ON ; pour tous : true) : part des joueurs qui trouvent la question du 1er coup, montrée APRÈS la
    réponse, sur la ligne de « Signaler » (le bandeau ne grandit pas) et dans la fiche de l'encyclopédie. Chiffres : fichier
    statique pourcentages.json (id → %, seulement les questions assez jouées), refait à la main depuis l'export de
