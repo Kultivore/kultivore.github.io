@@ -8380,7 +8380,10 @@ function showPairsGrid() {
     // Chaque case est placée à sa ligne : les deux cases d'une même ligne ont toujours la même hauteur
     const box = $('pairsGrid');
     box.querySelectorAll('.pair-btn').forEach(b => b.remove());
-    $('pairsEndBtn').hidden = true;   // 27/12 : « Continuer » après les réponses (showPairsAnswers)
+    $('pairsEndBtn').hidden = true;   // 27/12 : « Continuer » et bandeau rouge des réponses (showPairsAnswers)
+    $('pairsLost').hidden = true;
+    $('pairsHelp').hidden = false;
+    box.classList.remove('is-lost');
     grid.order.left.forEach((i, row) => {
         const b = make('left', i, grid.pairs[i].left);
         b.style.gridArea = `${row + 2} / 1`;
@@ -8413,11 +8416,26 @@ function showPairsAnswers() {
         const two = cells.filter(b => b.dataset.idx === String(i));
         if (grid.matched.has(i)) { two.forEach(b => b.classList.add('is-ok')); return; }
         const color = PAIR_COLORS[n % PAIR_COLORS.length];
-        const show = () => two.forEach(b => { b.style.setProperty('--c', color); b.classList.add('is-answer'); });
-        if (reduced) show(); else setTimeout(show, 150 + 300 * n);
+        const semis = 2 * n;   // le son d'une paire trouvée, un peu plus aigu à chaque couleur
+        const show = sound => {
+            if (state.phase !== 'pairs-lost' || state.pairGrids[state.pairIndex] !== grid) return;   // « Continuer » déjà touché : plus de son
+            two.forEach(b => { b.style.setProperty('--c', color); b.classList.add('is-answer'); });
+            if (sound) playSound('pair', semis);
+        };
+        if (reduced) show(n === 0); else setTimeout(show, 300 + 130 * n, true);   // rapide (demande de l'utilisateur) : moins d'1 s pour 5 paires
         n++;
     });
-    $('pairsHelp').textContent = '💔 Plus de cœurs ! Voici les bonnes paires : une couleur par paire.';
+    // Bandeau rouge avec Kulti triste : on a perdu ses cœurs, le niveau s'arrête (demande de l'utilisateur : ce n'était pas clair)
+    const lost = $('pairsLost');
+    const text = el('div'), big = el('b'), small = el('span');
+    big.textContent = state.mode === 'kulti' ? '💔 Raté !' : '💔 Tu n’as plus de cœurs !';
+    small.textContent = `${state.mode === 'kulti' ? 'Défi terminé' : 'Niveau raté'}. Les bonnes paires :`;
+    text.append(big, small);
+    lost.replaceChildren(kultiEl('triste', 'kulti-blink'), text);
+    lost.hidden = false;
+    $('pairsHelp').hidden = true;
+    $('pairsGrid').classList.add('is-lost');
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
     $('pairsNudge').hidden = true;
     $('pairsEndBtn').hidden = false;
 }
