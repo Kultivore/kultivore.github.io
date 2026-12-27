@@ -1809,9 +1809,26 @@ function bumpStreak() {
    quand on la ferme. */
 const celebrations = [];
 let celebrating = false;
+function startCelebrations() { celebrating = true; setTimeout(nextCelebration, 120); }
 function celebrate(fn) {
     celebrations.push(fn);
-    if (!celebrating) { celebrating = true; setTimeout(nextCelebration, 120); }
+    if (!celebrating && !celebrationsHeld) startCelebrations();
+}
+/* 27/12 (1.7, V17, demande de l'utilisateur) : niveau RATÉ → on voit d'abord l'écran « Niveau raté » ; le jour de série (et les autres
+   fêtes) attend qu'on le quitte : Réessayer / Retour (afterCelebrations), ✕ ou retour du téléphone (returnToMap). Avant : par-dessus. */
+let celebrationsHeld = false;
+let celebrationsNext = false;   // « Réessayer » déjà touché : un 2e appui ne relance pas
+function holdCelebrations(on) {
+    celebrationsHeld = on;
+    if (!on && celebrations.length && !celebrating) startCelebrations();
+}
+/** Les fêtes en attente d'abord, puis `fn` (tout de suite s'il n'y en a pas). */
+function afterCelebrations(fn) {
+    if (celebrationsNext) return;
+    if (!celebrationsHeld || !celebrations.length) { celebrationsHeld = false; fn(); return; }
+    celebrationsNext = true;
+    celebrations.push(() => { celebrationsNext = false; fn(); nextCelebration(); });
+    holdCelebrations(false);
 }
 function nextCelebration() {
     const fn = celebrations.shift();
@@ -8362,8 +8379,9 @@ function showPairsGrid() {
     };
     // Chaque case est placée à sa ligne : les deux cases d'une même ligne ont toujours la même hauteur
     const box = $('pairsGrid');
-    box.querySelectorAll('.pair-btn, .pair-link').forEach(b => b.remove());
-    box.classList.remove('is-answers');   // 27/12 : grille d'avant montrée avec ses réponses (showPairsAnswers)
+    box.querySelectorAll('.pair-btn').forEach(b => b.remove());
+    box.hidden = false;
+    $('pairsAnswers').hidden = true;   // 27/12 : réponses de la grille d'avant (showPairsAnswers)
     $('pairsEndBtn').hidden = true;
     grid.order.left.forEach((i, row) => {
         const b = make('left', i, grid.pairs[i].left);
@@ -8380,34 +8398,36 @@ function showPairsGrid() {
     refreshNudgeView('pairs');
     updateProgress();
 }
-/** 27/12 (1.7, V17, demande de l'utilisateur) : niveau de paires PERDU → les bonnes paires de la grille, remises face à face, avant
-    l'écran « Niveau raté » (comme les frises, qui montrent le bon ordre). En haut celles à retenir, puis en vert celles trouvées sans
-    erreur. Le cœur de secours passe ensuite à la grille SUIVANTE (réponses déjà vues), comme pour une frise. */
+/** 27/12 (1.7, V17, demande de l'utilisateur) : niveau de paires PERDU → les bonnes réponses de la grille avant l'écran « Niveau raté »,
+    présentées comme la correction d'une frise : ✗ mes erreurs (« Tu avais mis… »), • pas encore faites, ✓ trouvées. PAS la grille de jeu
+    recolorée (1er essai : on ne voyait pas que c'étaient les solutions). Le cœur de secours passe ensuite à la grille SUIVANTE
+    (réponses déjà vues), comme pour une frise. */
 function showPairsAnswers() {
     const grid = state.pairGrids[state.pairIndex];
-    const found = i => grid.matched.has(i) && !grid.failed.has(i);
-    const rows = grid.pairs.map((_, i) => i).sort((a, b) => found(a) - found(b));
-    const box = $('pairsGrid');
+    const wrong = grid.wrong || {};
+    const kind = i => (grid.matched.has(i) ? 'is-ok' : wrong[i] ? 'is-wrong' : 'is-todo');
+    const order = ['is-wrong', 'is-todo', 'is-ok'];
+    const span = (cls, text) => { const x = el('span', cls); x.textContent = text; return x; };
     state.phase = 'pairs-lost';
     state.pairSel = null;
-    box.classList.add('is-answers');
-    box.querySelectorAll('.pair-btn').forEach(b => {
-        const i = Number(b.dataset.idx);
-        b.disabled = true;
-        b.classList.remove('is-selected', 'is-ok', 'is-wrong', 'is-matched', 'is-nudged');
-        b.classList.add(found(i) ? 'is-found' : 'is-learn');
-        b.style.gridArea = `${rows.indexOf(i) + 2} / ${b.dataset.side === 'left' ? 1 : 3}`;
-    });
-    rows.forEach((i, row) => {
-        const link = el('span', `pair-link ${found(i) ? 'is-found' : 'is-learn'}`);
-        link.textContent = found(i) ? '✓' : '↔';
-        link.setAttribute('aria-hidden', 'true');
-        link.style.gridArea = `${row + 2} / 2`;
-        box.append(link);
-    });
-    $('pairsHelp').textContent = `💔 Plus de cœurs ! Voici les bonnes paires${rows.some(found) ? ' (en vert, celles que tu avais trouvées)' : ''}.`;
+    const rows = grid.pairs.map((_, i) => i).sort((a, b) => order.indexOf(kind(a)) - order.indexOf(kind(b)));
+    $('pairsAnswers').replaceChildren(...rows.map((i, row) => {
+        const { left, right } = grid.pairs[i];
+        const li = el('li', `pa-row ${kind(i)}`);
+        li.style.setProperty('--i', row);
+        const l = span('pa-left', left);
+        if (grid.family.bigLeft) l.replaceChildren(flagImg(left));   // drapeaux : une vraie image
+        li.append(span('pa-mark', { 'is-ok': '✓', 'is-wrong': '✗', 'is-todo': '•' }[kind(i)]), l, span('pa-arrow', '→'), span('pa-right', right));
+        if (wrong[i]) li.append(span('pa-yours', `Tu avais ${grid.matched.has(i) ? 'd’abord ' : ''}mis : ${[...new Set(wrong[i])].map(j => grid.pairs[j].right).join(', ')}`));
+        return li;
+    }));
+    $('pairsTitle').textContent = 'Les bonnes réponses';
+    $('pairsHelp').textContent = '💔 Plus de cœurs. Retiens-les bien !';
+    $('pairsGrid').hidden = true;
+    $('pairsAnswers').hidden = false;
     $('pairsNudge').hidden = true;
     $('pairsEndBtn').hidden = false;
+    window.scrollTo(0, 0);
 }
 
 /** Paires : la case choisie et sa paire s'allument et se relient (pas d'XP pour cette paire). */
@@ -8466,6 +8486,7 @@ function pickPair(btn) {
     } else {
         state.errors++;
         playSound('bad');
+        { const [l, r] = (sel.dataset.side === 'left' ? [sel, btn] : [btn, sel]).map(b => Number(b.dataset.idx)); const w = grid.wrong = grid.wrong || {}; (w[l] = w[l] || []).push(r); }   // 27/12 : « Tu avais mis… »
         // Les deux paires concernées comptent comme ratées (une seule fois par grille)
         for (const b of [sel, btn]) {
             const i = Number(b.dataset.idx);
@@ -8616,6 +8637,7 @@ function leaveSession() {
 }
 
 function returnToMap() {
+    holdCelebrations(false);   // 27/12 : fêtes gardées pendant « Niveau raté »
     stopTimer();
     stopEndStats();
     state.phase = 'idle';
@@ -9307,6 +9329,7 @@ let stampTimer = null;
 
 function setEnd({ emoji, face, title, text, extra = '', stats = [], primary, primaryClass, onPrimary, secondary, onSecondary, stamp = false }) {
     leagueAfterGame();   // 16/11 : sauvegarde en ligne tout de suite, classement rafraîchi (au lieu de toutes les minutes)
+    holdCelebrations(V17 && emoji === '💔');   // 27/12 : niveau raté = cet écran d'abord, la série ensuite
     renderEndStats(stats);
     renderEndGoal();
     if (state.pendingTitle) { const t = state.pendingTitle; state.pendingTitle = null; celebrate(() => showTitleAnim(t)); }
@@ -14864,9 +14887,9 @@ function bindEvents() {
         if (!V16) { f(); return; }
         endBusy = true;
         $('endPrimary').classList.add('is-busy');
-        requestAnimationFrame(() => setTimeout(() => { endBusy = false; $('endPrimary').classList.remove('is-busy'); f(); }, 0));
+        requestAnimationFrame(() => setTimeout(() => { endBusy = false; $('endPrimary').classList.remove('is-busy'); afterCelebrations(f); }, 0));   // 27/12 : niveau raté → le jour de série, puis la suite
     });
-    $('endSecondary').addEventListener('click', () => state.onEndSecondary && state.onEndSecondary());
+    $('endSecondary').addEventListener('click', () => state.onEndSecondary && afterCelebrations(state.onEndSecondary));
 
     $('quitBtn').addEventListener('click', () => {
         if (state.phase === 'over') returnToMap();   // écran de fin : rien à perdre
