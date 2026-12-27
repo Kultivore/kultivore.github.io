@@ -1268,6 +1268,7 @@ function defaultData() {
         pairStats: {},                   // niveaux Paires : « famille:élément » -> { miss, streak, last }
         orderStats: {},                  // niveaux Ordre : « famille:carte » -> { miss, streak, last }
         orderRecent: [],                 // familles des dernières frises (2026-10-30 : éviter de toujours revoir les mêmes)
+        pairRecent: [],                  // familles des dernières grilles de paires (27/12 : même règle que les frises)
         cards: {},                       // collection : id de carte (cards.js) -> nombre d'exemplaires
         chests: {},                      // coffres du parcours ouverts : n° du niveau -> date
         podium: {},                      // classement : lundi de la semaine -> place obtenue (0 = rien)
@@ -1342,6 +1343,7 @@ function normalizeData(data) {
     backfillActiveDays(data);
     if (!Array.isArray(data.reports)) data.reports = [];
     if (!Array.isArray(data.orderRecent)) data.orderRecent = [];   // familles des dernières frises (2026-10-30)
+    if (!Array.isArray(data.pairRecent)) data.pairRecent = [];     // familles des dernières grilles de paires (27/12)
     if (!Array.isArray(data.avatarExtra)) data.avatarExtra = [];
     data.av = { owned: {}, opened: {}, known: {}, grant: {}, migrated: false, ...(data.av || {}) };
     for (const k of ['owned', 'opened', 'known', 'grant']) data.av[k] = data.av[k] || {};
@@ -8250,7 +8252,14 @@ function buildPairGrids(level) {
     const missedIn = f => f.pairs.filter(pr => pairMiss(pairKey(f, pr[0])) > 0).length;
     const own = familiesFor(PAIR_FAMILIES, level);   // 29/11 : familles des nuages seulement au-dessus du 300
     const adapted = own.filter(f => nearCount(f) >= PAIRS_PER_GRID);
-    const eligible = weightedPick(adapted, f => 1 + missedIn(f), adapted.length);
+    // 27/12 (1.7, V17) : même règle que les frises. Avant : poids = 1 + paires ratées, SANS limite, et la famille qu'on vient de jouer
+    // pouvait revenir tout de suite → une famille mal connue sortait jusqu'à 10 fois plus, souvent deux parties de suite.
+    // Maintenant : ×2 au plus, et les familles des 2 dernières parties de paires passent derrière (seulement celles de la dernière
+    // partie quand il y a peu de familles : 7 au-dessus des nuages, sinon presque toutes seraient « récentes »).
+    const played = state.data.pairRecent || [];
+    const recent = played.slice(0, adapted.length > PAIRS_GRIDS * 3 ? PAIRS_GRIDS * 2 : PAIRS_GRIDS);
+    const weight = V17 ? f => (recent.includes(f.id) ? 0.15 : 1) * (1 + Math.min(2, missedIn(f)) * 0.5) : f => 1 + missedIn(f);
+    const eligible = weightedPick(adapted, weight, adapted.length);
     const families = [];
     for (const f of eligible) {
         if (families.length < PAIRS_GRIDS && !families.some(g => g.theme === f.theme)) families.push(f);
@@ -8260,6 +8269,7 @@ function buildPairGrids(level) {
     for (const f of [...eligible, ...fallback]) {
         if (families.length < PAIRS_GRIDS && !families.includes(f)) families.push(f);
     }
+    if (V17) state.data.pairRecent = [...families.map(f => f.id), ...played.filter(id => !families.some(f => f.id === id))].slice(0, PAIRS_GRIDS * 2);
     return families.map(family => ({ family, pairs: pickPairs(family, t), matched: new Set(), failed: new Set(), order: null }));
 }
 
@@ -8286,11 +8296,16 @@ function recordPair(key, ok) {
 /** 5 paires proches de la difficulté visée (avec un peu de hasard), jamais deux fois le même élément.
     Une paire ratée passe devant (si elle n'est pas beaucoup plus dure), une paire bien sue passe derrière. */
 function pickPairs(family, t) {
+    // 27/12 (1.7, V17) : 2 paires ratées au plus passent devant (les plus ratées), comme dans les frises ; avant, toutes :
+    // une grille pouvait être remplie de paires qu'on ne connaît pas
+    const isMissed = p => pairMiss(pairKey(family, p[0])) > 0 && p[2] <= t + 1.2;
+    const first = V17 ? shuffle(family.pairs.filter(isMissed))
+        .sort((a, b) => pairMiss(pairKey(family, b[0])) - pairMiss(pairKey(family, a[0]))).slice(0, 2) : family.pairs.filter(isMissed);
     const sorted = family.pairs
         .map(p => {
             const key = pairKey(family, p[0]);
             let score = Math.abs(p[2] - t) + Math.random() * 0.6;
-            if (pairMiss(key) > 0 && p[2] <= t + 1.2) score -= 1.5;
+            if (first.includes(p)) score -= 1.5;
             else if (!pairIsDue(key)) score += 0.8;
             return { p, key: score };
         })
