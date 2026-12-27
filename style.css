@@ -6316,3 +6316,11 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
 .league-avatar.fr-hublot::before { background: radial-gradient(circle, #2b3445 0 2px, transparent 2.5px) 0 0 / 9px 9px,
     conic-gradient(#eef2f7, #9aa6b8, #f7f9fc, #8a95a8, #e6ebf2, #9aa6b8, #eef2f7); }
 .league-avatar.fr-hublot::after { background-image: url(emoji/1f6f0.svg); }
+
+/* 27/12 (1.7) : niveau de paires perdu → les bonnes paires, remises face à face (showPairsAnswers) */
+.pairs-grid.is-answers .pairs-sep { display: none; }
+.pairs-grid.is-answers .pair-btn { opacity: 1; cursor: default; }
+.pair-btn.is-learn { border-color: var(--pairs); background: color-mix(in srgb, var(--pairs) 14%, var(--surface)); color: var(--pairs-ink); box-shadow: 0 4px 0 var(--pairs); }
+.pair-btn.is-found { border-color: var(--ok); background: var(--ok-tint); color: var(--ok-ink); box-shadow: 0 4px 0 var(--ok); }
+.pair-link { display: grid; place-items: center; font-size: 1.25rem; font-weight: 900; color: var(--pairs-ink); }
+.pair-link.is-found { color: var(--ok-ink); }

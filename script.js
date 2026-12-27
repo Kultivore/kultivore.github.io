@@ -8362,7 +8362,9 @@ function showPairsGrid() {
     };
     // Chaque case est placée à sa ligne : les deux cases d'une même ligne ont toujours la même hauteur
     const box = $('pairsGrid');
-    box.querySelectorAll('.pair-btn').forEach(b => b.remove());
+    box.querySelectorAll('.pair-btn, .pair-link').forEach(b => b.remove());
+    box.classList.remove('is-answers');   // 27/12 : grille d'avant montrée avec ses réponses (showPairsAnswers)
+    $('pairsEndBtn').hidden = true;
     grid.order.left.forEach((i, row) => {
         const b = make('left', i, grid.pairs[i].left);
         b.style.gridArea = `${row + 2} / 1`;
@@ -8378,6 +8380,36 @@ function showPairsGrid() {
     refreshNudgeView('pairs');
     updateProgress();
 }
+/** 27/12 (1.7, V17, demande de l'utilisateur) : niveau de paires PERDU → les bonnes paires de la grille, remises face à face, avant
+    l'écran « Niveau raté » (comme les frises, qui montrent le bon ordre). En haut celles à retenir, puis en vert celles trouvées sans
+    erreur. Le cœur de secours passe ensuite à la grille SUIVANTE (réponses déjà vues), comme pour une frise. */
+function showPairsAnswers() {
+    const grid = state.pairGrids[state.pairIndex];
+    const found = i => grid.matched.has(i) && !grid.failed.has(i);
+    const rows = grid.pairs.map((_, i) => i).sort((a, b) => found(a) - found(b));
+    const box = $('pairsGrid');
+    state.phase = 'pairs-lost';
+    state.pairSel = null;
+    box.classList.add('is-answers');
+    box.querySelectorAll('.pair-btn').forEach(b => {
+        const i = Number(b.dataset.idx);
+        b.disabled = true;
+        b.classList.remove('is-selected', 'is-ok', 'is-wrong', 'is-matched', 'is-nudged');
+        b.classList.add(found(i) ? 'is-found' : 'is-learn');
+        b.style.gridArea = `${rows.indexOf(i) + 2} / ${b.dataset.side === 'left' ? 1 : 3}`;
+    });
+    rows.forEach((i, row) => {
+        const link = el('span', `pair-link ${found(i) ? 'is-found' : 'is-learn'}`);
+        link.textContent = found(i) ? '✓' : '↔';
+        link.setAttribute('aria-hidden', 'true');
+        link.style.gridArea = `${row + 2} / 2`;
+        box.append(link);
+    });
+    $('pairsHelp').textContent = `💔 Plus de cœurs ! Voici les bonnes paires${rows.some(found) ? ' (en vert, celles que tu avais trouvées)' : ''}.`;
+    $('pairsNudge').hidden = true;
+    $('pairsEndBtn').hidden = false;
+}
+
 /** Paires : la case choisie et sa paire s'allument et se relient (pas d'XP pour cette paire). */
 function nudgePair(btn) {
     const grid = state.pairGrids[state.pairIndex];
@@ -8445,7 +8477,7 @@ function pickPair(btn) {
         renderHearts({ lost: true });
         if (state.hearts <= 0) {
             state.phase = 'idle';
-            setTimeout(() => { if (stillHere()) endSession(false); }, 600);
+            setTimeout(() => { if (!stillHere()) return; if (V17) showPairsAnswers(); else endSession(false); }, 600);   // 27/12 : les bonnes paires d'abord
         }
     }
 }
@@ -9159,7 +9191,11 @@ async function useRescueHeart() {
     saveData();
     renderHeader();
     renderHearts();
-    if (state.mode === 'pairs') showPairsGrid();   // on reprend la grille là où on en était
+    if (state.mode === 'pairs' && V17) {   // 27/12 : les bonnes paires viennent d'être montrées → grille suivante (comme les frises)
+        const seen = state.pairGrids[state.pairIndex];
+        state.done += seen.pairs.length - seen.matched.size;
+        nextPairGrid();
+    } else if (state.mode === 'pairs') showPairsGrid();   // on reprend la grille là où on en était
     else if (state.mode === 'order') nextOrderRound();   // la frise ratée est corrigée : on passe à la suivante
     else showCard();
     checkBadges();
@@ -14834,6 +14870,7 @@ function bindEvents() {
 
     $('quitBtn').addEventListener('click', () => {
         if (state.phase === 'over') returnToMap();   // écran de fin : rien à perdre
+        else if (state.phase === 'pairs-lost') endSession(false);   // 27/12 : niveau déjà perdu, rien à confirmer
         else openQuitModal();
     });
     document.querySelectorAll('.profile-tab').forEach(tab => {
@@ -15014,6 +15051,7 @@ function bindEvents() {
     }, { passive: true });
 
     $('orderBtn').addEventListener('click', orderButton);
+    $('pairsEndBtn').addEventListener('click', () => { if (state.phase === 'pairs-lost') endSession(false); });   // 27/12
 
     $('reportBtn').addEventListener('click', openReportModal);
     $('closeReportBtn').addEventListener('click', () => { $('reportModal').hidden = true; });
@@ -15509,6 +15547,7 @@ function onBackButton() {
     if (closeTopOverlay()) { armBackGuard(); return; }
     if (!$('studyScreen').hidden) {
         if (state.phase === 'over') returnToMap();
+        else if (state.phase === 'pairs-lost') endSession(false);   // 27/12
         else openQuitModal();   // « Quitter ? » : la progression n'est plus perdue par erreur
         armBackGuard();
         return;
