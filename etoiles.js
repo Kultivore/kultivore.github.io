@@ -284,6 +284,7 @@ showCard = function () {
 const starOrigEndSession = endSession;
 endSession = function (win) {
     if (!state.star) return starOrigEndSession(win);
+    const heard = state.phase === 'pairs-lost';   // 27/12 (1.7) : son de défaite déjà joué, avec le bandeau rouge des paires (showPairsAnswers)
     const c = starById(state.star.c);
     const n = state.star.n;
     const k = n - c.first;
@@ -296,7 +297,7 @@ endSession = function (win) {
     $('orderView').hidden = true;
     $('endView').hidden = false;
     if (!win) {
-        playSound('lose');
+        if (!heard) playSound('lose');
         setEnd({
             emoji: '💔',
             title: kind === 'challenge' ? 'Défi raté' : 'Niveau raté',

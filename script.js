@@ -8401,6 +8401,7 @@ function showPairsGrid() {
 }
 /** 27/12 (1.7, V17, demande de l'utilisateur) : niveau de paires PERDU → les bonnes paires dans la MÊME grille, avant l'écran « Niveau
     raté » : les cases ne bougent pas, une couleur par paire (elles s'allument l'une après l'autre), celles déjà trouvées restent en vert.
+    Ordre voulu : bandeau rouge + son de défaite tout de suite, PUIS les paires, PUIS « Continuer » (écran « Niveau raté » sans ce son).
     REFUSÉS : cases remises face à face toutes en turquoise ; liste façon frise (« Tu avais mis… »). Le cœur de secours passe ensuite à la
     grille SUIVANTE (réponses déjà vues), comme pour une frise. */
 const PAIR_COLORS = ['#3d8bff', '#ff9600', '#ec4899', '#8b5cf6', '#12b3a8'];   // ni vert (trouvées) ni rouge (erreur) ; la 5e, proche du vert, ne sert que si rien n'est trouvé
@@ -8411,6 +8412,21 @@ function showPairsAnswers() {
     state.phase = 'pairs-lost';
     state.pairSel = null;
     cells.forEach(b => { b.disabled = true; b.classList.remove('is-selected', 'is-wrong', 'is-matched', 'is-nudged', 'is-ok'); });
+    // 1) Bandeau rouge avec Kulti triste : on a perdu ses cœurs, le niveau s'arrête (demande de l'utilisateur : ce n'était pas clair)
+    const lost = $('pairsLost');
+    const text = el('div'), big = el('b'), small = el('span');
+    big.textContent = state.mode === 'kulti' ? '💔 Raté !' : '💔 Tu n’as plus de cœurs !';
+    small.textContent = `${state.mode === 'kulti' ? 'Défi terminé' : 'Niveau raté'}. Les bonnes paires :`;
+    text.append(big, small);
+    lost.replaceChildren(kultiEl('triste', 'kulti-blink'), text);
+    lost.hidden = false;
+    $('pairsHelp').hidden = true;
+    $('pairsGrid').classList.add('is-lost');
+    $('pairsNudge').hidden = true;
+    $('pairsEndBtn').hidden = false;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    playSound('lose');   // après l'affichage (long sur un petit téléphone) : pile avec le bandeau
+    // 2) Puis les paires, une fois le son de défaite passé (0,6 s) ; ensuite rapide (demande de l'utilisateur) : 5 paires en une demi-seconde
     let n = 0;
     grid.order.left.forEach(i => {   // de haut en bas de la colonne de gauche
         const two = cells.filter(b => b.dataset.idx === String(i));
@@ -8422,22 +8438,9 @@ function showPairsAnswers() {
             two.forEach(b => { b.style.setProperty('--c', color); b.classList.add('is-answer'); });
             if (sound) playSound('pair', semis);
         };
-        if (reduced) show(n === 0); else setTimeout(show, 300 + 130 * n, true);   // rapide (demande de l'utilisateur) : moins d'1 s pour 5 paires
+        setTimeout(show, 600 + (reduced ? 0 : 130 * n), !reduced || n === 0);
         n++;
     });
-    // Bandeau rouge avec Kulti triste : on a perdu ses cœurs, le niveau s'arrête (demande de l'utilisateur : ce n'était pas clair)
-    const lost = $('pairsLost');
-    const text = el('div'), big = el('b'), small = el('span');
-    big.textContent = state.mode === 'kulti' ? '💔 Raté !' : '💔 Tu n’as plus de cœurs !';
-    small.textContent = `${state.mode === 'kulti' ? 'Défi terminé' : 'Niveau raté'}. Les bonnes paires :`;
-    text.append(big, small);
-    lost.replaceChildren(kultiEl('triste', 'kulti-blink'), text);
-    lost.hidden = false;
-    $('pairsHelp').hidden = true;
-    $('pairsGrid').classList.add('is-lost');
-    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-    $('pairsNudge').hidden = true;
-    $('pairsEndBtn').hidden = false;
 }
 
 /** Paires : la case choisie et sa paire s'allument et se relient (pas d'XP pour cette paire). */
@@ -8452,7 +8455,7 @@ function nudgePair(btn) {
     state.done++;
     const both = [...$('pairsGrid').querySelectorAll(`.pair-btn[data-idx="${i}"]`)];
     both.forEach(b => { b.classList.add('is-ok', 'is-nudged'); b.disabled = true; });
-    setTimeout(() => both.forEach(b => { b.classList.remove('is-ok'); b.classList.add('is-matched'); }), 450);
+    setTimeout(() => { if (state.phase !== 'pairs-lost') both.forEach(b => { b.classList.remove('is-ok'); b.classList.add('is-matched'); }); }, 450);
     playSound(grid.matched.size === grid.pairs.length ? 'good' : 'pair');
     refreshNudgeView('pairs');
     updateProgress();
@@ -8487,7 +8490,7 @@ function pickPair(btn) {
         if (state.mode !== 'kulti') addXp(state.replay ? replayXp(1) : XP_PAIR);   // défi de Kulti : pas d'XP
         playSound(grid.matched.size === grid.pairs.length ? 'good' : 'pair');
         [sel, btn].forEach(b => { b.classList.add('is-ok'); b.disabled = true; });
-        setTimeout(() => [sel, btn].forEach(b => { b.classList.remove('is-ok'); b.classList.add('is-matched'); }), 450);
+        setTimeout(() => { if (state.phase !== 'pairs-lost') [sel, btn].forEach(b => { b.classList.remove('is-ok'); b.classList.add('is-matched'); }); }, 450);   // niveau perdu : elle reste en vert
         updateProgress();
         if (grid.matched.size === grid.pairs.length) {
             state.phase = 'idle';
@@ -8507,7 +8510,7 @@ function pickPair(btn) {
         renderHearts({ lost: true });
         if (state.hearts <= 0) {
             state.phase = 'idle';
-            setTimeout(() => { if (!stillHere()) return; if (V17) showPairsAnswers(); else endSession(false); }, 600);   // 27/12 : les bonnes paires d'abord
+            setTimeout(() => { if (!stillHere()) return; if (V17) showPairsAnswers(); else endSession(false); }, V17 ? 350 : 600);   // 27/12 : les bonnes paires d'abord
         }
     }
 }
@@ -9415,6 +9418,7 @@ function setEnd({ emoji, face, title, text, extra = '', stats = [], primary, pri
 
 let mapFocusLevel = 0;   // 11/11 : niveau à montrer en revenant sur le parcours (après un niveau refait)
 function endSession(win) {
+    const heard = state.phase === 'pairs-lost';   // 27/12 (1.7) : son de défaite déjà joué, avec le bandeau rouge des paires (showPairsAnswers)
     stopTimer();
     // 12/11 : tout niveau du parcours (en cours, refait ou facultatif derrière soi) → on revient juste après lui
     if (['level', 'pairs', 'order', 'challenge'].includes(state.mode) && state.level)
@@ -9434,7 +9438,7 @@ function endSession(win) {
     const challenge = mode === 'challenge';
 
     if (!win) {
-        playSound('lose');
+        if (!heard) playSound('lose');
         setEnd({
             emoji: '💔',
             title: challenge ? 'Défi raté' : 'Niveau raté',
@@ -9608,7 +9612,7 @@ function endSession(win) {
         if (skyTopNow) celebrate(() => showSummitAnim({ sky: true }));   // 29/11
     }
 
-    playSound('win');
+    if (!heard) playSound(V17 && mode === 'kulti' && !kultiToday().won ? 'lose' : 'win');   // 27/12 : défi de Kulti raté = plus de son de victoire
     if (confettiOn) launchConfetti();
     saveData();
     renderHeader();

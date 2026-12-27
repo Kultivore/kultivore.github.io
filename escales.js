@@ -881,6 +881,7 @@ showCard = function () {
 const escOrigEndSession = endSession;
 endSession = function (win) {
     if (!state.escale) return escOrigEndSession(win);
+    const heard = state.phase === 'pairs-lost';   // 27/12 (1.7) : son de défaite déjà joué, avec le bandeau rouge des paires (showPairsAnswers)
     const e = escById(state.escale.id);
     const n = state.escale.n;
     const kind = ESC_LAYOUT[n - 1];
@@ -894,7 +895,7 @@ endSession = function (win) {
     escUi.tab = 'escales';
     escUi.view = e.id;
     if (!win) {
-        playSound('lose');
+        if (!heard) playSound('lose');
         setEnd({
             emoji: '💔',
             title: kind === 'challenge' ? 'Défi final raté' : 'Niveau raté',
