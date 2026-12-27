@@ -6317,31 +6317,12 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
     conic-gradient(#eef2f7, #9aa6b8, #f7f9fc, #8a95a8, #e6ebf2, #9aa6b8, #eef2f7); }
 .league-avatar.fr-hublot::after { background-image: url(emoji/1f6f0.svg); }
 
-/* 27/12 (1.7) : niveau de paires perdu → « Les bonnes réponses », comme la correction d'une frise (showPairsAnswers) */
-.pairs-answers { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.pa-row {
-    --tone: var(--line);
-    display: grid;
-    grid-template-columns: 28px 1fr auto 1fr;
-    align-items: center;
-    gap: 4px 10px;
-    padding: 10px 12px;
-    border: 2px solid var(--tone);
-    border-radius: 14px;
-    background: var(--surface);
-    font-weight: 800;
-    line-height: 1.25;
-    animation: pa-in 0.35s ease both;
-    animation-delay: calc(var(--i) * 80ms);
+/* 27/12 (1.7) : niveau de paires perdu → les bonnes paires dans la même grille, une couleur (--c) par paire (showPairsAnswers) */
+.pair-btn.is-answer {
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--c) 24%, var(--surface));
+    box-shadow: 0 4px 0 var(--c);
+    animation: pair-pop 0.35s ease;
 }
-.pa-row.is-ok    { --tone: var(--ok); }
-.pa-row.is-wrong { --tone: var(--red); }
-.pa-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--tone); color: #ffffff; font-size: 0.9rem; font-weight: 900; }
-.pa-row.is-todo .pa-mark { color: var(--muted); }
-.pa-left, .pa-right { min-width: 0; overflow-wrap: anywhere; }
-.pa-left .flag-img { display: block; height: 28px; width: auto; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }
-.pa-right { font-weight: 900; }
-.pa-arrow { color: var(--muted); }
-.pa-yours { grid-column: 2 / -1; color: var(--red-ink); font-size: 0.85rem; font-weight: 700; }
-@keyframes pa-in { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .pa-row { animation: none; } }
+@keyframes pair-pop { 45% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .pair-btn.is-answer { animation: none; } }

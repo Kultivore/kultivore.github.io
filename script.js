@@ -8380,9 +8380,7 @@ function showPairsGrid() {
     // Chaque case est placée à sa ligne : les deux cases d'une même ligne ont toujours la même hauteur
     const box = $('pairsGrid');
     box.querySelectorAll('.pair-btn').forEach(b => b.remove());
-    box.hidden = false;
-    $('pairsAnswers').hidden = true;   // 27/12 : réponses de la grille d'avant (showPairsAnswers)
-    $('pairsEndBtn').hidden = true;
+    $('pairsEndBtn').hidden = true;   // 27/12 : « Continuer » après les réponses (showPairsAnswers)
     grid.order.left.forEach((i, row) => {
         const b = make('left', i, grid.pairs[i].left);
         b.style.gridArea = `${row + 2} / 1`;
@@ -8398,36 +8396,30 @@ function showPairsGrid() {
     refreshNudgeView('pairs');
     updateProgress();
 }
-/** 27/12 (1.7, V17, demande de l'utilisateur) : niveau de paires PERDU → les bonnes réponses de la grille avant l'écran « Niveau raté »,
-    présentées comme la correction d'une frise : ✗ mes erreurs (« Tu avais mis… »), • pas encore faites, ✓ trouvées. PAS la grille de jeu
-    recolorée (1er essai : on ne voyait pas que c'étaient les solutions). Le cœur de secours passe ensuite à la grille SUIVANTE
-    (réponses déjà vues), comme pour une frise. */
+/** 27/12 (1.7, V17, demande de l'utilisateur) : niveau de paires PERDU → les bonnes paires dans la MÊME grille, avant l'écran « Niveau
+    raté » : les cases ne bougent pas, une couleur par paire (elles s'allument l'une après l'autre), celles déjà trouvées restent en vert.
+    REFUSÉS : cases remises face à face toutes en turquoise ; liste façon frise (« Tu avais mis… »). Le cœur de secours passe ensuite à la
+    grille SUIVANTE (réponses déjà vues), comme pour une frise. */
+const PAIR_COLORS = ['#3d8bff', '#ff9600', '#ec4899', '#8b5cf6', '#12b3a8'];   // ni vert (trouvées) ni rouge (erreur) ; la 5e, proche du vert, ne sert que si rien n'est trouvé
 function showPairsAnswers() {
     const grid = state.pairGrids[state.pairIndex];
-    const wrong = grid.wrong || {};
-    const kind = i => (grid.matched.has(i) ? 'is-ok' : wrong[i] ? 'is-wrong' : 'is-todo');
-    const order = ['is-wrong', 'is-todo', 'is-ok'];
-    const span = (cls, text) => { const x = el('span', cls); x.textContent = text; return x; };
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cells = [...$('pairsGrid').querySelectorAll('.pair-btn')];
     state.phase = 'pairs-lost';
     state.pairSel = null;
-    const rows = grid.pairs.map((_, i) => i).sort((a, b) => order.indexOf(kind(a)) - order.indexOf(kind(b)));
-    $('pairsAnswers').replaceChildren(...rows.map((i, row) => {
-        const { left, right } = grid.pairs[i];
-        const li = el('li', `pa-row ${kind(i)}`);
-        li.style.setProperty('--i', row);
-        const l = span('pa-left', left);
-        if (grid.family.bigLeft) l.replaceChildren(flagImg(left));   // drapeaux : une vraie image
-        li.append(span('pa-mark', { 'is-ok': '✓', 'is-wrong': '✗', 'is-todo': '•' }[kind(i)]), l, span('pa-arrow', '→'), span('pa-right', right));
-        if (wrong[i]) li.append(span('pa-yours', `Tu avais ${grid.matched.has(i) ? 'd’abord ' : ''}mis : ${[...new Set(wrong[i])].map(j => grid.pairs[j].right).join(', ')}`));
-        return li;
-    }));
-    $('pairsTitle').textContent = 'Les bonnes réponses';
-    $('pairsHelp').textContent = '💔 Plus de cœurs. Retiens-les bien !';
-    $('pairsGrid').hidden = true;
-    $('pairsAnswers').hidden = false;
+    cells.forEach(b => { b.disabled = true; b.classList.remove('is-selected', 'is-wrong', 'is-matched', 'is-nudged', 'is-ok'); });
+    let n = 0;
+    grid.order.left.forEach(i => {   // de haut en bas de la colonne de gauche
+        const two = cells.filter(b => b.dataset.idx === String(i));
+        if (grid.matched.has(i)) { two.forEach(b => b.classList.add('is-ok')); return; }
+        const color = PAIR_COLORS[n % PAIR_COLORS.length];
+        const show = () => two.forEach(b => { b.style.setProperty('--c', color); b.classList.add('is-answer'); });
+        if (reduced) show(); else setTimeout(show, 150 + 300 * n);
+        n++;
+    });
+    $('pairsHelp').textContent = '💔 Plus de cœurs ! Voici les bonnes paires : une couleur par paire.';
     $('pairsNudge').hidden = true;
     $('pairsEndBtn').hidden = false;
-    window.scrollTo(0, 0);
 }
 
 /** Paires : la case choisie et sa paire s'allument et se relient (pas d'XP pour cette paire). */
@@ -8486,7 +8478,6 @@ function pickPair(btn) {
     } else {
         state.errors++;
         playSound('bad');
-        { const [l, r] = (sel.dataset.side === 'left' ? [sel, btn] : [btn, sel]).map(b => Number(b.dataset.idx)); const w = grid.wrong = grid.wrong || {}; (w[l] = w[l] || []).push(r); }   // 27/12 : « Tu avais mis… »
         // Les deux paires concernées comptent comme ratées (une seule fois par grille)
         for (const b of [sel, btn]) {
             const i = Number(b.dataset.idx);
@@ -15429,7 +15420,20 @@ function initBac() {
             yes: '+1 000 🪙 pour tester', no: 'Plus d’options' });
         if (more) { state.data.coins += 1000; saveData(); renderHeader(); if (!$('shopScreen').hidden) renderShop(); return; }
         const reset = await askConfirm({ title: '🧪 Bac à sable', text: 'Recommencer le test avec une nouvelle copie de ta vraie partie ?', yes: 'Recommencer le test', no: 'Plus d’options' });
-        if (reset) { try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(BACKUP_KEY); } catch (err) { /* tant pis */ } location.reload(); return; }
+        if (reset) {
+            try {
+                localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(BACKUP_KEY);
+                // 27/12 : déjà joué aujourd'hui dans le vrai jeu → la copie est remise à hier, pour revoir le jour de série
+                const real = JSON.parse(localStorage.getItem('cultureG_v2') || 'null');
+                if (real && real.lastDay === todayKey()) {
+                    real.lastDay = daysAgoKey(1);
+                    real.streak = Math.max(1, (real.streak || 1) - 1);
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(real));
+                }
+            } catch (err) { /* tant pis */ }
+            location.reload();
+            return;
+        }
         const leave = await askConfirm({ title: '🧪 Bac à sable', text: 'Revenir au vrai jeu ? (ta copie du bac à sable est gardée)', yes: 'Revenir au vrai jeu', no: 'Fermer' });
         if (leave) location.href = location.pathname;
     });
