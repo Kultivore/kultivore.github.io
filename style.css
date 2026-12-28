@@ -6352,3 +6352,9 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
     100% { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .pair-btn.is-answer, .pairs-lost { animation: none; } }
+
+/* 28/12 (1.7) : ligue sans ami = juste une invitation, avec Kulti (ni podium ni couronne) */
+.league-alone { display: flex; justify-content: center; }
+.league-alone .kulti { width: 84px; height: 84px; }
+.league-alone-title { color: var(--ink); font-size: 1.15rem; font-weight: 900; line-height: 1.3; text-align: center; text-wrap: balance; }
+.league-rank.is-alone .league-sub { text-align: center; text-wrap: balance; }

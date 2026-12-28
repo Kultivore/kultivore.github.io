@@ -10615,9 +10615,10 @@ function renderDuelsCard(grid) {
     });
     if (!ul.children.length) {
         const p = el('p', 'muted');
-        p.textContent = league.friends.length
+        const text = league.friends.length
             ? 'Touche « + » pour défier un ami en duel !'
             : 'Ajoute des amis pour les défier en duel !';
+        p.textContent = V17 ? nbspPunct(text) : text;
         box.append(p);
     } else { box.append(ul); capList(box, ul, 'duels'); }
     grid.append(box);
@@ -13549,24 +13550,28 @@ function checkPodium() {
     const last = shiftDays(weekStart(), -7);
     if (data.podium[last] !== undefined) return;
     const mine = weekXp(last);
-    const others = league.friends.map(f => friendWeekXp(f, last));
+    // 28/12 (1.7, choix de l'utilisateur) : un ami qui n'a pas joué de la semaine ne compte plus (avant : battu d'office, donc 1er à tous les coups)
+    const inGame = V17 ? league.friends.filter(f => friendWeekXp(f, last) > 0) : league.friends;
+    const others = inGame.map(f => friendWeekXp(f, last));
     // Coffre = selon le nombre d'amis battus (1 battu = 2 cartes … jusqu'à 5), avec un minimum d'XP joués :
     // à deux, il faut battre son ami ; plus on est nombreux, plus le coffre est gros.
     const beaten = others.filter(xp => xp < mine).length;
     const rank = 1 + others.filter(xp => xp > mine).length;
     data.podium[last] = 0;
+    // 28/12 (1.7) : pas de résultat si personne n'a joué, ni pour un joueur arrivé cette semaine (avant : « 2e sur 2 avec 0 XP »)
+    if (V17 && !mine && (!others.length || (firstActivityDay(data) || todayKey()) >= weekStart())) { saveData(); return; }
     const won = mine >= PODIUM_MIN_XP && beaten > 0;
     if (won) data.podium[last] = rank;
     // Résultat de la semaine (2026-10-25) : montré en haut du Classement jusqu'à ce qu'on l'ait vu et ouvert son coffre
     const rows = [{ pseudo: league.pseudo, look: data.avatar ? { ...data.avatar } : null, xp: mine, me: true },
-        ...league.friends.map(f => ({ pseudo: f.pseudo, look: f.look || null, xp: friendWeekXp(f, last) }))]
+        ...inGame.map(f => ({ pseudo: f.pseudo, look: f.look || null, xp: friendWeekXp(f, last) }))]
         .sort((a, b) => b.xp - a.xp || (a.me ? -1 : b.me ? 1 : 0));
     data.leagueRecap = {
-        week: last, rank, xp: mine, beaten, friends: league.friends.length,
+        week: last, rank, xp: mine, beaten, friends: inGame.length, ...(V17 ? { absent: league.friends.length - inGame.length } : {}),
         top: rows.slice(0, 3), won,
         size: won ? Math.min(5, 1 + beaten) : 0,
         coins: won ? (PODIUM_COINS[rank - 1] || 0) : 0,   // pièces selon la place : 🥇 50, 🥈 25, 🥉 10
-        why: won ? '' : mine < PODIUM_MIN_XP ? 'xp' : 'beaten',
+        why: won ? '' : V17 && !others.length ? 'absent' : mine < PODIUM_MIN_XP ? 'xp' : 'beaten',
         done: false
     };
     saveData();
@@ -13612,16 +13617,26 @@ function renderLeagueRecap(box) {
         podium.append(col);
     });
     const me = el('p', 'recap-me');
-    me.textContent = `Tu as fini ${place(r.rank)} sur ${r.friends + 1} avec ${r.xp} XP${r.beaten ? ` · ${plural(r.beaten, 'ami battu', 'amis battus')}` : ''}.`;
-    box.append(podium, me);
+    const glue = t => (V17 ? t.replace(/ /g, '\u00a0') : t);   // « 2 amis battus », « 3 cartes » : jamais coupés en fin de ligne
+    me.textContent = `Tu as fini ${place(r.rank)} sur ${r.friends + 1} avec ${r.xp} XP${r.beaten ? ` · ${glue(plural(r.beaten, 'ami battu', 'amis battus'))}` : ''}.`;
+    if (r.why === 'absent') {   // 28/12 (1.7) : aucun ami n'a joué → pas de podium tout seul
+        me.textContent = 'Aucun de tes amis n’a joué.';
+        box.append(me);
+    } else box.append(podium, me);
+    if (r.absent && r.why !== 'absent') {
+        const out = el('p', 'recap-why');
+        out.textContent = `Sans compter ${plural(r.absent, 'ami qui n’a pas joué', 'amis qui n’ont pas joué')}.`;
+        box.append(out);
+    }
     const btn = el('button', `btn ${r.won ? 'btn-green' : 'btn-ghost'} btn-full`);
     btn.type = 'button';
     if (r.won) {
-        btn.textContent = `🎁 Ouvrir mon coffre · ${plural(r.size, 'carte', 'cartes')}${r.coins ? ` + ${r.coins} 🪙` : ''}`;
+        btn.textContent = `🎁 Ouvrir mon coffre · ${glue(plural(r.size, 'carte', 'cartes'))}${r.coins ? glue(` + ${r.coins} 🪙`) : ''}`;
     } else {
         const why = el('p', 'recap-why');
         why.textContent = r.why === 'xp'
             ? `Pas de coffre cette fois : il fallait faire au moins ${PODIUM_MIN_XP} XP dans la semaine.`
+            : r.why === 'absent' ? 'Pas de coffre cette fois\u00a0: il faut battre au moins un ami qui a joué.'
             : 'Pas de coffre cette fois : il fallait battre au moins un ami.';
         box.append(why);
         btn.textContent = 'J’ai vu';
@@ -13801,7 +13816,7 @@ function renderLeague() {
     };
     const para = (box, text, cls = 'muted') => {
         const p = el('p', cls);
-        p.textContent = text;
+        p.textContent = V17 ? nbspPunct(text) : text;   // « ! » et « : » jamais seuls en début de ligne
         box.append(p);
         return p;
     };
@@ -13871,7 +13886,8 @@ function renderLeague() {
         { pseudo: league.pseudo, look: state.data.avatar, xp: weekXp(week), streak: currentStreak(), me: true },
         ...league.friends.map(f => ({ pseudo: f.pseudo, look: f.look, friend: f, xp: friendWeekXp(f, week), streak: f.week === week ? f.streak : 0 }))
     ].sort((a, b) => b.xp - a.xp || (a.me ? -1 : b.me ? 1 : 0));
-    const rank = card('league-rank');
+    const alone = V17 && rows.length === 1;   // 28/12 (1.7) : 0 ami = ni podium ni couronne, juste une invitation
+    const rank = card(`league-rank${alone ? ' is-alone' : ''}`);
     const head = el('div', 'league-head');
     const h = el('h2');
     h.textContent = '🏆 Ligue des amis';
@@ -13879,12 +13895,21 @@ function renderLeague() {
     left.id = 'leagueLeft';
     left.textContent = `⏳ ${vitrineTimeLeft()}`;   // « 3 j 14 h », puis « 14 h 32 min » le dernier jour
     left.title = 'XP gagnés depuis lundi · temps restant avant la fin de la semaine';
-    head.append(h, left);
+    head.append(h);
+    if (!alone) head.append(left);
     rank.append(head);
+    if (alone) {
+        const k = el('div', 'league-alone');
+        k.append(kultiEl('content', 'kulti-blink kulti-float'));
+        rank.append(k);
+        para(rank, 'Ajoute un ami pour lancer ta ligue !', 'league-alone-title');
+        para(rank, 'Chaque semaine, celui qui gagne le plus d’XP l’emporte. Le lundi : un coffre de cartes et des pièces à gagner.', 'muted league-sub');
+        button(rank, '🔗 Inviter un ami', 'btn-green btn-full', shareInvite);
+    }
     // 15/11 : un testeur croyait voir une erreur (XP du Profil ≠ XP de la ligue) : on dit clairement ce qui est compté
     const sub = el('p', 'league-week-note');
     sub.textContent = 'XP gagnés cette semaine (depuis lundi). Le total est dans ton Profil.';
-    rank.append(sub);
+    if (!alone) rank.append(sub);
 
     const top = rows.slice(0, 3);
     const podium = el('div', `league-podium count-${top.length}`);
@@ -13904,7 +13929,7 @@ function renderLeague() {
         col.append(crown, avatarEl(r.pseudo, r.look, `ring-${i + 1}`), name, xp, step);
         podium.append(col);
     });
-    rank.append(podium);
+    if (!alone) rank.append(podium);
 
     if (rows.length > 3) {
         const leader = Math.max(1, rows[0].xp);
@@ -13955,10 +13980,14 @@ function renderLeague() {
 
     const myIndex = rows.findIndex(r => r.me);
     const tip = rows.length === 1 ? 'Ajoute des amis ci-dessous pour vous comparer chaque semaine !'
+        : V17 && myIndex === 0 && rows[0].xp > 0 && !rows[1].xp ? '🏆 Tu es en tête, mais aucun ami n’a encore joué cette semaine.'
         : myIndex === 0 ? (rows[0].xp > 0 ? '🏆 Tu es en tête : garde ta place jusqu’à lundi !' : 'Personne n’a encore joué cette semaine : à toi de commencer !')
         : `Tu es ${myIndex + 1}e · encore ${rows[myIndex - 1].xp - rows[myIndex].xp + 1} XP pour dépasser ${rows[myIndex - 1].pseudo} !`;
-    para(rank, tip, 'league-tip');
-    para(rank, `🎁 Lundi : un coffre si tu bats au moins un ami et fais au moins ${PODIUM_MIN_XP} XP.${avChestLine()}`, 'muted league-sub');
+    if (!alone) {
+        para(rank, tip, 'league-tip');
+        para(rank, (V17 ? `🎁 Lundi : un coffre si tu fais au moins ${PODIUM_MIN_XP} XP et bats un ami qui a joué.`
+            : `🎁 Lundi : un coffre si tu bats au moins un ami et fais au moins ${PODIUM_MIN_XP} XP.`) + avChestLine(), 'muted league-sub');
+    }
 
     renderDuelsCard(grid);
 
@@ -15377,6 +15406,32 @@ function buildHalloweenExtras() {
     $('mapScreen').append(bat);
 }
 
+/** 28/12 (1.7) : bac à sable, onglet Amis → voir la ligue avec 0 ami, des amis qui n'ont pas joué, ou les 4 faux amis (2 ont joué la semaine
+    dernière, 2 non). Le résultat de la semaine dernière est recalculé avec les vraies règles (checkPodium). */
+let bacLeagueKind = '';
+let bacFriends = null;
+async function bacLeagueMenu() {
+    const all = [['zero', '0 ami'], ['absent', 'Des amis qui n’ont pas joué'], ['normal', 'Les 4 faux amis']];
+    const [a, b] = all.filter(([k]) => k !== (bacLeagueKind || 'normal'));
+    const go = await askConfirm({ title: '🧪 Bac à sable', text: '🏆 Voir la ligue des amis avec…', yes: a[1], alt: b[1], no: 'Plus d’options' });
+    if (!go) return false;
+    bacLeagueKind = (go === 'alt' ? b : a)[0];
+    bacFriends = bacFriends || league.friends;
+    const d = state.data;
+    const last = shiftDays(weekStart(), -7);
+    const absent = bacLeagueKind === 'absent';
+    league.friends = bacLeagueKind === 'zero' ? [] : bacFriends.map((f, i) => ({ ...f, week_xp: absent ? 0 : f.week_xp, prev_week: last, prev_week_xp: absent || i > 1 ? 0 : f.week_xp }));
+    if (weekXp(last) < PODIUM_MIN_XP) d.activeDays[last] = 500;   // copie sans partie la semaine dernière : on fait comme si
+    delete d.podium[last];
+    d.leagueRecap = null;
+    checkPodium();
+    saveData();
+    updateNavNotifications();
+    renderLeague();
+    window.scrollTo(0, 0);
+    return true;
+}
+
 /** Bac à sable : pastille 🧪 toujours visible (menu : +1 000 🪙, recommencer, quitter) et quelques faux amis. */
 function initBac() {
     if (!BAC) {   // 15/11 : l'entrée cachée (5 taps sur le logo) est RETIRÉE à la demande de l'utilisateur ; seul ?bac=1 reste
@@ -15387,6 +15442,7 @@ function initBac() {
     pill.textContent = '🧪';
     pill.setAttribute('aria-label', 'Bac à sable');
     pill.addEventListener('click', async () => {
+        if (V17 && !$('leagueScreen').hidden && await bacLeagueMenu()) return;   // 28/12 : sur l'onglet Amis, d'abord la ligue
         if (V16 && typeof starBacMenu === 'function' && await starBacMenu()) return;   // 15/12 : les étoiles (essai)
         let realLv = 0;
         try { realLv = JSON.parse(localStorage.getItem('cultureG_v2') || 'null')?.unlocked || 0; } catch (e) { /* illisible */ }
