@@ -204,11 +204,11 @@ function starOrderRounds() {
     state.data.orderRecent = [...fams.map(f => f.id), ...recent.filter(id => !fams.some(f => f.id === id))].slice(0, 6);
     return fams.map(family => ({ family, items: pickOrderItems(family, STAR_T, 5, 0.6), placed: [], checked: false }));
 }
-function starItems(c, n) {
+function starItems(c, n, dia = false) {   // dia (28/12) : tentative de diamant = sans révisions
     const kind = STAR_KINDS[n - c.first];
     if (kind === 'q') {
         const lv = starQuestionLevels(c);
-        return shuffle([...lv[n].map(q => ({ q, review: false })), ...starReviews(c, n, lv).map(q => ({ q, review: true }))]);
+        return shuffle([...lv[n].map(q => ({ q, review: false })), ...(dia ? [] : starReviews(c, n, lv)).map(q => ({ q, review: true }))]);
     }
     if (kind === 'pairs') return starPairGrids();
     if (kind === 'order') return starOrderRounds();
@@ -226,10 +226,10 @@ escTakePending = function () {
     state.star = null;
     return starOrigTake();
 };
-function starStart(c, n) {
+function starStart(c, n, dia = false) {
     const kind = STAR_KINDS[n - c.first];
     const done = !!starData().done[n];
-    starPending = { mode: kind === 'q' ? 'level' : kind, items: starItems(c, n), esc: null, cost: !done, replay: done, star: { c: c.id, n } };
+    starPending = { mode: kind === 'q' ? 'level' : kind, items: starItems(c, n, dia), esc: null, cost: !done || dia, replay: done && !dia, dia, star: { c: c.id, n } };
     startSession(starPending.mode);
     starPending = null;   // startSession l'a pris (ou a renoncé : pas de goutte)
 }
@@ -248,6 +248,20 @@ async function starTap(c, n) {
     const rv = lv ? starReviews(c, n, lv).length : 0;
     const what = kind === 'q' ? `6 questions${rv ? ` + ${plural(rv, 'révision', 'révisions')}` : ''}`   // 20/12 : le rébus / vrai ou faux est déjà dit sur la carte de la constellation
         : kind === 'pairs' ? '3 grilles de paires' : kind === 'order' ? '3 frises de 5 cartes · 2 cœurs' : '10 questions de la constellation · 2 cœurs';
+    if (done && diaOpen()) {   // 28/12 (1.7) : tenter le diamant ou rejouer (même fenêtre que le parcours)
+        diaAsk({
+            n,
+            icon: STAR_KIND_ICON[kind] || '✨',
+            title: `${kind === 'challenge' ? 'Défi' : 'Niveau'} ${n}`,
+            name: starName(c, n),
+            diaSub: kind === 'q' ? '6 questions, sans révisions' : kind === 'pairs' ? '3 grilles de paires' : kind === 'order' ? '3 frises de 5 cartes' : '10 questions de la constellation',
+            replaySub: what,
+            missions: 'escale',
+            missionsHelp: '🗓️ Les niveaux des étoiles refaits ne comptent pas pour les missions (seulement la première fois).',
+            play: dia => starStart(c, n, dia)
+        });
+        return;
+    }
     syncDrops();
     const drops = state.data.drops;
     const rd = done ? replayTilesData('escale') : null;
@@ -276,8 +290,8 @@ showCard = function () {
     const q = state.current && state.current.q;
     const tag = $('challengeTag');
     tag.hidden = false;
-    tag.textContent = state.mode === 'challenge' ? `🏆 Défi · ${state.done + 1}/${state.total}`
-        : `${c.icon} ${c.name}${q && q.year !== undefined ? ' · Devine l’année (à 5 ans près)' : q && q.tf ? ' · Vrai ou faux' : ''}`;
+    tag.textContent = state.mode === 'challenge' && !state.dia ? `🏆 Défi · ${state.done + 1}/${state.total}`
+        : `${state.dia ? `💎 Diamant · ${state.done + 1}/${state.total}` : `${c.icon} ${c.name}`}${q && q.year !== undefined ? ' · Devine l’année (à 5 ans près)' : q && q.tf ? ' · Vrai ou faux' : ''}`;
 };
 
 /* ---------- Fin d'un niveau des étoiles ---------- */
@@ -298,7 +312,7 @@ endSession = function (win) {
     $('endView').hidden = false;
     if (!win) {
         if (!heard) playSound('lose');
-        setEnd({
+        setEnd(state.dia ? diaLostEnd(`L’étoile ${starName(c, n)}`, 'dorée', 'Retour aux étoiles') : {
             emoji: '💔',
             title: kind === 'challenge' ? 'Défi raté' : 'Niveau raté',
             text: `💔 Plus de cœurs. L’étoile ${starName(c, n)} t’attend : tu peux réessayer quand tu veux.`,
@@ -308,7 +322,7 @@ endSession = function (win) {
             secondary: 'Retour aux étoiles',
             onSecondary: returnToMap
         });
-        showRescueOption();
+        if (!state.dia) showRescueOption();
         bumpStreak();
         renderHeader();
         checkBadges();
@@ -317,6 +331,7 @@ endSession = function (win) {
     $('progressBar').style.width = '100%';
     if (PAL_ELEC) placeProgressRider(100);
     bumpStreak();
+    const diaBefore = !diaOpen() || diaHas(n);   // 28/12 (1.7)
     if (state.errors === 0 && !state.replay) { addXp(XP_FLAWLESS); state.data.totals.flawless++; notePerfect(starData(), n); }
     if (kind === 'challenge' && !state.replay) addXp(XP_CHALLENGE_WIN);
     if (!state.replay) {   // comme un niveau du parcours pour les missions
@@ -325,6 +340,8 @@ endSession = function (win) {
         if (kind === 'order') missionEvent('order');
         if (kind === 'pairs') missionEvent('pairs');
     }
+    const diaNew = !diaBefore && diaHas(n);
+    if (diaNew) diaDrop = n;
     const sd = starData();
     const first = !sd.done[n];
     sd.done[n] = sd.done[n] || todayKey();
@@ -333,10 +350,11 @@ endSession = function (win) {
     setEnd({
         emoji: kind === 'challenge' ? '🏆' : '✨',
         face: kind === 'challenge' || state.errors === 0 ? 'fier' : 'content',
-        title: complete ? `${c.name} : toutes les étoiles !` : kind === 'challenge' ? 'Défi relevé !' : `Niveau ${n} terminé !`,
-        text: complete ? `✨ La constellation va s’illuminer…\n🃏 Carte « ${c.card.name} » à gagner`
-            : first && k < 9 ? `L’étoile suivante s’allume : ${c.stars[k + 1][0]}.` : '',
-        stamp: state.errors === 0 && !complete,
+        title: state.dia ? `${starName(c, n)} en diamant !` : complete ? `${c.name} : toutes les étoiles !` : kind === 'challenge' ? 'Défi relevé !' : `Niveau ${n} terminé !`,
+        text: state.dia ? `${starAllDia(c) ? `👑 ${c.name} : toute la constellation est en diamant !\n` : ''}${diaWonText()}`
+            : (diaNew ? '💎 Sans faute et sans aide : elle est en diamant !\n' : diaWhyNot(n, diaOpen())) + (complete ? `✨ La constellation va s’illuminer…\n🃏 Carte « ${c.card.name} » à gagner`
+            : first && k < 9 ? `L’étoile suivante s’allume : ${c.stars[k + 1][0]}.` : ''),
+        stamp: diaStamp(n) && !complete,
         stats: [statXp(), statAccuracy(), statTime()],
         extra: rewardSummary(),
         primary: complete ? 'Voir la constellation' : 'Continuer',
@@ -400,17 +418,21 @@ function starAvail() {
     return Math.max(300, Math.round((h - starTopCover() - starNavH()) / 20) * 20);
 }
 
+/** 28/12 (1.7) : étoiles en diamant d'une constellation (0 tant que l'option n'est pas ouverte). */
+const starDiaCount = c => (c.soon || !diaOpen() ? 0 : Array.from({ length: 10 }, (_, i) => c.first + i).filter(n => starData().done[n] && diaHas(n)).length);
+const starAllDia = c => starDiaCount(c) === 10;
 /** Texte sous le nom de la constellation. */
 function starStatus(c) {
     if (c.soon) return 'Bientôt';
     if (!starReleased(c)) return `🔒 S’ouvre le ${starDateLabel(c.from)}`;
-    if (starDone(c)) return '✓ Constellation complète';
+    if (starAllDia(c)) return '💎 10 / 10 en diamant';
+    if (starDone(c)) return `✓ Constellation complète${starDiaCount(c) ? ` · 💎 ${starDiaCount(c)} / 10` : ''}`;
     return `${starCount(c)} / 10 étoiles allumées · niveaux ${c.first} à ${c.first + 9}`;
 }
 /** Empreinte : tout ce qui change le dessin d'une constellation. Même empreinte = rien à refaire. */
 function starBlockSig(c, w, avail) {
     const sd = starData();
-    const bits = c.soon ? '' : Array.from({ length: 10 }, (_, i) => (sd.done[c.first + i] ? 1 : 0)).join('');
+    const bits = c.soon ? '' : Array.from({ length: 10 }, (_, i) => (sd.done[c.first + i] ? (diaOpen() && diaHas(c.first + i) ? 2 : 1) : 0)).join('');   // 2 = en diamant (28/12)
     return [w, avail, starGate() ? 1 : 0, c.soon ? 's' : starReleased(c) ? 'r' : 'l', !c.soon && starIsOpen(c) ? 'o' : '', bits,
         starGate() ? starCurrent() : 0, sd.fete[c.id] ? 'f' : '', c.card && state.data.cards[c.card.id] ? 'k' : '',
         starUi.feting === c.id ? `F${starUi.drawn === c.id ? 'd' : ''}` : '', kultiPending() ? '!' : '',
@@ -477,6 +499,7 @@ function starRenderBlock(li, c) {
     const far = head.querySelector('.star-far');   // 17/12 : « 🌕 À 384 400 km de la Terre, comme la Lune »
     if (far) { far.textContent = starFarText(c); far.hidden = !far.textContent; }
     li.classList.toggle('is-done', !c.soon && starDone(c));
+    li.classList.toggle('is-diamond', starAllDia(c));   // 28/12 : traits de glace et une seule couronne, sur son nom
     li.classList.toggle('is-locked', c.soon || !starGate() || !starIsOpen(c));
     starRenderFoot(c, li);
     starRenderChart(c, li);
@@ -682,7 +705,7 @@ function starRenderChart(c, li) {
         const kind = STAR_KINDS[i];
         const isCur = open && n === cur;
         const pre = hop && n === hop.to;   // l'étoile que Kulti va allumer : encore éteinte un instant
-        const st = sd.done[n] ? 'is-done' : isCur && !pre ? 'is-current' : 'is-locked';
+        const st = sd.done[n] ? (diaOpen() && diaHas(n) ? 'is-done is-dia' : 'is-done') : isCur && !pre ? 'is-current' : 'is-locked';
         const b = el('button', `star-node ${st}${kind === 'challenge' ? ' is-challenge' : ''}${STAR_KIND_ICON[kind] ? ' has-icon' : ''}`);
         b.type = 'button';
         const size = Math.round(base * (kind === 'challenge' ? 1.2 : 1) + (isCur ? 4 : 0));
@@ -690,7 +713,7 @@ function starRenderChart(c, li) {
         b.style.left = `${pos[nm][0]}px`;
         b.style.top = `${pos[nm][1]}px`;
         b.textContent = STAR_KIND_ICON[kind] || String(n);
-        b.setAttribute('aria-label', `Niveau ${n} : ${nm}`);
+        b.setAttribute('aria-label', `Niveau ${n} : ${nm}${st.includes('is-dia') ? ', en diamant' : ''}`);
         b.dataset.n = String(n);   // 17/12 : les amis se placent à côté de leur étoile
         if (c.soon || !starReleased(c)) b.disabled = true;
         b.addEventListener('click', () => starTap(c, n));
@@ -965,19 +988,22 @@ if (STARS_ON && typeof CARD_IMAGES !== 'undefined') {
 function starCountedCards() { return STARS_ON ? STAR_CARDS : []; }
 function starCardNumber(card) { const i = STAR_CARDS.indexOf(card); return i >= 0 ? `${i + 1}/${STAR_PLANNED}` : '★'; }
 /** Rangée « ✨ Constellations » de la collection (Profil). */
-function starCardsSection(container, btnFn) {
+function starCardsSection(container, btnFn, has = null) {   // has = les cartes d'un ami (28/12)
     if (!STARS_ON) return;
-    const n = STAR_CARDS.filter(c => state.data.cards[c.id]).length;
+    const owned = has || (c => !!state.data.cards[c.id]);
+    const n = STAR_CARDS.filter(owned).length;
+    if (has && !n) return;
     const head = el('div', 'card-theme-head is-const');
     head.textContent = `✨ Constellations · ${n}/${STAR_CARDS.length}${n === STAR_CARDS.length ? ' ✓' : ''}`;
     const row = el('div', 'card-row');
     row.style.setProperty('--per-row', String(STAR_CARDS.length));   // 17/12 : 10 cartes = 1 ligne sur grand écran, 2 lignes de 5 sur téléphone
     row.style.setProperty('--per-row-phone', String(Math.ceil(STAR_CARDS.length / 2)));
     for (const card of STAR_CARDS) {
-        if (state.data.cards[card.id]) { row.append(btnFn(card)); continue; }
-        const box = el('button', `kcard is-missing rarity-${card.rarity}`);
-        box.type = 'button';
+        if (owned(card)) { row.append(btnFn(card)); continue; }
+        const box = el(has ? 'div' : 'button', `kcard is-missing rarity-${card.rarity}`);
         box.textContent = '?';
+        if (has) { row.append(box); continue; }
+        box.type = 'button';
         box.addEventListener('click', () => showToast('✨ Allume toutes les étoiles d’une constellation (après le niveau 400) pour gagner sa carte.'));
         row.append(box);
     }

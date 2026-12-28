@@ -6358,3 +6358,42 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
 .league-alone .kulti { width: 84px; height: 84px; }
 .league-alone-title { color: var(--ink); font-size: 1.15rem; font-weight: 900; line-height: 1.3; text-align: center; text-wrap: balance; }
 .league-rank.is-alone .league-sub { text-align: center; text-wrap: balance; }
+
+/* ============================================================
+   28/12 (1.7) : NIVEAUX DIAMANT (choix de l'utilisateur : pierre taillée sertie d'or + couronne ; étoiles : diamant seul)
+   Pierre et couronne = images de fond (aucun élément ni filtre en plus par niveau : le défilement reste fluide).
+   Sources du dessin : _diamant/ (gem.js, pf.js), sur le PC.
+   ============================================================ */
+:root {
+    --dia-gem: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9InQiIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmNGZjZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNhOWRlZmEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2FjZTBmYiIvPjxwYXRoIGQ9Ik04NC4yIDM1LjhMMTIzLjkgMTkuNEwxMzAuMCA1MC4wTDc3LjUgNTAuMFoiIGZpbGw9IiM2MGI2ZWEiLz48cGF0aCBkPSJNODQuMiA2NC4yTDEyMy45IDgwLjZMMTMwLjAgNTAuMEw3Ny41IDUwLjBaIiBmaWxsPSIjNDZhN2U0Ii8+PHBhdGggZD0iTTc3LjUgNTAuMEw2OS40IDY5LjRMODQuMiA2NC4yWiIgZmlsbD0iIzg0Y2FmMyIvPjxwYXRoIGQ9Ik04NC4yIDY0LjJMMTIzLjkgODAuNkwxMDYuNiAxMDYuNkw2OS40IDY5LjRaIiBmaWxsPSIjMmY5YWRlIi8+PHBhdGggZD0iTTY0LjIgODQuMkw4MC42IDEyMy45TDEwNi42IDEwNi42TDY5LjQgNjkuNFoiIGZpbGw9IiM0ZGFiZTUiLz48cGF0aCBkPSJNNjkuNCA2OS40TDUwLjAgNzcuNUw2NC4yIDg0LjJaIiBmaWxsPSIjODRjYWYzIi8+PHBhdGggZD0iTTY0LjIgODQuMkw4MC42IDEyMy45TDUwLjAgMTMwLjBMNTAuMCA3Ny41WiIgZmlsbD0iIzQyYTVlMyIvPjxwYXRoIGQ9Ik0zNS44IDg0LjJMMTkuNCAxMjMuOUw1MC4wIDEzMC4wTDUwLjAgNzcuNVoiIGZpbGw9IiM2NGI4ZWIiLz48cGF0aCBkPSJNNTAuMCA3Ny41TDMwLjYgNjkuNEwzNS44IDg0LjJaIiBmaWxsPSIjYWRlMGZiIi8+PHBhdGggZD0iTTM1LjggODQuMkwxOS40IDEyMy45TC02LjYgMTA2LjZMMzAuNiA2OS40WiIgZmlsbD0iIzcxYzBlZSIvPjxwYXRoIGQ9Ik0xNS44IDY0LjJMLTIzLjkgODAuNkwtNi42IDEwNi42TDMwLjYgNjkuNFoiIGZpbGw9IiNjNWU5ZmMiLz48cGF0aCBkPSJNMzAuNiA2OS40TDIyLjUgNTAuMEwxNS44IDY0LjJaIiBmaWxsPSIjZGZmM2ZlIi8+PHBhdGggZD0iTTE1LjggNjQuMkwtMjMuOSA4MC42TC0zMC4wIDUwLjBMMjIuNSA1MC4wWiIgZmlsbD0iI2NmZWRmZCIvPjxwYXRoIGQ9Ik0xNS44IDM1LjhMLTIzLjkgMTkuNEwtMzAuMCA1MC4wTDIyLjUgNTAuMFoiIGZpbGw9IiNlYmY3ZmUiLz48cGF0aCBkPSJNMjIuNSA1MC4wTDMwLjYgMzAuNkwxNS44IDM1LjhaIiBmaWxsPSIjZmZmZmZmIi8+PHBhdGggZD0iTTE1LjggMzUuOEwtMjMuOSAxOS40TC02LjYgLTYuNkwzMC42IDMwLjZaIiBmaWxsPSIjZTJmNGZlIi8+PHBhdGggZD0iTTM1LjggMTUuOEwxOS40IC0yMy45TC02LjYgLTYuNkwzMC42IDMwLjZaIiBmaWxsPSIjZmZmZmZmIi8+PHBhdGggZD0iTTMwLjYgMzAuNkw1MC4wIDIyLjVMMzUuOCAxNS44WiIgZmlsbD0iI2ZmZmZmZiIvPjxwYXRoIGQ9Ik0zNS44IDE1LjhMMTkuNCAtMjMuOUw1MC4wIC0zMC4wTDUwLjAgMjIuNVoiIGZpbGw9IiNlN2Y2ZmUiLz48cGF0aCBkPSJNNjQuMiAxNS44TDgwLjYgLTIzLjlMNTAuMCAtMzAuMEw1MC4wIDIyLjVaIiBmaWxsPSIjZDNlZWZkIi8+PHBhdGggZD0iTTUwLjAgMjIuNUw2OS40IDMwLjZMNjQuMiAxNS44WiIgZmlsbD0iI2RmZjNmZSIvPjxwYXRoIGQ9Ik02NC4yIDE1LjhMODAuNiAtMjMuOUwxMDYuNiAtNi42TDY5LjQgMzAuNloiIGZpbGw9IiM5YmQ3ZjkiLz48cGF0aCBkPSJNODQuMiAzNS44TDEyMy45IDE5LjRMMTA2LjYgLTYuNkw2OS40IDMwLjZaIiBmaWxsPSIjYTRkY2ZiIi8+PHBhdGggZD0iTTY5LjQgMzAuNkw3Ny41IDUwLjBMODQuMiAzNS44WiIgZmlsbD0iI2FkZTBmYiIvPjxwYXRoIGQ9Ik03Ny41IDUwLjBMNjkuNCA2OS40TDUwLjAgNzcuNUwzMC42IDY5LjRMMjIuNSA1MC4wTDMwLjYgMzAuNkw1MC4wIDIyLjVMNjkuNCAzMC42WiIgZmlsbD0idXJsKCN0KSIvPjxwYXRoIGQ9Ik0yMi41IDUwLjBMMzAuNiAzMC42TDUwLjAgMjIuNUw0OC45IDQxLjhMNDEuOCA0OC45WiIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC41NSIvPjwvc3ZnPg==");
+    --dia-crown: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0yIC0zIDU4IDQ1Ij48cGF0aCBkPSJNNSAzNCBMMi41IDkgTDE1LjUgMTkgTDI3IDEuNSBMMzguNSAxOSBMNTEuNSA5IEw0OSAzNCBaIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDIuNikiIGZpbGw9IiMzYzFlMDAiIHN0cm9rZT0iIzNjMWUwMCIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIG9wYWNpdHk9Ii4zMiIvPjxwYXRoIGQ9Ik01IDM0IEwyLjUgOSBMMTUuNSAxOSBMMjcgMS41IEwzOC41IDE5IEw1MS41IDkgTDQ5IDM0IFoiIGZpbGw9IiNmZmQzNGQiIHN0cm9rZT0iI2I5N2EwMCIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjcgMS41IEwzOC41IDE5IEw1MS41IDkgTDQ5IDM0IEgyNyBaIiBmaWxsPSIjZjVhZDEzIiBvcGFjaXR5PSIuNTUiLz48cGF0aCBkPSJNNSAzNCBMNC4zIDI3IEg0OS43IEw0OSAzNCBaIiBmaWxsPSIjZTU5YTAwIiBzdHJva2U9IiNiOTdhMDAiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iMjciIGN5PSIzIiByPSIzLjIiIGZpbGw9IiNlNTQ4NGQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxIi8+PGNpcmNsZSBjeD0iMy40IiBjeT0iOSIgcj0iMi42IiBmaWxsPSIjNWFiMGZmIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iLjkiLz48Y2lyY2xlIGN4PSI1MC42IiBjeT0iOSIgcj0iMi42IiBmaWxsPSIjNWFiMGZmIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iLjkiLz48Y2lyY2xlIGN4PSIyNyIgY3k9IjMwLjYiIHI9IjIuMyIgZmlsbD0iI2U1NDg0ZCIvPjxjaXJjbGUgY3g9IjE1LjUiIGN5PSIzMC42IiByPSIxLjciIGZpbGw9IiNmZmYzYzQiLz48Y2lyY2xlIGN4PSIzOC41IiBjeT0iMzAuNiIgcj0iMS43IiBmaWxsPSIjZmZmM2M0Ii8+PC9zdmc+");
+}
+.node.is-dia { --deep: #b87700; background: var(--dia-gem) center / 100% 100%; color: #0a3f66;
+    box-shadow: 0 6px 0 var(--deep), inset 0 0 0 5px #ffc83d, inset 0 0 0 6.5px rgba(70, 35, 0, 0.45), 0 9px 22px -2px rgba(90,190,250,.8); }
+.node.is-dia.is-order { box-shadow: 4px 4px 0 var(--deep), inset 0 0 0 5px #ffc83d, inset 0 0 0 6.5px rgba(70, 35, 0, 0.45), 6px 6px 22px -2px rgba(90,190,250,.8); }
+.node.is-dia:active:not(:disabled), .node.is-dia.is-order:active:not(:disabled) { box-shadow: inset 0 0 0 5px #ffc83d, inset 0 0 0 6.5px rgba(70, 35, 0, 0.45); }
+.node.is-dia .node-check { display: none; }   /* la couronne remplace la coche */
+.node.is-dia::before { content: ''; position: absolute; z-index: 2; left: 50%; top: -32px; width: 58px; height: 45px; margin-left: -29px;
+    background: var(--dia-crown) center / 100% 100% no-repeat; transform: rotate(-7deg); pointer-events: none; }
+.node.is-dia.is-challenge::before { top: -38px; width: 69px; height: 53px; margin-left: -34.5px; }
+.node.is-dia.is-order::before { left: 0; top: 0; margin: 0; transform: translate(-50%, -50%) rotate(-52deg) translateY(-7px); }   /* losange : la couronne reste droite */
+/* il vient de passer en diamant : éclat, puis la couronne tombe */
+.node.is-dia-new, .star-node.is-dia-new { animation: diaFlash 0.7s ease-out; }
+.node.is-dia-new::before { animation: diaCrown 0.65s 0.2s cubic-bezier(0.34, 1.45, 0.64, 1) both; }
+.node.is-order.is-dia-new::before { animation-name: diaCrownL; }
+@keyframes diaFlash { 0% { filter: brightness(2.4) saturate(0.3); } 100% { filter: none; } }
+@keyframes diaCrown { 0% { opacity: 0; translate: 0 -64px; } 30% { opacity: 1; } 100% { opacity: 1; translate: 0 0; } }
+@keyframes diaCrownL { 0% { opacity: 0; translate: -45px -45px; } 30% { opacity: 1; } 100% { opacity: 1; translate: 0 0; } }
+/* constellations : la même pierre en petit, sans couronne (elle cachait les noms) */
+.star-node.is-dia { background: var(--dia-gem) center / 100% 100%; color: #0a3f66; box-shadow: 0 0 0 2.5px #ffc83d, 0 0 0 3.5px rgba(90, 50, 0, 0.5), 0 0 15px 4px rgba(150, 220, 255, 0.75); }
+/* constellation entièrement en diamant : traits de glace, une seule couronne, posée sur son nom */
+.star-block.is-diamond .star-fig { stroke: #c4ecff; }
+.star-block.is-diamond .star-svg.is-glow { filter: drop-shadow(0 0 6px rgba(140, 215, 255, 0.95)); }
+.star-block.is-diamond .star-block-head b { position: relative; }
+.star-block.is-diamond .star-block-head b::before { content: ''; position: absolute; left: -6px; top: -16px; width: 33px; height: 26px; background: var(--dia-crown) center / 100% 100% no-repeat; transform: rotate(-10deg); }
+.star-block.is-diamond .star-block-head small, .star-block.is-diamond .star-label.is-done { color: #c4ecff; }
+/* fenêtre : bouton couleur diamant, petite ligne dans un bouton */
+.btn.btn-dia { --btn: #8fd8fc; --btn-deep: #2f9ade; --btn-ink: #0a3f66; }
+#askModal .btn small { display: block; margin-top: 2px; font-size: 0.76rem; font-weight: 800; line-height: 1.25; opacity: 0.85; }
+#askModal .btn:has(small) { padding-top: 10px; padding-bottom: 11px; }
+.ask-name { display: block; margin-top: 2px; color: var(--muted); font-size: 1.05rem; font-weight: 700; line-height: 1.25; }

@@ -1433,8 +1433,145 @@ function repairWrongLayout(data, firstDay) {
     L'option s'ouvrira une fois le parcours fini ; en attendant, on retient lesquels le sont déjà (rien à l'écran), sinon impossible
     à retrouver. box.perfect[n] = 1, box = la partie (niveaux 1-400), data.stars (401-500) ou une escale (1-15). */
 function notePerfect(box, n) {
-    if (!V17 || !box || !n || state.errors || state.helped || state.replay) return;
+    if (!V17 || !box || !n || state.errors || state.helped || state.replay || !state.diaFresh) return;   // diaFresh : 1re fois qu'on le lance aujourd'hui
     (box.perfect = box.perfect || {})[n] = 1;
+}
+
+/* ---------- 28/12 (1.7) : NIVEAUX DIAMANT (règles et dessin choisis avec l'utilisateur) ----------
+   Un niveau réussi SANS FAUTE ET SANS AIDE (révisions comprises) devient un diamant avec une couronne (étoiles : diamant seul).
+   Visible une fois le niveau 300 fini : ce jour-là, tous les niveaux déjà retenus (notePerfect) le deviennent d'un coup.
+   Niveau déjà réussi → « 💎 Tenter le diamant » (state.dia) : toutes les questions du niveau, aucune révision, 1 seule vie, ni indice
+   ni coup de pouce ni cœur de secours, 1 goutte, XP normale. Un niveau joué aujourd'hui (réussi, rejoué ou tenté) ne se tente que
+   le lendemain (on se souviendrait des réponses). Escales : retenu (perfect), pas encore montré. */
+const diaOpen = () => V17 && !!(state.data.summitDone || state.data.done[SUMMIT]);
+const diaBox = n => (n > MAX_LEVEL ? state.data.stars : state.data);   // 1-400 : la partie ; 401-500 : les étoiles
+const diaHas = n => !!diaBox(n)?.perfect?.[n];
+/** Niveaux joués aujourd'hui, peu importe comment : { day, levels: { n: 1 } } (remis à zéro chaque jour). */
+function diaToday() {
+    const today = todayKey(), d = state.data;
+    if (!d.diaDay || d.diaDay.day !== today || !d.diaDay.levels) d.diaDay = { day: today, levels: {} };
+    return d.diaDay;
+}
+const diaPlayed = n => !!diaToday().levels[n];
+/** « 47 / 300 » : + 100 dès le premier niveau fait au-dessus des nuages, + 100 dans les étoiles. */
+function diaCount() {
+    const d = state.data;
+    const own = box => Object.keys(box?.perfect || {}).filter(n => box.done?.[n]).length;
+    const stars = typeof starWideTile === 'function' && STARS_ON && starGate();
+    return { have: own(d) + (stars ? own(d.stars) : 0), total: SUMMIT + (NUAGES && levelSplit(d.done).sky ? MAX_LEVEL - SUMMIT : 0) + (stars ? STAR_TOTAL : 0) };
+}
+/** Fenêtre d'un niveau DÉJÀ RÉUSSI (parcours, nuages, étoiles) : tenter le diamant ou rejouer. play(true) = tenter.
+    name = petite ligne grise sous le titre (nom du niveau ou de l'étoile). */
+async function diaAsk({ n, icon = '', title, name = '', diaSub, replaySub, missions, missionsHelp, play }) {
+    syncDrops();
+    const have = diaHas(n), tryNow = !have && !diaPlayed(n);
+    const drops = state.data.drops;
+    const rd = replayTilesData(missions);
+    if (missionsHelp) rd.helps[2] = missionsHelp;
+    const asked = askConfirm({
+        title: `${have ? '💎' : icon} ${title}`.trim(),
+        sub: tryNow ? diaSub : replaySub,
+        info: tryNow ? [
+            { big: `💧 ${Math.max(0, drops - 1)}`, label: drops ? 'il t’en restera' : 'plus de goutte', tone: drops > 1 ? null : 'warn' },
+            { big: '❤️ 1', label: 'seule vie' },
+            { big: '🚫', label: 'aucune aide' }
+        ] : rd.tiles,
+        yes: tryNow ? '💎 Tenter le diamant' : 'Rejouer',
+        yesNote: tryNow ? '−1 💧 · XP normale' : '',
+        yesClass: tryNow ? 'btn-dia' : '',
+        alt: tryNow ? 'Rejouer' : have ? '' : '💎 Diamant : à tenter demain',
+        altNote: tryNow ? 'gratuit, XP réduite · le diamant attendra demain' : have ? '' : 'tu l’as déjà joué aujourd’hui',
+        altOff: !tryNow,
+        no: 'Plus tard'
+    });
+    if (name) { const s = el('small', 'ask-name'); s.textContent = name; $('askTitle').append(s); }
+    replayTilesHelp($('askInfo').firstElementChild, tryNow ? [
+        '💧 Tenter le diamant coûte 1 goutte et rapporte l’XP normale, comme un nouveau niveau.',
+        '❤️ À la première faute, la tentative s’arrête et tu vois la bonne réponse. Ton niveau reste doré.',
+        '🚫 Ni indice, ni coup de pouce, ni cœur de secours : seulement toi !'
+    ] : rd.helps);
+    const answer = await asked;
+    if (answer) play(tryNow && answer === true);
+}
+function diaAskLevel(n) {
+    const info = levelInfo(n);
+    diaAsk({
+        n,
+        icon: info.challenge ? '🏆' : info.pairs ? '🔗' : info.order ? '⏳' : '',
+        title: info.challenge ? info.name : `Niveau ${n}`,
+        name: info.challenge ? `Mélange des niveaux ${n - CHALLENGE_EVERY + 1}\u00a0à\u00a0${n - 1}` : LEVEL_NAMES[n] || '',
+        diaSub: info.challenge ? plural(info.count, 'question', 'questions') : info.pairs ? questionsLabel(info) : info.order ? `${plural(ORDER_ROUNDS, 'frise', 'frises')} à remettre dans l’ordre`
+            : `${plural(cardsOfLevel(n).length, 'question', 'questions')}, sans révisions`,
+        replaySub: info.challenge ? `${plural(info.count, 'question', 'questions')}, ${plural(CHALLENGE_HEARTS, 'cœur', 'cœurs')}`
+            : info.order ? `${plural(ORDER_ROUNDS, 'frise', 'frises')}, ${plural(CHALLENGE_HEARTS, 'cœur', 'cœurs')}` : questionsLabel(info),
+        missions: replayCountsForMissions(n) ? 'yes' : replayToday().levels[n] ? 'today' : 'no',
+        play: dia => startSession('level', n, dia)
+    });
+}
+/** Écran de fin d'une tentative ratée. what = « Le niveau 128 » / « L'étoile Mizar », gold = « doré » / « dorée ». */
+const diaLostEnd = (what, gold, back) => ({ emoji: '💔', title: 'Diamant raté', text: `${what} reste ${gold}. Tu pourras retenter le diamant demain.`,
+    extra: xpSummary(), primary: back, onPrimary: returnToMap });
+/** Tampon « SANS FAUTE » : une fois l'option ouverte, il va toujours avec le diamant (avant : comme d'habitude). */
+const diaStamp = n => state.errors === 0 && (!diaOpen() || diaHas(n));
+/** Sans faute, mais pas de diamant : on dit pourquoi ('' si rien à dire). open = option déjà ouverte avant cette partie. */
+function diaWhyNot(n, open) {
+    if (!open || state.errors || diaHas(n)) return '';
+    return state.replay ? '💎 Sans faute ! Tu pourras tenter le diamant demain.\n'
+        : state.helped ? '💎 Sans faute, mais avec une aide : le diamant se tente demain.\n'
+        : '💎 Sans faute ! Mais tu l’avais déjà joué aujourd’hui : le diamant se tente demain.\n';
+}
+const diaWonText = () => (c => `💎 ${c.have} / ${c.total} niveaux en diamant`)(diaCount());
+
+/* Retour sur le parcours : le niveau, encore doré un instant, devient un diamant et sa couronne tombe dessus. */
+let diaDrop = 0;   // niveau qui vient de passer en diamant (pas sauvegardé : appli fermée = pas d'animation)
+function startDiaDrop(tries) {
+    const n = diaDrop, k = Number(tries) || 0;
+    if (!n || $('mapScreen').hidden || $('mapScreen').classList.contains('is-esc')) return;
+    if (document.querySelector(KULTI_HOP_WAIT)) {   // une fenêtre ou une fête est ouverte : on attend qu'elle se ferme
+        if (k < 60) setTimeout(() => startDiaDrop(k + 1), 400);
+        return;
+    }
+    diaDrop = 0;
+    const node = document.querySelector(n > MAX_LEVEL ? `.star-node[data-n="${n}"]` : `.stop[data-level="${n}"] .node`);
+    if (!node || !node.classList.contains('is-dia') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    node.classList.remove('is-dia');
+    setTimeout(() => {
+        node.classList.add('is-dia', 'is-dia-new');
+        playSound('unlock');
+        const host = node.parentElement, r = node.getBoundingClientRect(), p = host.getBoundingClientRect();
+        for (let i = 0; i < 8; i++) {
+            const sp = el('span', 'hop-spark');
+            sp.textContent = '✨';
+            sp.style.left = `${r.left - p.left + r.width / 2 - 10}px`;
+            sp.style.top = `${r.top - p.top + r.height / 2 - 10}px`;
+            sp.style.setProperty('--dx', `${Math.cos(i / 8 * Math.PI * 2) * 60}px`);
+            sp.style.setProperty('--dy', `${Math.sin(i / 8 * Math.PI * 2) * 60}px`);
+            host.append(sp);
+            setTimeout(() => sp.remove(), 900);
+        }
+        setTimeout(() => node.classList.remove('is-dia-new'), 1300);
+    }, 450);
+}
+
+/* Une seule bulle, la 1re fois que le parcours s'affiche avec l'option ouverte (après la fête du sommet, le récap et la traversée). */
+let diaTipTimer = 0;
+function maybeShowDiaTip(tries) {
+    clearTimeout(diaTipTimer);
+    const d = state.data, k = Number(tries) || 0;
+    if (!diaOpen() || d.tipDia || !d.onboarded || $('mapScreen').hidden || $('mapScreen').classList.contains('is-esc')) return;
+    if (!k || skyPassPending() || kultiHop || diaDrop || skyPassBusy() || performance.now() < 4500) {
+        if (k < 400) diaTipTimer = setTimeout(() => maybeShowDiaTip(k + 1), 1000);
+        return;
+    }
+    const mid = innerHeight / 2;
+    const near = b => { const r = b.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - mid); };
+    const golds = [...document.querySelectorAll('#mapPath .node.is-done:not(.is-dia), #mapPath .star-node.is-done:not(.is-dia)')].map(b => [near(b), b]);
+    if (!golds.length) return;
+    const target = golds.reduce((a, b) => (b[0] < a[0] ? b : a))[1];
+    const have = diaCount().have;
+    startTip('tipDia', [{ target: () => target, text: have
+        ? `💎 Nouveau défi : les niveaux diamant ! Tu en as déjà ${have}, réussis sans faute et sans aide. Touche un niveau doré pour tenter le suivant.`
+        : '💎 Nouveau défi : les niveaux diamant ! Touche un niveau doré et refais‑le sans faute, sans aide : il devient un diamant.' }]);
 }
 
 function migrateLevelLayout(data) {
@@ -1446,6 +1583,7 @@ function migrateLevelLayout(data) {
     data.chests = remap(data.chests);
     if (data.perfect) data.perfect = remap(data.perfect);
     if (data.replayDay && data.replayDay.levels) data.replayDay.levels = remap(data.replayDay.levels);
+    if (data.diaDay && data.diaDay.levels) data.diaDay.levels = remap(data.diaDay.levels);
     data.unlocked = R(Math.max(1, data.unlocked || 1) - 1) + 1;
     if (data.placement && data.placement.start) data.placement.start = R(data.placement.start - 1) + 1;
     data.levelLayout = LEVEL_LAYOUT;
@@ -4400,9 +4538,11 @@ function mapReuse() {
     if (node) node.scrollIntoView({ block: 'center' });
     mapFocusLevel = 0;
     if (kultiHop) startKultiHop();
+    if (diaDrop) setTimeout(startDiaDrop, 60);
     setTimeout(updateToCurrentBtn, 50);
     if (!state.data.tipChest && readyChests().length) maybeShowChestTip();
     else if (!state.data.tipReviews && currentReviewsLabel()) maybeShowReviewsTip();
+    if (V17) maybeShowDiaTip();
     skyPassCheck();
 }
 /** 15/12 : un arrêt du parcours (niveau + son nom) ; status = 'is-locked' | 'is-done' | 'is-current' | 'is-current is-optional'
@@ -4412,7 +4552,8 @@ function buildMapStop(n, info, locked, done, status) {
     li.dataset.level = String(n);
     li.style.setProperty('--x', info.challenge ? '0px' : `${Math.round(Math.sin(n * 1.3) * 52)}px`);
 
-    const btn = el('button', `node ${status}${info.challenge ? ' is-challenge' : ''}${info.pairs ? ' is-pairs' : ''}${info.order ? ' is-order' : ''}`);
+    const dia = done && diaOpen() && diaHas(n);   // 28/12 (1.7) : niveau en diamant
+    const btn = el('button', `node ${status}${dia ? ' is-dia' : ''}${info.challenge ? ' is-challenge' : ''}${info.pairs ? ' is-pairs' : ''}${info.order ? ' is-order' : ''}`);
     btn.type = 'button';
     btn.disabled = locked;
     // Défis et Paires gardent leur icône dans tous les états (même verrouillés), pour les repérer de loin
@@ -4438,7 +4579,7 @@ function buildMapStop(n, info, locked, done, status) {
         btn.append(check);
     }
     btn.setAttribute('aria-label',
-        `${info.challenge ? '' : `Niveau ${n}, `}${info.name}${locked ? ', verrouillé' : done ? ', terminé' : ''}`);
+        `${info.challenge ? '' : `Niveau ${n}, `}${info.name}${locked ? ', verrouillé' : dia ? ', en diamant' : done ? ', terminé' : ''}`);
     if (!locked) btn.addEventListener('click', () => openStartModal(n));
 
     const label = el('div', 'stop-label');
@@ -4477,7 +4618,7 @@ function renderMap(opts = {}) {
         const locked = n > state.data.unlocked;
         const done = !!state.data.done[n];
         const status = locked ? 'is-locked' : done ? 'is-done' : n === state.data.unlocked ? 'is-current' : 'is-current is-optional';
-        const key = `${status}|${info.name}|${info.challenge ? info.count : questionsLabel(info)}|${!locked && info.missed > 0 ? info.missed : 0}`;
+        const key = `${status}|${info.name}|${info.challenge ? info.count : questionsLabel(info)}|${!locked && info.missed > 0 ? info.missed : 0}${done && diaOpen() && diaHas(n) ? '|dia' : ''}`;
         let li = oldStops && oldStops.get(n);
         if (!li || li.dataset.k !== key) {
             const fresh = buildMapStop(n, info, locked, done, status);
@@ -4503,9 +4644,11 @@ function renderMap(opts = {}) {
     mapBuiltSig = mapSig();
     if (PAL_ELEC) requestAnimationFrame(drawMapTrail);
     if (kultiHop) startKultiHop();
+    if (diaDrop) setTimeout(startDiaDrop, 60);   // 28/12 (1.7) : après la zone des étoiles (etoiles.js), dessinée juste ensuite
     setTimeout(updateToCurrentBtn, 50);
     if (!state.data.tipChest && readyChests().length) maybeShowChestTip();
     else if (!state.data.tipReviews && currentReviewsLabel()) maybeShowReviewsTip();
+    if (V17) maybeShowDiaTip();
     skyPassCheck();   // 29/11 : la traversée des nuages, si elle attend
 }
 
@@ -7082,6 +7225,7 @@ function renderProfile() {
     $('tileLevels').textContent = `${NUAGES ? split.parcours : finished}${nbsp}/${nbsp}${SUMMIT}`;
     skyWideTile($('tileLevels').closest('.hero-tiles'), split.sky, NUAGES && !!(data.summitDone || data.done[SUMMIT]));   // après le sommet
     if (typeof starWideTile === 'function') starWideTile($('tileLevels').closest('.hero-tiles'), starTotalDone(), starGate());   // 17/12 : les étoiles (après le 400)
+    if (V17) diaWideTile($('tileLevels').closest('.hero-tiles'), diaOpen() ? diaCount() : null);   // 28/12 : niveaux en diamant (après le 300)
     // Valeur longue (« 100 / 170 », « 120 jours ») : un peu plus petite, pour ne pas déborder de la case (2026-10-28)
     ['tileStreak', 'tileRate', 'tileLevels'].forEach(id => $(id).classList.toggle('is-long', $(id).textContent.length >= 9));
 
@@ -7104,6 +7248,7 @@ function renderProfile() {
             ...(data.summitDone || data.done[SUMMIT] ? [['☁️ Au-dessus des nuages', `${levelSplit(data.done).sky} / ${MAX_LEVEL - SUMMIT}`]] : []),
             ...(typeof starWideTile === 'function' && STARS_ON && starGate() ? [['✨ Les étoiles', `${starTotalDone()} / ${STAR_TOTAL}`]] : [])]   // 17/12
             : [['🗺️ Niveaux terminés', `${doneCount} / ${MAX_LEVEL}`]]),
+        ...(diaOpen() ? [['💎 Niveaux en diamant', (c => `${c.have} / ${c.total}`)(diaCount())]] : []),   // 28/12 (1.7)
         ...(V11 ? [['✨ Niveaux sans faute', String(data.totals.flawless || 0)]] : []),   // 23/11 (1.1)
         ['🎯 Jours d’objectif atteint', String(Object.keys(data.goalDays).length)],
         ['🏆 Semaines 1er de la ligue', String(leagueWins())],
@@ -7925,6 +8070,7 @@ function replayTilesHelp(row, helps) {
 function openStartModal(n) {
     syncDrops();
     const free = !!state.data.done[n];   // niveau déjà réussi : le refaire est gratuit
+    if (free && diaOpen()) { diaAskLevel(n); return; }   // 28/12 (1.7) : tenter le diamant ou rejouer
     if (!free && state.data.drops <= 0) { openDropsModal(); return; }   // plus de gouttes : comment en regagner
     const info = levelInfo(n);
     state.pendingMode = 'level';
@@ -8139,7 +8285,7 @@ function pickChallengeCards(level) {
     return shuffle(picked.slice(0, CHALLENGE_SIZE));
 }
 
-function startSession(requestedMode, level = 0) {
+function startSession(requestedMode, level = 0, dia = false) {
     // 17/11 : niveau d'une Escale (escales.js) : mode, questions / grilles / frises et coût préparés par startEscaleLevel
     const escP = typeof escTakePending === 'function' ? escTakePending() : null;
     if (escP) { requestedMode = escP.mode; level = 0; }
@@ -8149,7 +8295,9 @@ function startSession(requestedMode, level = 0) {
                : isOrder(level) ? 'order'
                : 'level';
     // Niveau déjà réussi qu'on refait : XP réduite, ni bonus ni missions (sinon on gagnait la ligue en refaisant le niveau 1)
-    state.replay = ['level', 'pairs', 'order', 'challenge'].includes(mode) && !!state.data.done[level];
+    // 28/12 (1.7) : tentative de diamant = comme un nouveau niveau (goutte, XP, missions), mais une seule vie et sans aide
+    state.dia = V17 && !!(escP ? escP.dia : dia && state.data.done[level] && diaOpen());
+    state.replay = !state.dia && ['level', 'pairs', 'order', 'challenge'].includes(mode) && !!state.data.done[level];
     state.replayCounts = !state.replay || replayCountsForMissions(level);
     state.replayLevel = level;
     if (escP) { state.replay = escP.replay; state.replayCounts = !escP.replay; }
@@ -8193,8 +8341,8 @@ function startSession(requestedMode, level = 0) {
         items = pickEventCards(ev);
         state.eventIds = items.map(it => it.q.id);
     } else if (mode === 'level') {
-        const fresh = levelCards(level).map(q => ({ q, review: false }));
-        const old = pickReviewCards(level).map(q => ({ q, review: true }));
+        const fresh = (state.dia ? cardsOfLevel(level) : levelCards(level)).map(q => ({ q, review: false }));
+        const old = (state.dia ? [] : pickReviewCards(level)).map(q => ({ q, review: true }));
         items = shuffle([...fresh, ...old]);
     } else {
         items = shuffle(missedCards())
@@ -8204,11 +8352,16 @@ function startSession(requestedMode, level = 0) {
     }
     if (!items.length) return;
     // Niveau du parcours : 1 goutte au lancement, réussi ou raté
-    if (escP ? escP.cost && !spendDrop() : requestedMode === 'level' && !state.data.done[level] && !spendDrop()) { openDropsModal(); return; }   // déjà réussi : gratuit
+    if (escP ? escP.cost && !spendDrop() : requestedMode === 'level' && (!state.data.done[level] || state.dia) && !spendDrop()) { openDropsModal(); return; }   // déjà réussi : gratuit
+    if (V17) {   // 28/12 : niveau joué aujourd'hui (même quitté en route) → son diamant se tente à partir de demain
+        const played = escP ? escP.star?.n || (escP.esc && `${escP.esc.id}:${escP.esc.n}`) : ['level', 'pairs', 'order', 'challenge'].includes(mode) ? level : 0;
+        state.diaFresh = !played || !diaPlayed(played);   // raté puis refait le même jour : pas de diamant (sinon le délai se contournait)
+        if (played) { diaToday().levels[played] = 1; saveData(); }
+    }
 
     const hasHearts = mode === 'level' || mode === 'challenge' || pairsMode || orderMode;
     // Défis et niveaux Ordre : 2 cœurs (une frise fausse coûte un cœur : on peut en rater une seule)
-    const heartsMax = mode === 'kulti' ? 1 : mode === 'challenge' || orderMode ? CHALLENGE_HEARTS : HEARTS_MAX;
+    const heartsMax = mode === 'kulti' || state.dia ? 1 : mode === 'challenge' || orderMode ? CHALLENGE_HEARTS : HEARTS_MAX;
     Object.assign(state, {
         mode, level,
         escale: escP ? escP.esc : null,   // 17/11 : { id, n } pendant un niveau d'Escale, sinon null
@@ -8370,7 +8523,7 @@ function showPairsGrid() {
     $('pairsTag').textContent = f.theme;
     $('pairsLeftHead').textContent = f.left;
     $('pairsRightHead').textContent = f.right;
-    $('pairsStep').textContent = state.mode === 'kulti' ? '🔗 Défi de Kulti' : `Grille ${state.pairIndex + 1}/${state.pairGrids.length}`;
+    $('pairsStep').textContent = state.mode === 'kulti' ? '🔗 Défi de Kulti' : `${state.dia ? '💎 ' : ''}Grille ${state.pairIndex + 1}/${state.pairGrids.length}`;
     $('pairsTitle').textContent = f.title;
 
     const make = (side, i, text) => {
@@ -8426,8 +8579,8 @@ function showPairsAnswers() {
     // 1) Bandeau rouge avec Kulti triste : on a perdu ses cœurs, le niveau s'arrête (demande de l'utilisateur : ce n'était pas clair)
     const lost = $('pairsLost');
     const text = el('div'), big = el('b'), small = el('span');
-    big.textContent = state.mode === 'kulti' ? '💔 Raté !' : '💔 Tu n’as plus de cœurs !';
-    small.textContent = `${state.mode === 'kulti' ? 'Défi terminé' : 'Niveau raté'}. Les bonnes paires :`;
+    big.textContent = state.mode === 'kulti' ? '💔 Raté !' : state.dia ? '💔 Une faute, c’est fini !' : '💔 Tu n’as plus de cœurs !';
+    small.textContent = `${state.mode === 'kulti' ? 'Défi terminé' : state.dia ? 'Diamant raté' : 'Niveau raté'}. Les bonnes paires :`;
     text.append(big, small);
     lost.replaceChildren(kultiEl('triste', 'kulti-blink'), text);
     lost.hidden = false;
@@ -8639,6 +8792,7 @@ function openQuitModal() {
     $('quitTitle').textContent = state.mode === 'placement' ? 'Quitter le test ?' : 'Quitter ?';
     $('quitDesc').textContent = state.mode === 'duel'
         ? (state.duel?.role === 'opponent' ? 'Le duel sera terminé : les questions pas encore jouées compteront comme fausses.' : 'Le duel ne sera pas envoyé.')
+        : state.dia ? 'Ta tentative sera perdue, avec sa goutte. Tu pourras retenter ce diamant demain.'
         : messages[state.mode] || messages.level;
     $('quitModal').hidden = false;
     $('quitStayBtn').focus();
@@ -8775,9 +8929,10 @@ function showCard() {
     $('reviewTag').hidden = !item.review;
 
     const tag = $('challengeTag');
-    tag.hidden = !['challenge', 'daily', 'sprint', 'placement', 'event', 'duel', 'kulti'].includes(state.mode);
+    tag.hidden = !['challenge', 'daily', 'sprint', 'placement', 'event', 'duel', 'kulti'].includes(state.mode) && !state.dia;
     const ev = state.mode === 'event' ? EVENTS.find(e => e.id === state.eventId) : null;
-    tag.textContent = ev && ev.tour && typeof tourTag === 'function' ? tourTag(item.q)
+    tag.textContent = state.dia ? `💎 Diamant · ${state.done + 1}/${state.total}`
+                    : ev && ev.tour && typeof tourTag === 'function' ? tourTag(item.q)
                     : ev ? `${ev.icon} ${ev.name}`
                     : state.mode === 'duel' ? `⚔️ Duel · ${state.done + 1}/${state.total}`
                     : state.mode === 'kulti' && state.kultiKind === 'tf' ? `✅ Vrai ou faux · ${state.done + 1}/${state.total}`
@@ -8845,7 +9000,7 @@ function showCard() {
     $('hintList').replaceChildren();
     $('hintList').hidden = true;
     $('hintPanel').hidden = true;
-    $('hintBtn').hidden = ['daily', 'sprint', 'placement', 'duel', 'kulti'].includes(state.mode) || !!item.q.tf || item.q.year !== undefined;   // 16/11 : pas d'indice sur un vrai / faux ou une année
+    $('hintBtn').hidden = ['daily', 'sprint', 'placement', 'duel', 'kulti'].includes(state.mode) || state.dia || !!item.q.tf || item.q.year !== undefined;   // 16/11 : pas d'indice sur un vrai / faux ou une année
 
     const input = $('userInput');
     input.value = '';
@@ -8993,6 +9148,7 @@ function kultiFeedbackLine(verdict, skipped) {
 const nbspPunct = s => String(s).replace(/ ([!?:;»…])/g, ' $1').replace(/« /g, '« ');
 function kultiEndLine(mood, stamp) {
     const h = new Date().getHours();
+    if (state.dia) return pickOne(mood === 'triste' ? ['Si près ! On l’aura demain.', 'Un diamant, ça se mérite.', 'Demain, il est à nous !'] : ['Oh, comme ça brille !', 'Zéro faute. Chapeau !', 'Un vrai bijou, ce niveau !']);   // 28/12
     if (mood === 'triste') return pickOne(['Pas grave, on réessaie ?', 'Elles m’ont eu aussi, la première fois.', 'On se relève, on recommence !', ...(V11 ? ['J’ai encore faim… On réessaie ?'] : [])]);
     if (V11 && state.goalReached) return 'Miam, ration du jour avalée ! 😋';   // 23/11 (1.1) : objectif du jour atteint pendant cette partie
     if (stamp) return pickOne(['Tu m’impressionnes, et je suis un cerveau !', 'Sans faute ! Je suis fier de toi.', 'Zéro faute. Chapeau !']);
@@ -9070,7 +9226,8 @@ function showFeedback(verdict, skipped) {
     const heartLine = $('feedbackHeart');
     heartLine.hidden = !losesHeart;
     if (losesHeart) {
-        heartLine.textContent = state.hearts > 1
+        heartLine.textContent = state.dia ? '💔 Une faute : la tentative s’arrête là.'
+            : state.hearts > 1
             ? `💔 −1 cœur : il t’en restera ${state.hearts - 1}`
             : '💔 C’était ton dernier cœur !';
         renderHearts({ risk: true });
@@ -9433,7 +9590,7 @@ function endSession(win) {
     stopTimer();
     // 12/11 : tout niveau du parcours (en cours, refait ou facultatif derrière soi) → on revient juste après lui
     if (['level', 'pairs', 'order', 'challenge'].includes(state.mode) && state.level)
-        mapFocusLevel = win ? Math.min(state.level + 1, MAX_LEVEL) : state.level;
+        mapFocusLevel = win && !state.dia ? Math.min(state.level + 1, MAX_LEVEL) : state.level;   // diamant tenté : on revient sur ce niveau
     if (state.mode === 'kulti') win = true;   // défi de Kulti : toujours l'écran du défi (réussi ou raté)
     // 13/11 : badges secrets. 28/11 (choix de l'utilisateur) : moins de 4 s par question en moyenne, au moins 3 questions — avant :
     // « au moins 6 questions en moins de 25 s », impossible sur un niveau REFAIT, qui ne repose que 3 questions « à revoir » (REPLAY_MIN)
@@ -9450,7 +9607,7 @@ function endSession(win) {
 
     if (!win) {
         if (!heard) playSound('lose');
-        setEnd({
+        setEnd(state.dia ? diaLostEnd(challenge ? `Le défi ${state.level / CHALLENGE_EVERY}` : `Le niveau ${state.level}`, 'doré', 'Retour au parcours') : {
             emoji: '💔',
             title: challenge ? 'Défi raté' : 'Niveau raté',
             text: '💔 Plus de cœurs. Les questions ratées reviendront en révision.',
@@ -9461,7 +9618,7 @@ function endSession(win) {
             onSecondary: returnToMap
         });
         if (mode === 'level' || mode === 'challenge' || mode === 'pairs' || mode === 'order') {
-            showRescueOption();
+            if (!state.dia) showRescueOption();
             bumpStreak();   // 17/11 (choix de l'utilisateur) : un niveau joué jusqu'au bout compte pour la série, même raté
         }
         renderHeader();
@@ -9563,11 +9720,15 @@ function endSession(win) {
         $('endPrimary').className = 'btn btn-green';
     } else {
         if (V14) noteReviewMoment();   // 04/12 (1.4) : niveau du parcours réussi = bon moment pour proposer de noter l'appli (voir maybeAskReview)
+        const diaWas = diaOpen();   // option pas encore ouverte avant cette partie : rien à dire
+        const diaBefore = !diaWas || diaHas(state.level);
         if (state.errors === 0 && !state.replay) {
             addXp(XP_FLAWLESS);
             state.data.totals.flawless++;
             notePerfect(state.data, state.level);
         }
+        const diaNew = !diaBefore && diaHas(state.level);
+        if (diaNew) diaDrop = state.level;
         if (challenge && !state.replay) addXp(XP_CHALLENGE_WIN);
         if (state.replayCounts) {   // niveau refait : compte pour les missions s'il fait partie des 20 derniers, une fois par jour
             if (state.replay) replayToday().levels[state.replayLevel] = 1;
@@ -9585,8 +9746,8 @@ function endSession(win) {
         }
 
         // 10/11 : DERNIER niveau réussi pour la 1re fois = fête du sommet (même si des niveaux facultatifs restent derrière)
-        const summitNow = state.level === SUMMIT && !state.data.summitDone;
-        const skyTopNow = NUAGES && state.level === MAX_LEVEL && !state.data.skyTopDone;   // 29/11 : le niveau 400, tout en haut des nuages
+        const summitNow = state.level === SUMMIT && !state.data.summitDone && !state.dia;
+        const skyTopNow = NUAGES && state.level === MAX_LEVEL && !state.data.skyTopDone && !state.dia;   // 29/11 : le niveau 400, tout en haut des nuages
         state.data.done[state.level] = true;
         if (summitNow) { state.data.summitDone = todayKey(); state.data.summitSeen = true; }
         if (skyTopNow) state.data.skyTopDone = todayKey();
@@ -9612,9 +9773,9 @@ function endSession(win) {
         setEnd({
             emoji: challenge ? '🏆' : '🎉',
             face: challenge || state.errors === 0 ? 'fier' : 'content',
-            title: challenge ? 'Défi relevé !' : `Niveau ${state.level} terminé !`,
-            text: next,   // « sans faute » : le tampon le dit (2026-10-28)
-            stamp: state.errors === 0,
+            title: state.dia ? `${challenge ? `Défi ${state.level / CHALLENGE_EVERY}` : `Niveau ${state.level}`} en diamant !` : challenge ? 'Défi relevé !' : `Niveau ${state.level} terminé !`,
+            text: state.dia ? diaWonText() : diaNew ? `💎 Sans faute et sans aide : il est en diamant !\n${next}` : diaWhyNot(state.level, diaWas) + next,   // « sans faute » : le tampon le dit (2026-10-28)
+            stamp: diaWas ? diaStamp(state.level) : state.errors === 0,
             stats: [statXp(), statAccuracy(), statTime()],
             extra: rewardSummary(),
             primary: 'Continuer',
@@ -9747,7 +9908,7 @@ function showOrderRound() {
     $('orderView').hidden = false;
     hideFeedback();
     $('orderTag').textContent = f.theme;
-    $('orderStep').textContent = state.mode === 'kulti' ? '⏳ Défi de Kulti' : `Frise ${state.orderIndex + 1}/${state.orderRounds.length}`;
+    $('orderStep').textContent = state.mode === 'kulti' ? '⏳ Défi de Kulti' : `${state.dia ? '💎 ' : ''}Frise ${state.orderIndex + 1}/${state.orderRounds.length}`;
     $('orderTitle').textContent = `${f.title} : ${f.prompt.charAt(0).toLowerCase()}${f.prompt.slice(1)}`;
     $('orderHelp').textContent = 'Touche les cartes dans l’ordre. Reste appuyé sur une carte placée pour la déplacer, touche-la pour la retirer.';
     $('orderTopLabel').textContent = `⬆ ${f.ends[0]}`;
@@ -9862,7 +10023,7 @@ function payNudge() {
 function renderNudgeBtn(kind) {
     const btn = $(kind === 'order' ? 'orderNudge' : 'pairsNudge');
     const target = kind === 'order' ? state.orderRounds?.[state.orderIndex] : state.pairGrids?.[state.pairIndex];
-    if (!target || state.mode === 'kulti') { btn.hidden = true; return; }   // pas de coup de pouce dans le défi de Kulti
+    if (!target || state.mode === 'kulti' || state.dia) { btn.hidden = true; return; }   // pas de coup de pouce dans le défi de Kulti
     btn.hidden = false;
     const used = !!target.nudged;
     btn.classList.toggle('is-picking', state.nudgePick === kind);
@@ -10669,7 +10830,7 @@ function noteStatsAnswer(id, ok) {
 function queueStats(outcome) {
     if (!STATS_MODES.includes(state.mode)) return;
     const answers = state.statsAnswers.splice(0, 60);
-    const level = STATS_LEVEL_MODES.includes(state.mode) && !state.statsLevelSent ? state.level : null;
+    const level = STATS_LEVEL_MODES.includes(state.mode) && !state.statsLevelSent && !state.dia ? state.level : null;   // 28/12 : pas les tentatives de diamant (1 vie : le taux de réussite des niveaux serait faussé)
     if (level) state.statsLevelSent = true;   // un cœur de secours puis une victoire : le niveau n'est compté qu'une fois
     if (!answers.length && !level) return;
     writeStatsQueue([...readStatsQueue(), { a: answers, l: level, o: level ? outcome : null }]);
@@ -11490,7 +11651,7 @@ function infoTiles(list) {
     });
     return row;
 }
-function askConfirm({ title, text = '', yes = 'Oui', no = 'Annuler', danger = false, art = null, info = null, sub = '', alt = '' }) {
+function askConfirm({ title, text = '', yes = 'Oui', no = 'Annuler', danger = false, art = null, info = null, sub = '', alt = '', altOff = false, yesNote = '', altNote = '', yesClass = '' }) {
     const nbsp = t => t.replace(/ ([?!:»])/g, ' $1');   // « ? » jamais seul en début de ligne
     $('askArt').replaceChildren(...(art ? [art] : []));
     $('askArt').hidden = !art;
@@ -11515,6 +11676,10 @@ function askConfirm({ title, text = '', yes = 'Oui', no = 'Annuler', danger = fa
     let altBtn = $('askAlt');
     if (!altBtn) { altBtn = el('button', 'btn btn-ghost btn-full ask-alt'); altBtn.type = 'button'; altBtn.id = 'askAlt'; $('askNo').before(altBtn); }
     altBtn.textContent = alt || '';
+    // 28/12 (1.7) : petite ligne dans un bouton (yesNote / altNote), 3e choix grisé (altOff), bouton couleur diamant (yesClass)
+    altBtn.disabled = altOff;
+    $('askYes').classList.toggle('btn-dia', yesClass === 'btn-dia');
+    [[$('askYes'), yesNote], [altBtn, altNote]].forEach(([b, t]) => { if (t) { const s = el('small'); s.textContent = t; b.append(s); } });
     altBtn.hidden = !alt;   // no: null → un seul bouton (simple information)
     $('askModal').hidden = false;
     return new Promise(resolve => {
@@ -12902,6 +13067,19 @@ function skyWideTile(grid, sky, show) {
     }
     t.querySelector(':scope > b').textContent = `${sky}\u00a0/\u00a0${total}`;
 }
+/** 28/12 (1.7) : bandeau « 💎 Niveaux en diamant · 47 / 300 » (Profil et profil d'un ami). c = { have, total } ou null (rien). */
+function diaWideTile(grid, c) {
+    let t = grid.querySelector('.tile-dia-wide');
+    if (!c) { if (t) t.remove(); return; }
+    if (!t) {
+        t = el('div', 'tile tile-sky-wide tile-dia-wide');
+        const l = el('span', 'tile-label');
+        l.textContent = '💎 Niveaux en diamant';
+        t.append(l, el('b'));
+        grid.append(t);
+    }
+    t.querySelector(':scope > b').textContent = `${c.have}\u00a0/\u00a0${c.total}`;
+}
 function profileSummary() {
     const d = state.data;
     return {
@@ -12912,6 +13090,7 @@ function profileSummary() {
         levels: Object.values(d.done).filter(Boolean).length,
         ...(NUAGES ? { sky: levelSplit(d.done).sky } : {}),   // 29/11 : niveaux au-dessus des nuages
         ...(typeof starSummary === 'function' ? starSummary() : {}),   // 17/12 : étoiles allumées + l'étoile où il est
+        ...(diaOpen() ? { dia: diaCount() } : {}),   // 28/12 (1.7) : niveaux en diamant
         unlocked: d.unlocked,   // niveau en cours (avatar sur le parcours des amis)
         look: d.avatar ? { bg: d.avatar.bg || null, frame: d.avatar.frame || null, tone: d.avatar.tone || null } : null,   // fond et cadre (26/10), vif / pastel (13/11)
         event: (ev => ev ? { id: ev.id, found: Object.keys(eventData(ev).found).length } : null)(currentEvent()),
@@ -12979,6 +13158,7 @@ function openFriendProfile(f) {
         });
         skyWideTile(tiles, s.sky || 0, NUAGES && s.levels != null && ((s.sky || 0) > 0 || s.levels - (s.sky || 0) >= SUMMIT));   // 29/11 : ses niveaux au-dessus des nuages
         if (typeof starWideTile === 'function') starWideTile(tiles, s.stars || 0, s.stars != null);   // 17/12 : ses étoiles allumées
+        if (V17) diaWideTile(tiles, s.dia && s.dia.total ? s.dia : null);   // 28/12 : ses niveaux en diamant
         body.append(tiles);
 
         // 16/11 (demande de l'utilisateur : on voyait mal ses badges) : deux onglets « Badges » et « Cartes » ; badges rangés par
@@ -13102,6 +13282,7 @@ function openFriendProfile(f) {
         // Cartes d'événement (Citrouille 2026…) : à part, hors du compte des 180
         const evCards = EVENT_CARDS.filter(c => c.theme !== 'Escales' && has(c));   // 17/11 : cartes d'escale à part
         skyCardsSection(cl, card => cardBtn(card, false), has);   // 29/11 : cartes célestes, avant les escales
+        if (V17 && typeof starCardsSection === 'function') starCardsSection(cl, card => cardBtn(card, false), has);   // 28/12 : ses constellations (oubliées le 17/12)
         if (typeof escCardsSection === 'function') escCardsSection(cl, card => cardBtn(card, false), false, has);
         if (evCards.length) {
             const head = el('div', 'card-theme-head is-event');
@@ -15445,6 +15626,41 @@ async function bacLeagueMenu() {
     return true;
 }
 
+/** 28/12 (1.7) : bac à sable, onglet Parcours → niveaux diamant (en voir quelques-uns, ou faire comme si on était demain). */
+async function bacDiaMenu() {
+    const d = state.data, open = diaOpen();
+    const r = await askConfirm({ title: '🧪 Bac à sable', text: open
+        ? '💎 Niveaux diamant : en voir quelques-uns tout de suite sur le parcours, ou faire comme si on était demain (pour retenter un niveau joué aujourd’hui, gouttes remplies) ?'
+        : '💎 Essayer les niveaux diamant ? Dans la copie, les 300 premiers niveaux sont comptés comme faits.',
+        yes: open ? 'En voir quelques-uns' : 'Essayer', alt: open ? 'Comme si on était demain' : '', no: 'Plus d’options' });
+    if (!r) return false;
+    if (r === 'alt') {
+        d.diaDay = null;
+        d.drops = DROPS_MAX;
+        saveData();
+        renderHeader();
+        showToast('🌅 Comme si on était demain : tous les niveaux dorés peuvent être tentés.');
+        return true;
+    }
+    if (!open) {
+        for (let n = 1; n <= SUMMIT; n++) { d.done[n] = d.done[n] || todayKey(); if (n % CHEST_EVERY === 0) d.chests[n] = d.chests[n] || Date.now(); }
+        d.unlocked = Math.max(d.unlocked, SUMMIT + 1);
+        d.summitDone = d.summitDone || todayKey();
+        d.summitSeen = d.parcoursRecapSeen = true;
+        d.skyPassSeen = d.skyPassSeen || todayKey();
+        d.tipDia = false;
+    } else {
+        d.perfect = d.perfect || {};
+        Object.keys(d.done).filter(n => d.done[n] && (n % 3 === 0 || n % 10 === 3)).forEach(n => { d.perfect[n] = 1; });   // un sur trois, et les paires
+        const sd = d.stars;
+        if (sd?.done) { sd.perfect = sd.perfect || {}; Object.keys(sd.done).filter(n => sd.done[n] && (n <= MAX_LEVEL + 10 || n % 3 === 0)).forEach(n => { sd.perfect[n] = 1; }); }   // la Grande Ourse en entier
+    }
+    saveData();
+    renderMap({ full: true });
+    if (open) showToast(`💎 ${diaCount().have} niveaux en diamant (copie).`);
+    return true;
+}
+
 /** Bac à sable : pastille 🧪 toujours visible (menu : +1 000 🪙, recommencer, quitter) et quelques faux amis. */
 function initBac() {
     if (!BAC) {   // 15/11 : l'entrée cachée (5 taps sur le logo) est RETIRÉE à la demande de l'utilisateur ; seul ?bac=1 reste
@@ -15456,6 +15672,7 @@ function initBac() {
     pill.setAttribute('aria-label', 'Bac à sable');
     pill.addEventListener('click', async () => {
         if (V17 && !$('leagueScreen').hidden && await bacLeagueMenu()) return;   // 28/12 : sur l'onglet Amis, d'abord la ligue
+        if (V17 && !$('mapScreen').hidden && await bacDiaMenu()) return;   // 28/12 : sur le parcours, d'abord les diamants
         if (V16 && typeof starBacMenu === 'function' && await starBacMenu()) return;   // 15/12 : les étoiles (essai)
         let realLv = 0;
         try { realLv = JSON.parse(localStorage.getItem('cultureG_v2') || 'null')?.unlocked || 0; } catch (e) { /* illisible */ }
@@ -15538,6 +15755,11 @@ function initBac() {
         friends: [fake('bac1', 'Léa', 330, '🦉', 'bg-galaxy', 'fr-laurel-gold', 420, 31), fake('bac2', 'Tom', 15, null, null, 'fr-flame', 260, 12),
                   fake('bac3', 'Inès', 200, '🦄', 'bg-or', 'fr-diamond', 180, 45), fake('bac4', 'Noé', 120, '🐢', 'bg-ocean', 'fr-checker', 90, 5)] };
     if (NUAGES) Object.assign(league.friends[0].summary, { unlocked: 346, levels: 345, sky: 45, xp: 18400, title: titleFor(18400).current.name });   // 29/11 : Léa au-dessus des nuages
+    if (V17 && typeof starCountedCards === 'function') {   // 28/12 : Inès dans les étoiles (ses cartes « Constellation »), diamants de Léa et d'Inès
+        league.friends[0].summary.dia = { have: 41, total: 400 };
+        Object.assign(league.friends[2].summary, { unlocked: 400, levels: 400, sky: 100, stars: 34, starAt: 435, xp: 31200, title: titleFor(31200).current.name, dia: { have: 128, total: 500 },
+            cards: [...CARDS.filter((c, i) => i % 3).map(c => c.id), ...SKY_CARDS.map(c => c.id), ...starCountedCards().slice(0, 3).map(c => c.id)] });
+    }
 }
 
 /* « Quoi de neuf ? » (2026-11-09 : 10 paliers d'entraînement, texte validé par l'utilisateur, sans la ligne sur la correction).
