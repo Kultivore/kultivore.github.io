@@ -1429,6 +1429,14 @@ function repairWrongLayout(data, firstDay) {
     console.warn('[sauvegarde] disposition des niveaux réparée', holes.length, 'trous');
 }
 
+/** 28/12 (1.7, choix de l'utilisateur) : le futur « niveau diamant » = réussi SANS FAUTE ET SANS AIDE (ni indice, ni coup de pouce).
+    L'option s'ouvrira une fois le parcours fini ; en attendant, on retient lesquels le sont déjà (rien à l'écran), sinon impossible
+    à retrouver. box.perfect[n] = 1, box = la partie (niveaux 1-400), data.stars (401-500) ou une escale (1-15). */
+function notePerfect(box, n) {
+    if (!V17 || !box || !n || state.errors || state.helped || state.replay) return;
+    (box.perfect = box.perfect || {})[n] = 1;
+}
+
 function migrateLevelLayout(data) {
     const from = data.levelLayout || 1;
     const R = typeof levelFromLayout === 'function' ? n => levelFromLayout(n, from, true) : n => n;
@@ -1436,6 +1444,7 @@ function migrateLevelLayout(data) {
     const remap = obj => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [F(Number(k)), v]).filter(([k]) => k !== null).map(([k, v]) => [String(k), v]));
     data.done = remap(data.done);
     data.chests = remap(data.chests);
+    if (data.perfect) data.perfect = remap(data.perfect);
     if (data.replayDay && data.replayDay.levels) data.replayDay.levels = remap(data.replayDay.levels);
     data.unlocked = R(Math.max(1, data.unlocked || 1) - 1) + 1;
     if (data.placement && data.placement.start) data.placement.start = R(data.placement.start - 1) + 1;
@@ -7477,6 +7486,7 @@ Tu as ${data.coins} 🪙 · il t’en restera ${data.coins - price}.`,
     else data.coins -= price;
 
     state.hintUsed.add(id);
+    state.helped = true;
     saveData();
     renderHeader();
 
@@ -8214,6 +8224,7 @@ function startSession(requestedMode, level = 0) {
         pairSel: null,
         done: 0,
         errors: 0,
+        helped: false,           // 28/12 (1.7) : un indice ou un coup de pouce a servi dans cette partie (notePerfect)
         correct: 0,
         grid: [],
         answers: [],             // défi du jour : réponses tapées (pour les revoir ensuite)
@@ -9555,6 +9566,7 @@ function endSession(win) {
         if (state.errors === 0 && !state.replay) {
             addXp(XP_FLAWLESS);
             state.data.totals.flawless++;
+            notePerfect(state.data, state.level);
         }
         if (challenge && !state.replay) addXp(XP_CHALLENGE_WIN);
         if (state.replayCounts) {   // niveau refait : compte pour les missions s'il fait partie des 20 derniers, une fois par jour
@@ -9842,6 +9854,7 @@ function payNudge() {
     if (cost.stock) d.inv.nudge--;
     else if (d.coins >= cost.price) d.coins -= cost.price;
     else return false;
+    state.helped = true;
     saveData();
     renderHeader();
     return true;

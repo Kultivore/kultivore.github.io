@@ -915,7 +915,7 @@ endSession = function (win) {
     $('progressBar').style.width = '100%';
     if (PAL_ELEC) placeProgressRider(100);
     bumpStreak();
-    if (state.errors === 0 && !state.replay) { addXp(XP_FLAWLESS); state.data.totals.flawless++; }
+    if (state.errors === 0 && !state.replay) { addXp(XP_FLAWLESS); state.data.totals.flawless++; notePerfect(escEntry(e), n); }
     if (kind === 'challenge' && !state.replay) addXp(XP_CHALLENGE_WIN);
     if (!state.replay) {   // comme un niveau du parcours pour les missions
         missionEvent('levels');
