@@ -249,13 +249,16 @@ async function starTap(c, n) {
     const what = kind === 'q' ? `6 questions${rv ? ` + ${plural(rv, 'révision', 'révisions')}` : ''}`   // 20/12 : le rébus / vrai ou faux est déjà dit sur la carte de la constellation
         : kind === 'pairs' ? '3 grilles de paires' : kind === 'order' ? '3 frises de 5 cartes · 2 cœurs' : '10 questions de la constellation · 2 cœurs';
     if (done && diaOpen()) {   // 28/12 (1.7) : tenter le diamant ou rejouer (même fenêtre que le parcours)
+        const size = kind === 'q' ? '6 questions' : kind === 'pairs' ? '3 grilles' : kind === 'order' ? '3 frises' : '10 questions';
         diaAsk({
             n,
             icon: STAR_KIND_ICON[kind] || '✨',
             title: `${kind === 'challenge' ? 'Défi' : 'Niveau'} ${n}`,
             name: starName(c, n),
-            diaSub: kind === 'q' ? '6 questions, sans révisions' : kind === 'pairs' ? '3 grilles de paires' : kind === 'order' ? '3 frises de 5 cartes' : '10 questions de la constellation',
-            replaySub: what,
+            kind,
+            what: size,
+            again: [size, rv ? `+ ${plural(rv, 'révision', 'révisions')}` : ''],
+            hearts: kind === 'order' || kind === 'challenge' ? 2 : 3,
             missions: 'escale',
             missionsHelp: '🗓️ Les niveaux des étoiles refaits ne comptent pas pour les missions (seulement la première fois).',
             play: dia => starStart(c, n, dia)

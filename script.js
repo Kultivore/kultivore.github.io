@@ -1461,52 +1461,88 @@ function diaCount() {
     return { have: own(d) + (stars ? own(d.stars) : 0), total: SUMMIT + (NUAGES && levelSplit(d.done).sky ? MAX_LEVEL - SUMMIT : 0) + (stars ? STAR_TOTAL : 0) };
 }
 /** Fenêtre d'un niveau DÉJÀ RÉUSSI (parcours, nuages, étoiles) : tenter le diamant ou rejouer. play(true) = tenter.
-    name = petite ligne grise sous le titre (nom du niveau ou de l'étoile). */
-async function diaAsk({ n, icon = '', title, name = '', diaSub, replaySub, missions, missionsHelp, play }) {
+    name = petite ligne grise sous le titre ; what = « 7 questions » ; again = la même chose en rejouant : [« 7 questions », « + 4 révisions »]. */
+async function diaAsk({ n, icon = '', title, name = '', kind, what, again, hearts, missions, missionsHelp, play }) {
     syncDrops();
     const have = diaHas(n), tryNow = !have && !diaPlayed(n);
-    const drops = state.data.drops;
-    const rd = replayTilesData(missions);
-    if (missionsHelp) rd.helps[2] = missionsHelp;
+    const rd = have ? replayTilesData(missions) : null;   // déjà en diamant : un seul choix, les 3 cases d'avant
+    if (rd && missionsHelp) rd.helps[2] = missionsHelp;
     const asked = askConfirm({
         title: `${have ? '💎' : icon} ${title}`.trim(),
-        sub: tryNow ? diaSub : replaySub,
-        info: tryNow ? [
-            { big: `💧 ${Math.max(0, drops - 1)}`, label: drops ? 'il t’en restera' : 'plus de goutte', tone: drops > 1 ? null : 'warn' },
-            { big: '❤️ 1', label: 'seule vie' },
-            { big: '🚫', label: 'aucune aide' }
-        ] : rd.tiles,
-        yes: tryNow ? '💎 Tenter le diamant' : 'Rejouer',
-        yesNote: tryNow ? '−1 💧 · XP normale' : '',
-        yesClass: tryNow ? 'btn-dia' : '',
-        alt: tryNow ? 'Rejouer' : have ? '' : '💎 Diamant : à tenter demain',
-        altNote: tryNow ? 'gratuit, XP réduite · le diamant attendra demain' : have ? '' : 'tu l’as déjà joué aujourd’hui',
-        altOff: !tryNow,
+        sub: have ? again.filter(Boolean).join(' ') + (hearts < HEARTS_MAX ? `, ${plural(hearts, 'cœur', 'cœurs')}` : '') : '',
+        info: have ? rd.tiles : diaDuo({ kind, what, again, hearts, missions, tryNow }),
+        text: have ? '' : tryNow ? 'Si tu rejoues, tu verras les réponses : il faudra attendre demain pour tenter le diamant.'
+            : 'Tu l’as déjà joué aujourd’hui : le diamant se tente à partir de demain.',
+        yes: have ? 'Rejouer' : '',   // sinon : les boutons sont dans les deux cartes (diaDuo)
         no: 'Plus tard'
     });
-    if (name) { const s = el('small', 'ask-name'); s.textContent = name; $('askTitle').append(s); }
-    replayTilesHelp($('askInfo').firstElementChild, tryNow ? [
-        '💧 Tenter le diamant coûte 1 goutte et rapporte l’XP normale, comme un nouveau niveau.',
-        '❤️ À la première faute, la tentative s’arrête et tu vois la bonne réponse. Ton niveau reste doré.',
-        '🚫 Ni indice, ni coup de pouce, ni cœur de secours : seulement toi !'
-    ] : rd.helps);
+    if (name) { const x = el('small', 'ask-name'); x.textContent = name; $('askTitle').append(x); }
+    if (rd) replayTilesHelp($('askInfo').firstElementChild, rd.helps);
     const answer = await asked;
     if (answer) play(tryNow && answer === true);
 }
+/** Les deux choix côte à côte, comparables ligne par ligne (28/12, demande de l'utilisateur), chacun avec son bouton.
+    Une seule grille : les deux cases d'une ligne ont toujours la même hauteur ; les fonds des cartes sont derrière. */
+function diaDuo({ kind, what, again, hearts, missions, tryNow }) {
+    const drops = state.data.drops, xpLeft = replayXpLeft();
+    const quiet = kind === 'pairs' || kind === 'order';   // paires et frises : coup de pouce au lieu d'indices
+    const icon = kind === 'pairs' ? '🔗' : kind === 'order' ? '⏳' : kind === 'challenge' ? '🏆' : '📝';
+    const rows = [   // [icône, texte, petite ligne, couleur]
+        [[icon, what], [icon, again[0], again[1]]],
+        [['❤️', '1 seul cœur'], ['❤️', plural(hearts, 'cœur', 'cœurs')]],
+        [['🚫', quiet ? 'sans coup de pouce' : 'sans indice'], [quiet ? '👆' : '💡', quiet ? 'coup de pouce possible' : 'indices possibles']],
+        [['💧', '1 goutte', drops ? `il t’en restera\u00a0${drops - 1}` : 'tu n’en as plus'], ['💧', 'gratuit', '', 'good']],
+        [['⭐', 'XP normale', '', 'good'], ['⭐', xpLeft ? 'XP réduite' : 'plus d’XP', xpLeft ? `encore ${xpLeft} XP aujourd’hui` : 'ça revient demain']],
+        [['✓', 'compte pour les missions', '', 'good'], missions === 'yes' ? ['✓', 'compte pour les missions', '', 'good']
+            : missions === 'today' ? ['✓', 'déjà compté aujourd’hui'] : ['✗', 'pas pour les missions', '', 'bad']]
+    ];
+    const box = el('div', `dia-duo${tryNow ? '' : ' is-wait'}`);
+    const put = (node, row, col) => { node.style.gridArea = `${row} / ${col}`; box.append(node); return node; };
+    ['is-dia', 'is-again'].forEach((cls, c) => {
+        const bg = el('span', `dia-bg ${cls}`);
+        bg.style.gridArea = `1 / ${c + 1} / 9 / ${c + 2}`;
+        box.append(bg);
+    });
+    ['💎 Diamant', '🔁 Rejouer'].forEach((t, c) => { put(el('b', `dia-head ${c ? 'is-again' : 'is-dia'}`), 1, c + 1).textContent = t; });
+    rows.forEach((pair, r) => pair.forEach(([ic, text, sub, tone], c) => {
+        const cell = put(el('div', `dia-cell ${c ? 'is-again' : 'is-dia'}${tone ? ` is-${tone}` : ''}`), r + 2, c + 1);
+        const i = el('i'), t = el('span');
+        i.textContent = ic;
+        t.textContent = text;
+        if (sub) { const x = el('small'); x.textContent = sub; t.append(x); }
+        cell.append(i, t);
+    }));
+    [[tryNow ? 'Tenter · −1 💧' : 'Demain', 'askYes', 'btn-dia'], ['Rejouer', 'askAlt', tryNow ? 'btn-ghost' : 'btn-green']].forEach(([t, id, cls], c) => {
+        const b = put(el('button', `btn dia-go ${cls} ${c ? 'is-again' : 'is-dia'}`), 8, c + 1);
+        b.type = 'button';
+        b.textContent = t;
+        b.disabled = !c && !tryNow;
+        b.addEventListener('click', () => $(id).click());   // réponse de la fenêtre : true = tenter, 'alt' = rejouer
+    });
+    return box;
+}
 function diaAskLevel(n) {
     const info = levelInfo(n);
+    const size = info.pairs ? plural(PAIRS_GRIDS, 'grille', 'grilles') : info.order ? plural(ORDER_ROUNDS, 'frise', 'frises') : plural(info.count, 'question', 'questions');
     diaAsk({
         n,
         icon: info.challenge ? '🏆' : info.pairs ? '🔗' : info.order ? '⏳' : '',
         title: info.challenge ? info.name : `Niveau ${n}`,
         name: info.challenge ? `Mélange des niveaux ${n - CHALLENGE_EVERY + 1}\u00a0à\u00a0${n - 1}` : LEVEL_NAMES[n] || '',
-        diaSub: info.challenge ? plural(info.count, 'question', 'questions') : info.pairs ? questionsLabel(info) : info.order ? `${plural(ORDER_ROUNDS, 'frise', 'frises')} à remettre dans l’ordre`
-            : `${plural(cardsOfLevel(n).length, 'question', 'questions')}, sans révisions`,
-        replaySub: info.challenge ? `${plural(info.count, 'question', 'questions')}, ${plural(CHALLENGE_HEARTS, 'cœur', 'cœurs')}`
-            : info.order ? `${plural(ORDER_ROUNDS, 'frise', 'frises')}, ${plural(CHALLENGE_HEARTS, 'cœur', 'cœurs')}` : questionsLabel(info),
+        kind: info.challenge ? 'challenge' : info.pairs ? 'pairs' : info.order ? 'order' : 'q',
+        what: info.challenge || info.pairs || info.order ? size : plural(cardsOfLevel(n).length, 'question', 'questions'),
+        again: [size, info.reviews ? `+ ${plural(info.reviews, 'révision', 'révisions')}` : ''],
+        hearts: info.challenge || info.order ? CHALLENGE_HEARTS : HEARTS_MAX,
         missions: replayCountsForMissions(n) ? 'yes' : replayToday().levels[n] ? 'today' : 'no',
         play: dia => startSession('level', n, dia)
     });
+}
+/** Texte sous un niveau du parcours. Option ouverte (28/12) : un niveau réussi ne dit que sa taille, valable pour les deux choix
+    (avant : « + 4 révisions » sous le niveau, puis « sans révisions » dans la fenêtre). */
+function stopMeta(n, info, done) {
+    if (done && diaOpen() && !info.pairs) return info.order ? `${plural(ORDER_ROUNDS, 'frise', 'frises')} à remettre dans l’ordre`
+        : plural(info.challenge ? info.count : cardsOfLevel(n).length, 'question', 'questions');
+    return info.challenge ? `${plural(info.count, 'question', 'questions')}, ${plural(CHALLENGE_HEARTS, 'cœur', 'cœurs')}` : questionsLabel(info);
 }
 /** Écran de fin d'une tentative ratée. what = « Le niveau 128 » / « L'étoile Mizar », gold = « doré » / « dorée ». */
 const diaLostEnd = (what, gold, back) => ({ emoji: '💔', title: 'Diamant raté', text: `${what} reste ${gold}. Tu pourras retenter le diamant demain.`,
@@ -4586,9 +4622,7 @@ function buildMapStop(n, info, locked, done, status) {
     const title = el('span', 'stop-name');
     title.textContent = info.name;
     const meta = el('span', 'stop-meta');
-    meta.textContent = info.challenge
-        ? `${plural(info.count, 'question', 'questions')}, ${plural(CHALLENGE_HEARTS, 'cœur', 'cœurs')}`
-        : questionsLabel(info);
+    meta.textContent = stopMeta(n, info, done);
     label.append(title, meta);
     if (!locked && info.missed > 0) {
         const pill = el('span', 'pill');
@@ -4618,7 +4652,7 @@ function renderMap(opts = {}) {
         const locked = n > state.data.unlocked;
         const done = !!state.data.done[n];
         const status = locked ? 'is-locked' : done ? 'is-done' : n === state.data.unlocked ? 'is-current' : 'is-current is-optional';
-        const key = `${status}|${info.name}|${info.challenge ? info.count : questionsLabel(info)}|${!locked && info.missed > 0 ? info.missed : 0}${done && diaOpen() && diaHas(n) ? '|dia' : ''}`;
+        const key = `${status}|${info.name}|${done && diaOpen() ? stopMeta(n, info, done) : info.challenge ? info.count : questionsLabel(info)}|${!locked && info.missed > 0 ? info.missed : 0}${done && diaOpen() && diaHas(n) ? '|dia' : ''}`;
         let li = oldStops && oldStops.get(n);
         if (!li || li.dataset.k !== key) {
             const fresh = buildMapStop(n, info, locked, done, status);
@@ -11651,7 +11685,7 @@ function infoTiles(list) {
     });
     return row;
 }
-function askConfirm({ title, text = '', yes = 'Oui', no = 'Annuler', danger = false, art = null, info = null, sub = '', alt = '', altOff = false, yesNote = '', altNote = '', yesClass = '' }) {
+function askConfirm({ title, text = '', yes = 'Oui', no = 'Annuler', danger = false, art = null, info = null, sub = '', alt = '' }) {
     const nbsp = t => t.replace(/ ([?!:»])/g, ' $1');   // « ? » jamais seul en début de ligne
     $('askArt').replaceChildren(...(art ? [art] : []));
     $('askArt').hidden = !art;
@@ -11662,12 +11696,13 @@ function askConfirm({ title, text = '', yes = 'Oui', no = 'Annuler', danger = fa
     if (!subEl) { subEl = el('div', 'modal-stats ask-sub'); subEl.id = 'askSub'; box.before(subEl); }
     subEl.textContent = sub;
     subEl.hidden = !sub;
-    box.replaceChildren(...(info ? [infoTiles(info)] : []));
+    box.replaceChildren(...(info ? [info instanceof Node ? info : infoTiles(info)] : []));   // 28/12 : ou un contenu déjà prêt (diaDuo)
     box.hidden = !info;
     $('askTitle').textContent = nbsp(title);
     $('askText').textContent = nbsp(text);
     $('askText').hidden = !text;
     $('askYes').textContent = yes;
+    $('askYes').hidden = !yes;
     $('askYes').classList.toggle('btn-red', danger);
     $('askYes').classList.toggle('btn-green', !danger);
     $('askNo').textContent = no || '';
@@ -11676,10 +11711,6 @@ function askConfirm({ title, text = '', yes = 'Oui', no = 'Annuler', danger = fa
     let altBtn = $('askAlt');
     if (!altBtn) { altBtn = el('button', 'btn btn-ghost btn-full ask-alt'); altBtn.type = 'button'; altBtn.id = 'askAlt'; $('askNo').before(altBtn); }
     altBtn.textContent = alt || '';
-    // 28/12 (1.7) : petite ligne dans un bouton (yesNote / altNote), 3e choix grisé (altOff), bouton couleur diamant (yesClass)
-    altBtn.disabled = altOff;
-    $('askYes').classList.toggle('btn-dia', yesClass === 'btn-dia');
-    [[$('askYes'), yesNote], [altBtn, altNote]].forEach(([b, t]) => { if (t) { const s = el('small'); s.textContent = t; b.append(s); } });
     altBtn.hidden = !alt;   // no: null → un seul bouton (simple information)
     $('askModal').hidden = false;
     return new Promise(resolve => {

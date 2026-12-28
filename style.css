@@ -6392,8 +6392,20 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
 .star-block.is-diamond .star-block-head b { position: relative; }
 .star-block.is-diamond .star-block-head b::before { content: ''; position: absolute; left: -6px; top: -16px; width: 33px; height: 26px; background: var(--dia-crown) center / 100% 100% no-repeat; transform: rotate(-10deg); }
 .star-block.is-diamond .star-block-head small, .star-block.is-diamond .star-label.is-done { color: #c4ecff; }
-/* fenêtre : bouton couleur diamant, petite ligne dans un bouton */
+/* fenêtre d'un niveau déjà réussi : les deux choix côte à côte, comparables ligne par ligne, chacun avec son bouton */
 .btn.btn-dia { --btn: #8fd8fc; --btn-deep: #2f9ade; --btn-ink: #0a3f66; }
-#askModal .btn small { display: block; margin-top: 2px; font-size: 0.76rem; font-weight: 800; line-height: 1.25; opacity: 0.85; }
-#askModal .btn:has(small) { padding-top: 10px; padding-bottom: 11px; }
+.dia-duo { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(8, auto); column-gap: 8px; margin: 8px 0 12px; text-align: left; }
+.dia-bg { border-radius: 16px; background: var(--bg); border: 2px solid var(--line); }
+.dia-bg.is-dia { background: rgba(143, 216, 252, 0.2); border-color: #8fd8fc; }
+.dia-head { position: relative; padding: 12px 6px 6px; color: var(--ink); font-size: 1rem; font-weight: 900; text-align: center; }
+.dia-cell { position: relative; display: grid; grid-template-columns: 20px 1fr; align-items: center; gap: 4px; min-height: 32px; padding: 2px 8px 2px 9px; color: var(--ink); font-size: 0.8rem; font-weight: 800; line-height: 1.2; }
+.dia-cell i { font-style: normal; text-align: center; }
+.dia-cell small { display: block; color: var(--muted); font-size: 0.72rem; font-weight: 700; }
+.dia-cell.is-good { color: var(--ok-ink); }
+.dia-cell.is-bad i { color: var(--red-ink); }
+.modal-content .btn.dia-go { position: relative; margin: 8px 8px 12px; padding: 11px 4px; font-size: 0.95rem; }
+@media (max-width: 340px) { .modal-content .btn.dia-go { margin: 8px 5px 10px; font-size: 0.82rem; } }
+.dia-duo.is-wait .is-dia:not(.dia-bg) { opacity: 0.45; }   /* déjà joué aujourd'hui : le diamant se tente demain */
+.dia-duo.is-wait .dia-bg.is-dia { background: none; border-style: dashed; }
+#askInfo:has(.dia-duo) + #askText { margin-bottom: 14px; font-size: 0.86rem; line-height: 1.35; text-wrap: balance; }
 .ask-name { display: block; margin-top: 2px; color: var(--muted); font-size: 1.05rem; font-weight: 700; line-height: 1.25; }
