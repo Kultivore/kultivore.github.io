@@ -901,7 +901,7 @@ endSession = function (win) {
             title: kind === 'challenge' ? 'Défi final raté' : 'Niveau raté',
             text: `💔 Plus de cœurs. Tu peux réessayer quand tu veux : l’escale ${e.at} t’attend.`,
             extra: xpSummary(),
-            primary: 'Réessayer',
+            primary: retryLabel(),
             onPrimary: () => startEscaleLevel(e, n),
             secondary: 'Retour à l’escale',
             onSecondary: returnToMap
@@ -928,7 +928,7 @@ endSession = function (win) {
     ed.done[n] = ed.done[n] || todayKey();
     const finished = kind === 'challenge' && !ed.stamp;
     if (finished) { ed.stamp = todayKey(); escUi.view = null; escUi.landing = e.id; }   // 17/11 : « Continuer » mène au carnet, où le tampon se pose
-    const next = n < ESC_LEVELS ? `Le niveau ${n + 1} de l’escale est ouvert.` : '';
+    const next = n < ESC_LEVELS && !(V17 && state.replay) ? `Le niveau ${n + 1} de l’escale est ouvert.` : '';   // 28/12 : pas quand on refait un niveau
     // 23/11 (1.1) : fin d'une étape (niveaux 5, 10, 15) → le coffre de la collection attend sur le chemin
     const chestLine = V11 && n % 5 === 0 && escLootItems(e).length && !escEntry(e)?.chests?.[n / 5] ? '\n🎁 Un coffre t’attend sur le chemin de l’escale !' : '';
     setEnd({

@@ -208,6 +208,15 @@ const replayXpLeft = () => Math.max(0, REPLAY_XP_DAY - replayToday().xp);
     Compté dès ses premiers XP, partie réussie ou non ; on peut encore le rejouer, pour 0 XP.
     key = n° du niveau (étoiles comprises), « japon:3 » pour une escale. */
 const replayPaid = key => V17 && !!replayToday().paid?.[key];
+/** Écran de fin d'un niveau refait (28/12, demande de l'utilisateur) : dire qu'en le rejouant aujourd'hui, il ne rapportera plus d'XP. */
+const replayNoXp = () => V17 && state.replay && (!replayXpLeft() || replayPaid(state.replayKey));
+const retryLabel = () => (replayNoXp() ? 'Réessayer · 0\u00a0XP' : 'Réessayer');
+function replayEndLine() {
+    const left = replayXpLeft(), count = state.replayCounts ? ' Il compte pour tes missions.' : '';
+    if (!left) return `🔁 Plus d’XP pour les niveaux refaits aujourd’hui (${REPLAY_XP_DAY} XP par jour). Ça revient demain.${count}`;
+    const other = ` Avec d’autres niveaux : encore ${left}\u00a0XP possibles.`;
+    return (state.replayPaid ? '🔁 Déjà refait aujourd’hui : 0\u00a0XP.' : `🔁 Niveau refait : XP réduite.${replayNoXp() ? ' Si tu le rejoues aujourd’hui : 0\u00a0XP.' : ''}`) + other + count;
+}
 /** XP d'un niveau refait : coupés au plafond du jour (les autres parties ne changent pas). */
 function replayXp(amount) {
     if (!state.replay) return amount;
@@ -9197,8 +9206,11 @@ function kultiEndLine(mood, stamp) {
     if (state.dia) return pickOne(mood === 'triste' ? ['Si près ! On l’aura demain.', 'Un diamant, ça se mérite.', 'Demain, il est à nous !'] : ['Oh, comme ça brille !', 'Zéro faute. Chapeau !', 'Un vrai bijou, ce niveau !']);   // 28/12
     if (mood === 'triste') return pickOne(['Pas grave, on réessaie ?', 'Elles m’ont eu aussi, la première fois.', 'On se relève, on recommence !', ...(V11 ? ['J’ai encore faim… On réessaie ?'] : [])]);
     if (V11 && state.goalReached) return 'Miam, ration du jour avalée ! 😋';   // 23/11 (1.1) : objectif du jour atteint pendant cette partie
-    if (stamp) return pickOne(['Tu m’impressionnes, et je suis un cerveau !', 'Sans faute ! Je suis fier de toi.', 'Zéro faute. Chapeau !']);
-    const pct = state.total ? state.correct / state.total : 1;
+    // 28/12 (1.7) : `state.correct` n'est compté que dans les défis → en fin de niveau, Kulti disait « De justesse ! » dès la 1re erreur
+    const scored = !V17 || ['daily', 'sprint', 'duel', 'kulti'].includes(state.mode);
+    if (stamp || (!scored && !state.errors)) return pickOne(['Tu m’impressionnes, et je suis un cerveau !', 'Sans faute ! Je suis fier de toi.', 'Zéro faute. Chapeau !']);
+    const pct = !scored ? (state.hearts === 1 ? 0 : statAccuracy().value / 100)   // de justesse = plus qu'un cœur, ou moins de 70 % de précision
+        : state.total ? state.correct / state.total : 1;
     if (pct < 0.7) return pickOne(['Ouf ! De justesse, mais on l’a !', 'Gagné ! On a eu chaud…']);
     const list = ['Mes neurones applaudissent !', 'Encore un dans la poche !', 'Chaque bonne réponse me fait pousser un neurone.', 'Bien joué ! On continue ?', ...(V11 ? ['Miam, quel festin !', 'Je me suis régalé !'] : [])];
     if (h >= 21 || h < 5) list.push('Un dernier avant de dormir ?');
@@ -9584,8 +9596,7 @@ function setEnd({ emoji, face, title, text, extra = '', stats = [], primary, pri
     $('endTitle').textContent = title;
     $('endText').textContent = text;
     const missions = (state.missionsJustDone || []).map(m => `🗓️ Mission réussie : ${m.text(m.goal, m.theme)} !`);
-    if (state.replay && ['level', 'pairs', 'order', 'challenge'].includes(state.mode)) missions.unshift(state.replayPaid && replayXpLeft() > 0
-        ? `🔁 Déjà refait aujourd’hui : pas d’XP cette fois. Un autre niveau t’en rapportera${state.replayCounts ? ' ; il compte pour tes missions' : ''}.`
+    if (state.replay && ['level', 'pairs', 'order', 'challenge'].includes(state.mode)) missions.unshift(V17 ? replayEndLine()
         : replayXpLeft() > 0
         ? `🔁 Niveau déjà réussi : XP réduite (2 par bonne réponse, sans bonus), encore ${replayXpLeft()} XP possibles aujourd’hui${state.replayCounts ? ' ; il compte pour tes missions' : ''}.`
         : `🔁 Niveau déjà réussi : plus d’XP pour les niveaux refaits aujourd’hui (${REPLAY_XP_DAY} XP par jour, ça revient demain)${state.replayCounts ? ' ; il compte pour tes missions' : ''}.`);
@@ -9660,7 +9671,7 @@ function endSession(win) {
             title: challenge ? 'Défi raté' : 'Niveau raté',
             text: '💔 Plus de cœurs. Les questions ratées reviendront en révision.',
             extra: xpSummary(),
-            primary: 'Réessayer',
+            primary: retryLabel(),
             onPrimary: () => startSession('level', state.level),
             secondary: 'Retour à la carte',
             onSecondary: returnToMap
@@ -9814,7 +9825,9 @@ function endSession(win) {
         state.data.unlocked = Math.max(state.data.unlocked, Math.min(state.level + 1, MAX_LEVEL));
         if (state.data.unlocked > unlockedBefore) kultiHop = state.data.unlocked;   // Kulti ira ouvrir ce niveau sur le parcours
 
-        const next = NUAGES && state.level === SUMMIT ? `Tu as atteint le sommet ! Le niveau ${SUMMIT + 1} t’attend au-dessus des nuages.`
+        // 28/12 (1.7) : « Le niveau 126 est débloqué » seulement s'il vient de l'être (pas quand on refait le 125)
+        const next = V17 && (state.replay || (state.level < MAX_LEVEL && state.data.unlocked === unlockedBefore)) ? ''
+            : NUAGES && state.level === SUMMIT ? `Tu as atteint le sommet ! Le niveau ${SUMMIT + 1} t’attend au-dessus des nuages.`
             : state.level < MAX_LEVEL ? `Le niveau ${state.level + 1} est débloqué.`
             : NUAGES ? `Tu as atteint le niveau ${MAX_LEVEL}, tout en haut, au-dessus des nuages !`
             : `Tu as atteint le niveau ${MAX_LEVEL}, le sommet du parcours !`;
@@ -9822,7 +9835,7 @@ function endSession(win) {
             emoji: challenge ? '🏆' : '🎉',
             face: challenge || state.errors === 0 ? 'fier' : 'content',
             title: state.dia ? `${challenge ? `Défi ${state.level / CHALLENGE_EVERY}` : `Niveau ${state.level}`} en diamant !` : challenge ? 'Défi relevé !' : `Niveau ${state.level} terminé !`,
-            text: state.dia ? diaWonText() : diaNew ? `💎 Sans faute et sans aide : il est en diamant !\n${next}` : diaWhyNot(state.level, diaWas) + next,   // « sans faute » : le tampon le dit (2026-10-28)
+            text: (state.dia ? diaWonText() : diaNew ? `💎 Sans faute et sans aide : il est en diamant !\n${next}` : diaWhyNot(state.level, diaWas) + next).trim(),   // « sans faute » : le tampon le dit (2026-10-28)
             stamp: diaWas ? diaStamp(state.level) : state.errors === 0,
             stats: [statXp(), statAccuracy(), statTime()],
             extra: rewardSummary(),

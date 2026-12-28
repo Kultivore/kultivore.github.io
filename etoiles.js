@@ -320,7 +320,7 @@ endSession = function (win) {
             title: kind === 'challenge' ? 'Défi raté' : 'Niveau raté',
             text: `💔 Plus de cœurs. L’étoile ${starName(c, n)} t’attend : tu peux réessayer quand tu veux.`,
             extra: xpSummary(),
-            primary: 'Réessayer',
+            primary: retryLabel(),
             onPrimary: () => starStart(c, n),
             secondary: 'Retour aux étoiles',
             onSecondary: returnToMap
