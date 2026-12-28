@@ -214,8 +214,9 @@ const retryLabel = () => (replayNoXp() ? 'Réessayer · 0\u00a0XP' : 'Réessayer
 function replayEndLine() {
     const left = replayXpLeft(), count = state.replayCounts ? ' Il compte pour tes missions.' : '';
     if (!left) return `🔁 Plus d’XP pour les niveaux refaits aujourd’hui (${REPLAY_XP_DAY} XP par jour). Ça revient demain.${count}`;
-    const other = ` Avec d’autres niveaux : encore ${left}\u00a0XP possibles.`;
-    return (state.replayPaid ? '🔁 Déjà refait aujourd’hui : 0\u00a0XP.' : `🔁 Niveau refait : XP réduite.${replayNoXp() ? ' Si tu le rejoues aujourd’hui : 0\u00a0XP.' : ''}`) + other + count;
+    if (!replayNoXp()) return `🔁 Tu n’as pas gagné d’XP : ce niveau peut encore t’en rapporter aujourd’hui.${count}`;
+    return (state.replayPaid ? '🔁 Déjà refait aujourd’hui : 0\u00a0XP.' : '🔁 Niveau refait : XP réduite. Si tu le rejoues aujourd’hui : 0\u00a0XP.')
+        + ` Avec d’autres niveaux : encore ${left}\u00a0XP possibles.${count}`;
 }
 /** XP d'un niveau refait : coupés au plafond du jour (les autres parties ne changent pas). */
 function replayXp(amount) {
@@ -2891,6 +2892,7 @@ function badgeStats() {
         xp: d.xp,
         purchases: d.totals.purchases,
         mapComplete: !!d.done[SUMMIT],
+        diamonds: diaOpen() ? diaCount().have : 0,   // 28/12 (1.7) : niveaux en diamant (rien avant que l'option s'ouvre)
         nuagesDone: NUAGES ? doneLevels.filter(n => n > SUMMIT).length : 0,   // 29/11 : niveaux faits au-dessus des nuages
         themeMastered: themeStats().some(t => t.total >= 5 && t.mastered === t.total),
         leagueWins: leagueWins(),
@@ -3023,7 +3025,7 @@ const BADGES_SECRET = [
     { id: 'sNight',  icon: '🦉', name: 'Insomniaque', desc: 'Terminer une partie entre 3 h et 4 h du matin', hint: 'Les vrais curieux ne dorment jamais.', secret: true, test: s => !!s.secrets.sNight },
     { id: 'sCombo',  icon: '⛓️', name: 'Inarrêtable', desc: '10 bonnes réponses d’affilée, du premier coup et sans indice', hint: 'Quand on est lancé, plus rien ne nous arrête…', secret: true, test: s => !!s.secrets.sCombo },
     { id: 'sRooms',  icon: '🗝️', name: 'Visiteur des savoirs', desc: 'Entrer dans toutes les salles de l’encyclopédie', hint: 'Chaque livre cache une salle…', secret: true, test: s => !!s.secrets.sRooms },
-    { id: 'sRare',   icon: '💎', name: 'Perle rare', desc: 'Réussir du premier coup une des questions les plus dures du jeu', hint: 'Certaines questions font trembler même Kulti.', secret: true, test: s => !!s.secrets.sRare },
+    { id: 'sRare',   icon: V17 ? '🐚' : '💎', name: 'Perle rare', desc: 'Réussir du premier coup une des questions les plus dures du jeu', hint: 'Certaines questions font trembler même Kulti.', secret: true, test: s => !!s.secrets.sRare },
 ];
 function secretFound(id) {
     if (!SECRET_ON) return;
@@ -3044,13 +3046,23 @@ function secretStep(kind, key, need, id) {
     if (list.length >= need) secretFound(id);
 }
 const TRAIN_THEMES_COUNT = () => THEME_DECOR.filter(({ theme }) => trainingBank(theme).length).length;
-const activeBadges = () => (BADGES_V2 ? BADGES.concat(BADGES_NEW, SECRET_ON ? BADGES_SECRET : [], NUAGES ? NUAGES_BADGES : []) : BADGES);
+const activeBadges = () => (BADGES_V2 ? BADGES.concat(BADGES_NEW, SECRET_ON ? BADGES_SECRET : [], NUAGES ? NUAGES_BADGES : [], V17 ? DIA_BADGES : []) : BADGES);
 // 29/11 : « Au-dessus des nuages » : 3 badges (15 🪙 comme les autres), compteur = niveaux faits au-dessus du 300
 const NUAGES_BADGES = [
     { id: 'nu1',   icon: '☁️', name: 'Au-dessus des nuages', desc: 'Terminer un niveau au-dessus des nuages (après le 300)', test: s => s.nuagesDone >= 1 },
     { id: 'nu50',  icon: '🎈', name: 'Tête dans les nuages', desc: 'Terminer 50 niveaux au-dessus des nuages',               test: s => s.nuagesDone >= 50 },
     { id: 'nu100', icon: '🌠', name: 'Plus haut que le ciel', desc: 'Terminer les 100 niveaux au-dessus des nuages',         test: s => s.nuagesDone >= 100 }
 ];
+// 28/12 (1.7) : niveaux diamant, jusqu'aux 500 (parcours 300 + nuages 100 + étoiles 100 ; choix de l'utilisateur). La famille n'apparaît qu'une fois l'option ouverte.
+const DIA_BADGES = [
+    { id: 'dia1',   icon: '💎', name: 'Premier diamant',        desc: 'Avoir un niveau en diamant (sans faute et sans aide)', test: s => s.diamonds >= 1 },
+    { id: 'dia50',  icon: '💍', name: 'Bijoutier',              desc: 'Avoir 50 niveaux en diamant',                          test: s => s.diamonds >= 50 },
+    { id: 'dia100', icon: '⛏️', name: 'Chercheur de diamants',  desc: 'Avoir 100 niveaux en diamant',                         test: s => s.diamonds >= 100 },
+    { id: 'dia200', icon: '💰', name: 'Caverne d’Ali Baba',     desc: 'Avoir 200 niveaux en diamant',                         test: s => s.diamonds >= 200 },
+    { id: 'dia300', icon: '👑', name: 'Joyaux de la couronne',  desc: 'Avoir 300 niveaux en diamant',                         test: s => s.diamonds >= 300 },
+    { id: 'dia400', icon: '🪐', name: 'Pluie de diamants',      desc: 'Avoir 400 niveaux en diamant',                         test: s => s.diamonds >= 400 },
+    { id: 'dia500', icon: '🌟', name: 'Tout en diamant',        desc: 'Avoir 500 niveaux en diamant : tout le parcours, les nuages et les étoiles', test: s => s.diamonds >= 500 }
+].map(b => ({ ...b, dia: true }));
 /* Familles : [icône, nom, unité de la phrase « Prochain », [[id, objectif court, valeur visée, valeur du joueur]]], du plus facile au plus dur. */
 const BADGE_FAMS = [
     // 11/11 : une famille = un seul compteur (avant : « Défis et modes », « Ligue et duels »… mélangeaient, on ne voyait pas ses duels)
@@ -3100,6 +3112,8 @@ if (NUAGES) {   // 29/11 : la famille des nuages, juste après le parcours ; « 
     const c = BADGES.find(b => b.id === 'complete');
     if (c) c.desc = 'Atteindre le sommet du parcours, au niveau 300';
 }
+if (V17) BADGE_FAMS.splice(NUAGES ? 2 : 1, 0, ['💎', 'Niveaux diamant', 'niveaux en diamant',
+    DIA_BADGES.map(b => { const n = Number(b.id.slice(3)); return [b.id, n === 1 ? '1 niveau' : n === 500 ? 'les 500' : `${n} niveaux`, n, s => s.diamonds]; })]);
 
 /** Semaines terminées à la 1re place de la Ligue des amis. */
 const leagueWins = () => Object.values(state.data.podium || {}).filter(place => place === 1).length;
@@ -3127,6 +3141,7 @@ function renderBadgesV2(grid) {
     BADGE_FAMS.forEach(([icon, name, unit, rows]) => {
         const list = rows.map(([id, goal, target, val, own]) => ({ b: byId[id], goal, target, val: val(s), unit: own })).filter(x => x.b)
             .filter(x => !x.b.event || data.badges[x.b.id] || currentEvent()?.id === x.b.event)
+            .filter(x => !x.b.dia || diaOpen() || data.badges[x.b.id])   // 28/12 : pas de diamants avant d'avoir fini le parcours
             .filter(x => !x.b.hidden || data.badges[x.b.id]);   // ancien badge retiré : visible seulement pour qui l'a
         if (!list.length) return;
         list.forEach(x => { x.has = !!data.badges[x.b.id]; x.claim = x.has && !data.claimedBadges[x.b.id]; });
@@ -5706,15 +5721,15 @@ function skyRecap() {
     const end = dayOf(d.skyTopDone) || todayKey();
     const span = Math.max(1, Math.round((new Date(end) - new Date(start)) / 86400000) + 1);
     const owned = SKY_CARDS.filter(c => d.cards[c.id]).length;
-    const badges = NUAGES_BADGES.filter(b => d.badges[b.id]).length;
+    const skyB = NUAGES_BADGES.filter(b => !V17 || b.id.startsWith('nu')), badges = skyB.filter(b => d.badges[b.id]).length;   // 28/12 : sans ceux des étoiles
     const themes = Object.values(byTheme).filter(t => t.tries >= 3).map(t => ({ ...t, rate: Math.round(t.right / t.tries * 100) })).sort((a, b) => b.rate - a.rate);
-    return { tries, right, seen, resisted, rate, start, end, span, owned, badges, themes };
+    return { tries, right, seen, resisted, rate, start, end, span, owned, badges, badgesAll: skyB.length, themes };
 }
 function skyRecapSlides() {
     const d = state.data;
     const fmt = n => n.toLocaleString('fr-FR');
     const icon = th => (THEME_DECOR.find(t => t.theme === th) || {}).icon || '⭐';
-    const { tries, seen, resisted, rate, start, end, span, owned, badges, themes } = skyRecap();
+    const { tries, seen, resisted, rate, start, end, span, owned, badges, badgesAll, themes } = skyRecap();
     const SKY = 'linear-gradient(180deg,#5fa9f5,#2a6dc4)';
     const slides = [{ bg: SKY, face: 'fier', crown: true, h: 'Au-dessus des nuages', p: `Du niveau ${SUMMIT + 1} au niveau ${MAX_LEVEL}. On revoit ces 100 niveaux ensemble ?` }];
     slides.push({ bg: 'linear-gradient(160deg,#38bdf8,#0369a1)', big: plural(span, 'jour', 'jours'), h: 'dans les nuages',
@@ -5749,7 +5764,7 @@ function skyRecapSlides() {
         },
         p: owned >= SKY_CARDS.length ? `Les ${SKY_CARDS.length} cartes célestes, toutes à toi !` : `${owned} / ${SKY_CARDS.length} cartes célestes : les dernières sont dans le coffre du sommet.` });
     slides.push({ bg: SKY, face: 'fier', crown: true, h: 'Ciel conquis !',
-        node: recapTiles([[String(MAX_LEVEL - SUMMIT), 'niveaux dans le ciel'], [fmt(tries), 'réponses'], [`${rate} %`, 'réussite'], [`${badges} / ${NUAGES_BADGES.length}`, 'badges des nuages']]),
+        node: recapTiles([[String(MAX_LEVEL - SUMMIT), 'niveaux dans le ciel'], [fmt(tries), 'réponses'], [`${rate} %`, 'réussite'], [`${badges} / ${badgesAll}`, 'badges des nuages']]),
         p: typeof STARS_ON !== 'undefined' && STARS_ON ? 'Et plus haut ? Les étoiles t’attendent !' : 'Et plus haut ? Les étoiles… un jour !' });
     return slides;
 }
@@ -13221,7 +13236,7 @@ function openFriendProfile(f) {
 
         // 16/11 (demande de l'utilisateur : on voyait mal ses badges) : deux onglets « Badges » et « Cartes » ; badges rangés par
         // famille, avec leur nom court (comme dans mon profil), au lieu d'une rangée d'icônes seules
-        const allB = BADGES.concat(BADGES_NEW, BADGES_SECRET || [], NUAGES ? NUAGES_BADGES : []);
+        const allB = BADGES.concat(BADGES_NEW, BADGES_SECRET || [], NUAGES ? NUAGES_BADGES : [], V17 ? DIA_BADGES : []);
         const badges = allB.filter(b => s.badges.includes(b.id));
         const tabs = el('div', 'friend-tabs');
         const pages = {};
@@ -15816,7 +15831,8 @@ function initBac() {
     if (NUAGES) Object.assign(league.friends[0].summary, { unlocked: 346, levels: 345, sky: 45, xp: 18400, title: titleFor(18400).current.name });   // 29/11 : Léa au-dessus des nuages
     if (V17 && typeof starCountedCards === 'function') {   // 28/12 : Inès dans les étoiles (ses cartes « Constellation »), diamants de Léa et d'Inès
         league.friends[0].summary.dia = { have: 41, total: 400 };
-        Object.assign(league.friends[2].summary, { unlocked: 400, levels: 400, sky: 100, stars: 34, starAt: 435, xp: 31200, title: titleFor(31200).current.name, dia: { have: 128, total: 500 },
+        league.friends[0].summary.badges = ['dia1'];
+        Object.assign(league.friends[2].summary, { unlocked: 400, levels: 400, sky: 100, stars: 34, starAt: 435, xp: 31200, title: titleFor(31200).current.name, dia: { have: 128, total: 500 }, badges: ['nu1', 'nu50', 'nu100', 'et1', 'dia1', 'dia50', 'dia100'],
             cards: [...CARDS.filter((c, i) => i % 3).map(c => c.id), ...SKY_CARDS.map(c => c.id), ...starCountedCards().slice(0, 3).map(c => c.id)] });
     }
 }
