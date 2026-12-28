@@ -9208,11 +9208,11 @@ function kultiEndLine(mood, stamp) {
     if (V11 && state.goalReached) return 'Miam, ration du jour avalée ! 😋';   // 23/11 (1.1) : objectif du jour atteint pendant cette partie
     // 28/12 (1.7) : `state.correct` n'est compté que dans les défis → en fin de niveau, Kulti disait « De justesse ! » dès la 1re erreur
     const scored = !V17 || ['daily', 'sprint', 'duel', 'kulti'].includes(state.mode);
-    if (stamp || (!scored && !state.errors)) return pickOne(['Tu m’impressionnes, et je suis un cerveau !', 'Sans faute ! Je suis fier de toi.', 'Zéro faute. Chapeau !']);
+    if (stamp || (!scored && !state.errors)) return pickOne([V17 ? 'Tu m’épates, et je suis un cerveau !' : 'Tu m’impressionnes, et je suis un cerveau !', 'Sans faute ! Je suis fier de toi.', 'Zéro faute. Chapeau !']);
     const pct = !scored ? (state.hearts === 1 ? 0 : statAccuracy().value / 100)   // de justesse = plus qu'un cœur, ou moins de 70 % de précision
         : state.total ? state.correct / state.total : 1;
     if (pct < 0.7) return pickOne(['Ouf ! De justesse, mais on l’a !', 'Gagné ! On a eu chaud…']);
-    const list = ['Mes neurones applaudissent !', 'Encore un dans la poche !', 'Chaque bonne réponse me fait pousser un neurone.', 'Bien joué ! On continue ?', ...(V11 ? ['Miam, quel festin !', 'Je me suis régalé !'] : [])];
+    const list = [V17 ? 'Mes neurones dansent de joie !' : 'Mes neurones applaudissent !', 'Encore un dans la poche !', 'Chaque bonne réponse me fait pousser un neurone.', 'Bien joué ! On continue ?', ...(V11 ? ['Miam, quel festin !', 'Je me suis régalé !'] : [])];
     if (h >= 21 || h < 5) list.push('Un dernier avant de dormir ?');
     else if (h < 11) list.push('Belle façon de commencer la journée !');
     return pickOne(list);

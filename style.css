@@ -6409,3 +6409,5 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
 .dia-duo.is-wait .dia-bg.is-dia { background: none; border-style: dashed; }
 #askInfo:has(.dia-duo) + #askText { margin-bottom: 14px; font-size: 0.86rem; line-height: 1.35; text-wrap: balance; }
 .ask-name { display: block; margin-top: 2px; color: var(--muted); font-size: 1.05rem; font-weight: 700; line-height: 1.25; }
+/* 28/12 (1.7) : bulle de Kulti en fin de partie, très petits téléphones : pas de mot coupé en deux */
+@media (max-width: 340px) { html.v17 .end-say { font-size: 0.66rem; padding: 6px 7px; } }
