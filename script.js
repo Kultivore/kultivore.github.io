@@ -196,19 +196,26 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 // XP gagnés
 const XP_REPLAY = 2;              // 2026-10-25 : niveau DÉJÀ réussi qu'on refait (gratuit) : 2 XP par bonne réponse, pas de bonus
 const REPLAY_MISSION_WINDOW = 20;  // un niveau refait compte pour les missions s'il fait partie des 20 derniers (2026-10-25)
-const REPLAY_XP_DAY = 60;           // 2026-10-26 : les niveaux refaits rapportent au plus 60 XP par jour en tout (sinon on refaisait le 1 en boucle)
+const REPLAY_XP_DAY = V17 ? 100 : 60;   // 2026-10-26 : les niveaux refaits rapportent au plus 60 XP par jour en tout (sinon on refaisait le 1 en boucle) ; 28/12 (1.7) : 100
 /** Niveaux refaits aujourd'hui : XP déjà gagnés et niveaux déjà comptés pour les missions (remis à zéro chaque jour). */
 function replayToday() {
     const today = todayKey();
-    if (state.data.replayDay.day !== today) state.data.replayDay = { day: today, xp: 0, levels: {} };
+    if (state.data.replayDay.day !== today) state.data.replayDay = { day: today, xp: 0, levels: {}, paid: {} };
     return state.data.replayDay;
 }
 const replayXpLeft = () => Math.max(0, REPLAY_XP_DAY - replayToday().xp);
+/** 28/12 (1.7, demande de l'utilisateur) : un même niveau refait ne rapporte des XP qu'UNE fois par jour (refaire le 1, le 2, le 3… plutôt que cinq fois le 1).
+    Compté dès ses premiers XP, partie réussie ou non ; on peut encore le rejouer, pour 0 XP.
+    key = n° du niveau (étoiles comprises), « japon:3 » pour une escale. */
+const replayPaid = key => V17 && !!replayToday().paid?.[key];
 /** XP d'un niveau refait : coupés au plafond du jour (les autres parties ne changent pas). */
 function replayXp(amount) {
     if (!state.replay) return amount;
+    if (state.replayPaid) return 0;   // déjà refait aujourd'hui
     const gain = Math.min(amount, replayXpLeft());
-    replayToday().xp += gain;
+    const rd = replayToday();
+    rd.xp += gain;
+    if (V17 && gain > 0) (rd.paid = rd.paid || {})[state.replayKey] = 1;
     return gain;
 }
 // Un niveau refait compte pour les missions s'il fait partie des 20 derniers, et une seule fois par jour
@@ -1322,7 +1329,7 @@ function defaultData() {
         duelAnswers: {},                 // duels : graine -> mes réponses tapées (pour les revoir)
         duelStarted: {},                 // duels reçus commencés : id -> { score, grid, seconds } (envoyés même si on quitte)
         duelsViewed: {},                 // résultats de duels déjà regardés (sinon pastille)
-        replayDay: { day: null, xp: 0, levels: {} },   // niveaux refaits aujourd'hui : XP gagnés (plafond), niveaux comptés pour les missions
+        replayDay: { day: null, xp: 0, levels: {}, paid: {} },   // niveaux refaits aujourd'hui : XP gagnés (plafond), niveaux comptés pour les missions, niveaux qui ont déjà rapporté des XP
         monthStats: {},                  // récap du mois : 'AAAA-MM' -> { answers, right, themes, missed, cards, bigCards }
         monthStatsInit: false,           // le mois en cours a été rempli une fois avec l'historique (2026-10-27)
         recapSeen: {},                   // récaps du mois déjà regardés : 'AAAA-MM' -> jour où on l'a vu
@@ -1353,7 +1360,7 @@ function normalizeData(data) {
     if (!data.recapSeen || typeof data.recapSeen !== 'object') data.recapSeen = {};
     if (!data.monthStatsInit) backfillMonthStats(data);
     const rd = data.replayDay;
-    data.replayDay = rd && typeof rd === 'object' ? { day: rd.day || null, xp: Number(rd.xp) || 0, levels: rd.levels || {} } : { day: null, xp: 0, levels: {} };
+    data.replayDay = rd && typeof rd === 'object' ? { day: rd.day || null, xp: Number(rd.xp) || 0, levels: rd.levels || {}, paid: rd.paid || {} } : { day: null, xp: 0, levels: {}, paid: {} };
     // Gouttes : les joueurs d'avant commencent avec le plein
     if (typeof data.drops !== 'number' || !(data.drops >= 0)) data.drops = DROPS_MAX;
     data.drops = Math.min(DROPS_MAX, Math.floor(data.drops));
@@ -1465,12 +1472,12 @@ function diaCount() {
 async function diaAsk({ n, icon = '', title, name = '', kind, what, again, hearts, missions, missionsHelp, play }) {
     syncDrops();
     const have = diaHas(n), tryNow = !have && !diaPlayed(n);
-    const rd = have ? replayTilesData(missions) : null;   // déjà en diamant : un seul choix, les 3 cases d'avant
+    const rd = have ? replayTilesData(missions, n) : null;   // déjà en diamant : un seul choix, les 3 cases d'avant
     if (rd && missionsHelp) rd.helps[2] = missionsHelp;
     const asked = askConfirm({
         title: `${have ? '💎' : icon} ${title}`.trim(),
         sub: have ? again.filter(Boolean).join(' ') + (hearts < HEARTS_MAX ? `, ${plural(hearts, 'cœur', 'cœurs')}` : '') : '',
-        info: have ? rd.tiles : diaDuo({ kind, what, again, hearts, missions, tryNow }),
+        info: have ? rd.tiles : diaDuo({ n, kind, what, again, hearts, missions, tryNow }),
         text: have ? '' : tryNow ? 'Si tu rejoues, tu verras les réponses : il faudra attendre demain pour tenter le diamant.'
             : 'Tu l’as déjà joué aujourd’hui : le diamant se tente à partir de demain.',
         yes: have ? 'Rejouer' : '',   // sinon : les boutons sont dans les deux cartes (diaDuo)
@@ -1483,8 +1490,8 @@ async function diaAsk({ n, icon = '', title, name = '', kind, what, again, heart
 }
 /** Les deux choix côte à côte, comparables ligne par ligne (28/12, demande de l'utilisateur), chacun avec son bouton.
     Une seule grille : les deux cases d'une ligne ont toujours la même hauteur ; les fonds des cartes sont derrière. */
-function diaDuo({ kind, what, again, hearts, missions, tryNow }) {
-    const drops = state.data.drops, xpLeft = replayXpLeft();
+function diaDuo({ n, kind, what, again, hearts, missions, tryNow }) {
+    const drops = state.data.drops, xpLeft = replayXpLeft(), paid = xpLeft > 0 && replayPaid(n);   // paid : déjà refait aujourd'hui
     const quiet = kind === 'pairs' || kind === 'order';   // paires et frises : coup de pouce au lieu d'indices
     const icon = kind === 'pairs' ? '🔗' : kind === 'order' ? '⏳' : kind === 'challenge' ? '🏆' : '📝';
     const rows = [   // [icône, texte, petite ligne, couleur]
@@ -1492,7 +1499,7 @@ function diaDuo({ kind, what, again, hearts, missions, tryNow }) {
         [['❤️', '1 seul cœur'], ['❤️', plural(hearts, 'cœur', 'cœurs')]],
         [['🚫', quiet ? 'sans coup de pouce' : 'sans indice'], [quiet ? '👆' : '💡', quiet ? 'coup de pouce possible' : 'indices possibles']],
         [['💧', '1 goutte', drops ? `il t’en restera\u00a0${drops - 1}` : 'tu n’en as plus'], ['💧', 'gratuit', '', 'good']],
-        [['⭐', 'XP normale', '', 'good'], ['⭐', xpLeft ? 'XP réduite' : 'plus d’XP', xpLeft ? `encore ${xpLeft} XP aujourd’hui` : 'ça revient demain']],
+        [['⭐', 'XP normale', '', 'good'], paid ? ['⭐', 'pas d’XP', 'déjà refait aujourd’hui'] : ['⭐', xpLeft ? 'XP réduite' : 'plus d’XP', xpLeft ? `encore ${xpLeft} XP aujourd’hui` : 'ça revient demain']],
         [['✓', 'compte pour les missions', '', 'good'], missions === 'yes' ? ['✓', 'compte pour les missions', '', 'good']
             : missions === 'today' ? ['✓', 'déjà compté aujourd’hui'] : ['✗', 'pas pour les missions', '', 'bad']]
     ];
@@ -8060,19 +8067,22 @@ function openReviewModal() {
 
 /** 23/11 (1.1) : cases d'un niveau refait (parcours et escales) : gratuit, XP restante aujourd'hui, missions.
     missions : 'yes' / 'today' (déjà compté aujourd'hui) / 'no' (pas dans les 20 derniers) / 'escale'. Vert = bon pour toi.
-    Chaque case se touche pour une explication (texte sous les cases, `replayTilesHelp`). */
-function replayTilesData(missions) {
-    const xpLeft = replayXpLeft();
+    key = niveau (comme `replayPaid`). Chaque case se touche pour une explication (texte sous les cases, `replayTilesHelp`). */
+function replayTilesData(missions, key) {
+    const xpLeft = replayXpLeft(), paid = xpLeft > 0 && replayPaid(key);
     const tiles = [
         { big: 'Gratuit', label: 'pas de goutte', tone: 'good', keep: true },
-        xpLeft > 0 ? { big: `${xpLeft} XP`, label: 'encore possibles aujourd’hui', tone: 'good' } : { big: '0 XP', label: 'plus d’XP aujourd’hui', tone: 'warn' },
+        paid ? { big: '0 XP', label: 'déjà refait aujourd’hui', tone: 'warn' }
+            : xpLeft > 0 ? { big: `${xpLeft} XP`, label: 'encore possibles aujourd’hui', tone: 'good' } : { big: '0 XP', label: 'plus d’XP aujourd’hui', tone: 'warn' },
         missions === 'yes' ? { big: '✓', label: 'compte pour tes missions', tone: 'good' }
             : missions === 'today' ? { big: '✓', label: 'déjà compté aujourd’hui' }
             : { big: '✗', label: 'ne compte pas pour les missions' }
     ];
     const helps = [
         '💧 Refaire un niveau déjà réussi ne coûte pas de goutte.',
-        `⭐ Un niveau refait rapporte moins d’XP : 2 par bonne réponse (au lieu de 4 à 6), et ${REPLAY_XP_DAY} XP au plus par jour pour tous les niveaux refaits. `
+        paid ? '⭐ Un même niveau refait ne rapporte des XP qu’une fois par jour. Choisis-en un autre, ou reviens demain.'
+            : (V17 ? `⭐ Un niveau refait rapporte moins d’XP : 2 par bonne réponse (au lieu de 4 à 6), une seule fois par jour pour un même niveau, et ${REPLAY_XP_DAY} XP au plus par jour en tout. `
+            : `⭐ Un niveau refait rapporte moins d’XP : 2 par bonne réponse (au lieu de 4 à 6), et ${REPLAY_XP_DAY} XP au plus par jour pour tous les niveaux refaits. `)
             + (xpLeft > 0 ? `Il t’en reste ${xpLeft} aujourd’hui.` : 'Tu les as déjà gagnés aujourd’hui : ça revient demain.'),
         missions === 'yes' ? `🗓️ Ce niveau fait partie de tes ${REPLAY_MISSION_WINDOW} derniers : il compte pour les missions de la semaine (une fois par jour).`
             : missions === 'today' ? '🗓️ Tu l’as déjà refait aujourd’hui : un niveau refait ne compte qu’une fois par jour pour les missions.'
@@ -8134,7 +8144,7 @@ function openStartModal(n) {
     if (helpP) helpP.hidden = true;
     if (V11 && free) {
         $('modalCost').hidden = true;
-        const rd = replayTilesData(replayCountsForMissions(n) ? 'yes' : replayToday().levels[n] ? 'today' : 'no');
+        const rd = replayTilesData(replayCountsForMissions(n) ? 'yes' : replayToday().levels[n] ? 'today' : 'no', n);
         tiles.append(...infoTiles(rd.tiles).children);
         replayTilesHelp(tiles, rd.helps);
     }
@@ -8391,6 +8401,8 @@ function startSession(requestedMode, level = 0, dia = false) {
         const played = escP ? escP.star?.n || (escP.esc && `${escP.esc.id}:${escP.esc.n}`) : ['level', 'pairs', 'order', 'challenge'].includes(mode) ? level : 0;
         state.diaFresh = !played || !diaPlayed(played);   // raté puis refait le même jour : pas de diamant (sinon le délai se contournait)
         if (played) { diaToday().levels[played] = 1; saveData(); }
+        state.replayKey = played;
+        state.replayPaid = state.replay && replayPaid(played);   // déjà refait aujourd'hui : 0 XP (replayXp)
     }
 
     const hasHearts = mode === 'level' || mode === 'challenge' || pairsMode || orderMode;
@@ -9572,7 +9584,9 @@ function setEnd({ emoji, face, title, text, extra = '', stats = [], primary, pri
     $('endTitle').textContent = title;
     $('endText').textContent = text;
     const missions = (state.missionsJustDone || []).map(m => `🗓️ Mission réussie : ${m.text(m.goal, m.theme)} !`);
-    if (state.replay && ['level', 'pairs', 'order', 'challenge'].includes(state.mode)) missions.unshift(replayXpLeft() > 0
+    if (state.replay && ['level', 'pairs', 'order', 'challenge'].includes(state.mode)) missions.unshift(state.replayPaid && replayXpLeft() > 0
+        ? `🔁 Déjà refait aujourd’hui : pas d’XP cette fois. Un autre niveau t’en rapportera${state.replayCounts ? ' ; il compte pour tes missions' : ''}.`
+        : replayXpLeft() > 0
         ? `🔁 Niveau déjà réussi : XP réduite (2 par bonne réponse, sans bonus), encore ${replayXpLeft()} XP possibles aujourd’hui${state.replayCounts ? ' ; il compte pour tes missions' : ''}.`
         : `🔁 Niveau déjà réussi : plus d’XP pour les niveaux refaits aujourd’hui (${REPLAY_XP_DAY} XP par jour, ça revient demain)${state.replayCounts ? ' ; il compte pour tes missions' : ''}.`);
     const unlocked = avCheck();
@@ -15667,6 +15681,7 @@ async function bacDiaMenu() {
     if (!r) return false;
     if (r === 'alt') {
         d.diaDay = null;
+        d.replayDay = { day: null, xp: 0, levels: {}, paid: {} };
         d.drops = DROPS_MAX;
         saveData();
         renderHeader();

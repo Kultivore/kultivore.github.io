@@ -845,7 +845,7 @@ async function escTapLevel(e, n) {
     const rv = kind === 'q' ? escReviews(e, n, escQuestionLevels(e)).length : 0;
     const what = kind === 'q' ? `${escQuestionLevels(e)[n].length} questions${rv ? ` + ${V14 ? plural(rv, 'révision', 'révisions') : `${rv} à revoir`}` : ''}` : kind === 'pairs' ? '2 grilles de paires' : kind === 'order' ? '2 frises de 4 cartes, 2 cœurs' : '10 questions déjà vues';
     const drops = state.data.drops;
-    const rd = done && V11 ? replayTilesData('escale') : null;   // 23/11 (1.1) : mêmes cases que le parcours (touchables)
+    const rd = done && V11 ? replayTilesData('escale', `${e.id}:${n}`) : null;   // 23/11 (1.1) : mêmes cases que le parcours (touchables)
     const info = rd ? rd.tiles
         : done
         ? [{ big: '🔁', label: 'déjà réussi' }, { big: 'gratuit', label: 'pas de goutte', tone: 'good' }]

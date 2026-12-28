@@ -267,7 +267,7 @@ async function starTap(c, n) {
     }
     syncDrops();
     const drops = state.data.drops;
-    const rd = done ? replayTilesData('escale') : null;
+    const rd = done ? replayTilesData('escale', n) : null;
     if (rd) rd.helps[2] = '🗓️ Les niveaux des étoiles refaits ne comptent pas pour les missions (seulement la première fois).';
     const info = rd ? rd.tiles
         : [{ big: `💧 ${drops}`, label: 'gouttes' }, { big: `💧 ${Math.max(0, drops - 1)}`, label: 'il t’en restera', tone: drops > 1 ? null : 'warn' }];
