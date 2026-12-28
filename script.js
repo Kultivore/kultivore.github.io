@@ -32,6 +32,8 @@ if (V16) document.documentElement.classList.add('v16');
 // 20/12 : MISE À JOUR 1.7 : d'abord dans le bac à sable ; pour tous (site + appli 1.7, versionCode 10) : true
 const V17 = BAC;
 if (V17) document.documentElement.classList.add('v17');
+// 28/12 (1.7) : parcours « en pause » pendant une partie (voir style.css). Chrome, Edge, Samsung et l'appli Android, assez récents ; ailleurs (iPhone, Firefox : pas testé) comme avant
+if (V17 && window.CSS?.supports?.('content-visibility', 'hidden') && Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1]) >= 110) document.documentElement.classList.add('map-pause');
 /* 05/12 (1.4) : noms des niveaux 301-400 cohérents avec l'altitude (niveau 400 = bord de l'espace, 100 km ; plus haut = un futur
    palier « étoiles ») : « Orbite basse » (au-delà de 160 km) devient « Mésosphère » (50-85 km), « Ligne de Kármán » (100 km)
    passe au dernier niveau de questions, juste sous le 400, à la place d'« Aux portes des étoiles ». */
@@ -1837,7 +1839,17 @@ const state = {
 
 /* ---------- Statistiques par question ---------- */
 
-const cardsOfLevel = n => QUESTIONS.filter(q => q.niveau === n);
+/* 28/12 (1.7) : questions rangées par niveau une fois pour toutes (avant : les ~2 400 relues à chaque appel). Une copie est rendue : on peut la mélanger. */
+let lvlCards = null, lvlCardsN = -1;
+const cardsOfLevel = n => {
+    if (!V17) return QUESTIONS.filter(q => q.niveau === n);
+    if (lvlCardsN !== QUESTIONS.length) {
+        lvlCards = new Map();
+        lvlCardsN = QUESTIONS.length;
+        for (const q of QUESTIONS) { const a = lvlCards.get(q.niveau); if (a) a.push(q); else lvlCards.set(q.niveau, [q]); }
+    }
+    return (lvlCards.get(n) || []).slice();
+};
 const missCount = id => state.data.stats[id]?.miss || 0;
 // 26/11 : entraînement, « ratée à refaire » = DERNIÈRE réponse fausse (avant : il restait des erreurs anciennes à éponger une par une,
 // d'où « 40 ratées à refaire » avec la médaille d'or). Réussie une fois depuis = plus à refaire.
@@ -2450,7 +2462,31 @@ function challengePool(level) {
     return [...previous, ...bonus];
 }
 
-function levelInfo(n) {
+/** 28/12 (1.7) : tout ce que levelInfo compte, préparé en UNE lecture des questions pour dessiner le parcours entier
+    (avant : 2 à 4 lectures PAR niveau, 400 fois, à chaque retour). Mêmes nombres. */
+function mapCounts() {
+    const N = MAX_LEVEL + 2, zero = () => new Array(N).fill(0);
+    const cards = zero(), missed = zero(), fill = zero();
+    for (const q of QUESTIONS) {
+        const n = q.niveau;
+        if (!(n >= 1 && n < N)) continue;
+        cards[n]++;
+        if (missCount(q.id) > 0) missed[n]++;
+        else if (state.data.stats[q.id] && isDue(q)) fill[n]++;
+    }
+    const upTo = a => { const s = zero(); for (let n = 1; n < N; n++) s[n] = s[n - 1] + a[n]; return s; };   // s[n] = total des niveaux 1 à n
+    return { missed, sumCards: upTo(cards), sumMissed: upTo(missed), sumFill: upTo(fill) };
+}
+/** Nombre de révisions d'un niveau (= pickReviewCards(n).length, sans tirer les cartes). */
+function reviewCount(n, mc) {
+    const missed = mc.sumMissed[n - 1];
+    return Math.min(Math.min(REVIEW_MAX, REVIEW_MIN + Math.floor(missed / 3)), missed + mc.sumFill[n - 1]);
+}
+function levelInfo(n, mc = null) {
+    if (isChallenge(n) && mc) {
+        const from = n - CHALLENGE_EVERY;   // les niveaux d'avant dans la dizaine, + les questions propres au défi
+        return { challenge: true, name: `Défi ${n / CHALLENGE_EVERY}`, count: Math.min(CHALLENGE_SIZE, mc.sumCards[n] - mc.sumCards[from]), reviews: 0, missed: mc.sumMissed[n] - mc.sumMissed[from] };
+    }
     if (isChallenge(n)) {
         const pool = challengePool(n);
         return {
@@ -2472,8 +2508,8 @@ function levelInfo(n) {
         challenge: false,
         name: LEVEL_NAMES[n] || `Niveau ${n}`,
         count: levelCards(n).length,
-        reviews: pickReviewCards(n).length,   // le nombre est fixe, seul le choix des cartes est aléatoire
-        missed: cards.filter(q => missCount(q.id) > 0).length
+        reviews: mc ? reviewCount(n, mc) : pickReviewCards(n).length,   // le nombre est fixe, seul le choix des cartes est aléatoire
+        missed: mc ? mc.missed[n] : cards.filter(q => missCount(q.id) > 0).length
     };
 }
 
@@ -4286,6 +4322,19 @@ function buildDecor(container, count) {
         badge.style.animationDelay = `${-(i % 5) * 0.9}s`;
         container.append(badge);
     }
+    if (container.id === 'mapDecor') mapCalm(container.children);
+}
+/* 28/12 (1.7) : les ~450 icônes flottantes du parcours, les étoiles qui scintillent et les avatars animés des amis bougeaient en permanence, alors
+   qu'on en voit 4 à la fois : le téléphone travaillait sans arrêt, même sans rien toucher. Seules celles proches de l'écran
+   bougent (classe `is-near`, posée avant qu'elles arrivent à l'écran). Navigateur trop ancien : tout bouge, comme avant. */
+let mapCalmObs = null;
+function mapCalm(items) {
+    if (!V17 || !('IntersectionObserver' in window)) return;
+    if (!mapCalmObs) {
+        mapCalmObs = new IntersectionObserver(list => list.forEach(e => e.target.classList.toggle('is-near', e.isIntersecting)), { rootMargin: '300px 0px' });
+        document.documentElement.classList.add('map-calm');
+    }
+    [...items].forEach(x => mapCalmObs.observe(x));
 }
 
 /* ---------- Navigation entre écrans ---------- */
@@ -4604,6 +4653,7 @@ function mapReuse() {
     const node = n && document.querySelector(`.stop[data-level="${n}"] .node`);
     if (node) node.scrollIntoView({ block: 'center' });
     mapFocusLevel = 0;
+    if (trailLate) requestAnimationFrame(drawMapTrail);
     if (kultiHop) startKultiHop();
     if (diaDrop) setTimeout(startDiaDrop, 60);
     setTimeout(updateToCurrentBtn, 50);
@@ -4673,13 +4723,14 @@ function renderMap(opts = {}) {
     // Si le parcours est déjà là (même jour, même taille, même événement), on ne remplace que les niveaux qui ont changé.
     const patch = V16 && !opts.full && list.children.length && mapBuiltSig.split('|').filter((x, i) => i !== 2).join('|') === mapSig().split('|').filter((x, i) => i !== 2).join('|');
     const oldStops = patch ? new Map([...list.querySelectorAll(':scope > li.stop[data-level]')].map(li => [Number(li.dataset.level), li])) : null;
-    if (patch) list.querySelectorAll(':scope > .chest-stop, :scope > .nuages-divider').forEach(c => c.remove());   // coffres et mer de nuages : refaits (leur texte suit la progression)
-    else list.replaceChildren();
+    if (!patch) list.replaceChildren();
+    else if (!V17) list.querySelectorAll(':scope > .chest-stop, :scope > .nuages-divider').forEach(c => c.remove());   // coffres et mer de nuages : refaits (leur texte suit la progression)
+    const mc = V17 ? mapCounts() : null;
     let focusNode = null;
     mapFocusN = 0;
 
     for (let n = 1; n <= MAX_LEVEL; n++) {
-        const info = levelInfo(n);
+        const info = levelInfo(n, mc);
         const locked = n > state.data.unlocked;
         const done = !!state.data.done[n];
         const status = locked ? 'is-locked' : done ? 'is-done' : n === state.data.unlocked ? 'is-current' : 'is-current is-optional';
@@ -4696,6 +4747,19 @@ function renderMap(opts = {}) {
         if (!locked && (!done || n === state.data.unlocked)) mapFocusN = n;   // niveau sur lequel on revient (gardé pour mapReuse)
         if (!locked && (!done || n === state.data.unlocked) && !mapFocusLevel) focusNode = btn;
         if (mapFocusLevel && n === mapFocusLevel) focusNode = btn;   // niveau refait : on revient juste après lui
+        if (V17 && patch) {   // 28/12 (1.7) : coffres et mer de nuages gardés s'ils n'ont pas changé
+            if (n % CHEST_EVERY === 0) {
+                const was = li.nextElementSibling, k = chestKey(n);
+                if (!was || !was.classList.contains('chest-stop')) li.after(chestStop(n));
+                else if (was.dataset.k !== k) was.replaceWith(chestStop(n));
+            }
+            if (NUAGES && n === SUMMIT) {
+                const was = list.querySelector(':scope > .nuages-divider'), now = nuagesDivider();
+                if (!was) (n % CHEST_EVERY === 0 ? li.nextElementSibling : li).after(now);
+                else if (!was.isEqualNode(now)) was.replaceWith(now);
+            }
+            continue;
+        }
         if (n % CHEST_EVERY === 0) li.after(chestStop(n));
         if (NUAGES && n === SUMMIT) (n % CHEST_EVERY === 0 ? li.nextElementSibling : li).after(nuagesDivider());   // 29/11 : la mer de nuages, entre le sommet et le niveau 301
     }
@@ -4703,7 +4767,7 @@ function renderMap(opts = {}) {
 
     renderMapFriends();
     placeMapKulti();
-    if (focusNode) focusNode.scrollIntoView({ block: 'center' });
+    if (focusNode && !(V17 && $('mapScreen').hidden)) focusNode.scrollIntoView({ block: 'center' });   // 28/12 : parcours en pause = on ne défile pas vers lui
     mapFocusLevel = 0;
     mapDirty = false;
     mapBuiltSig = mapSig();
@@ -6000,7 +6064,7 @@ async function shareRecapImage(m) {
 /** Avatars des amis à côté du niveau où ils en sont (d'après leur résumé : `unlocked`). Tap = leur profil.
     Redessiné à chaque mise à jour du classement, sans redessiner toute la carte (sinon elle défilerait). */
 function renderMapFriends() {
-    document.querySelectorAll('.map-friends').forEach(b => b.remove());
+    document.querySelectorAll('.map-friends').forEach(b => { mapCalmObs?.unobserve(b); b.remove(); });
     if (!league?.friends?.length) return;
     const byLevel = {};
     for (const f of league.friends) {
@@ -6025,6 +6089,7 @@ function renderMapFriends() {
             box.append(more);
         }
         stop.append(box);
+        mapCalm([box]);   // 28/12 (1.7) : cadres qui tournent et fonds brillants seulement près de l'écran
     }
 }
 
@@ -6055,10 +6120,12 @@ function applySkyDecor(skyH) {
     document.querySelectorAll('#mapDecor .decor-badge').forEach(b => {
         if (b.dataset.event || b.dataset.noel || b.dataset.baby) return;   // un événement ou Noël passe avant
         if (b.offsetTop < skyH) {
+            const ico = SKY_DECOR[(k * 5 + 2) % SKY_DECOR.length], fact = String(k++);
+            if (V17 && b.dataset.sky && b.dataset.fact === fact && b.textContent === ico) return;   // 28/12 : déjà en place
             b.dataset.sky = '1';
             delete b.dataset.theme;
-            b.textContent = SKY_DECOR[(k * 5 + 2) % SKY_DECOR.length];
-            b.dataset.fact = String(k++);
+            b.textContent = ico;
+            b.dataset.fact = fact;
         }
     });
 }
@@ -6073,10 +6140,12 @@ function showSkyFact(badge) {
     bubble.style.top = `${Math.max(70, top)}px`;
 }
 
+const chestKey = n => (chestReady(n) ? 'pret' : state.data.chests[n] ? 'ouvert' : 'ferme');
 function chestStop(n) {
     const ready = chestReady(n);
     const opened = !!state.data.chests[n];
     const li = el('li', 'stop chest-stop');
+    if (V17) li.dataset.k = chestKey(n);
     li.style.setProperty('--x', `${Math.round(Math.sin((n + 0.5) * 1.3) * 52)}px`);
     const btn = el('button', `chest-node ${ready ? 'is-ready' : opened ? 'is-open' : 'is-locked'}`);
     btn.type = 'button';
@@ -6646,23 +6715,40 @@ function placeProgressRider(pct) {
 }
 
 /* 11/11 (bac à sable) : pointillés entre les niveaux du parcours (dorés sur la partie faite). Recalculés après chaque dessin. */
+let trailLate = false;   // 28/12 (1.7) : demandés pendant que le parcours était caché (téléphone tourné dans le Profil…) : faits au retour
 function drawMapTrail() {
     const list = $('mapPath');
-    if (!list || $('mapScreen').hidden) return;
-    list.querySelector('.map-trail')?.remove();
+    if (!list || $('mapScreen').hidden) { trailLate = V17; return; }
+    trailLate = false;
+    const was = list.querySelector(':scope > .map-trail');
+    if (!V17) was?.remove();
     const base = list.getBoundingClientRect();
     if (!base.height) return;
     const pts = [];
-    [...list.children].filter(li => !li.classList.contains('nuages-divider') && !li.classList.contains('star-block') && !li.classList.contains('star-gate')).forEach(li => {   // 16/12 : pas de pointillés dans les étoiles
+    [...list.children].filter(li => li !== was && !li.classList.contains('nuages-divider') && !li.classList.contains('star-block') && !li.classList.contains('star-gate')).forEach(li => {   // 16/12 : pas de pointillés dans les étoiles
         const node = li.querySelector('.node');
         const box = (node || li).getBoundingClientRect();
         const outer = li.getBoundingClientRect();
         const cx = box.left + box.width / 2 - base.left;
         pts.push({ cx, top: box.top - base.top, bottom: outer.bottom - base.top, n: Number(li.dataset.level) || 0 });
     });
+    // 28/12 (1.7) : si aucun niveau n'a bougé, les traits restent ; seule la couleur de ceux qui viennent d'être faits change
+    const places = V17 ? `${base.width}|${base.height}|${pts.map(p => `${p.cx.toFixed(1)},${p.top.toFixed(1)},${p.bottom.toFixed(1)}`).join(';')}` : '';
+    if (V17 && was && was.dataset.places === String(textHash(places)) && was.childElementCount === pts.length - 1) {
+        let last = 0;
+        [...was.children].forEach((line, i) => {
+            if (pts[i].n) last = pts[i].n;
+            const cls = last && state.data.done[last] ? 'is-done' : '';
+            if (line.getAttribute('class') !== cls) line.setAttribute('class', cls);
+        });
+        mapSea(list);
+        return;
+    }
+    was?.remove();
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'map-trail');
+    if (V17) svg.dataset.places = String(textHash(places));
     svg.setAttribute('width', base.width);
     svg.setAttribute('height', base.height);
     let lastLevel = 0;
@@ -6676,11 +6762,16 @@ function drawMapTrail() {
         svg.append(line);
     }
     list.prepend(svg);
+    mapSea(list);
+}
+/** Empreinte courte d'un texte (28/12) : savoir si quelque chose a bougé sans garder le texte entier. */
+function textHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+function mapSea(list) {
     const sea = NUAGES && list.querySelector('.nuages-divider');   // 29/11 : le ciel s'arrête au milieu de la mer de nuages
     if (sea) {
         const scr = $('mapScreen');
         const h = Math.round(sea.getBoundingClientRect().top + sea.offsetHeight / 2 - scr.getBoundingClientRect().top);
-        scr.style.setProperty('--nuages-h', `${h}px`);
+        if (!V17 || scr.style.getPropertyValue('--nuages-h') !== `${h}px`) scr.style.setProperty('--nuages-h', `${h}px`);
         applySkyDecor(h);
     }
 }
@@ -8806,7 +8897,8 @@ function updateKeyboardMode() {
 function fitToKeyboard() {
     // Pendant la correction (ou hors leçon), on ne touche à rien : même taille que pendant la question
     if (state.phase !== 'answering' || $('studyScreen').hidden) return;
-    const root = document.documentElement.style;
+    // 28/12 (1.7) : posé sur l'écran de la leçon seulement. Sur la page entière, chaque question faisait recalculer les styles de TOUT le jeu (parcours compris)
+    const root = (V17 ? $('studyScreen') : document.documentElement).style;
     root.setProperty('--fit', '0px');
     const vv = window.visualViewport;
     if (!vv || !document.body.classList.contains('keyboard-open')) return;
@@ -12284,7 +12376,7 @@ function showChallengesTip() {
 
 /** Lance une petite visite : seulement les étapes dont l'élément est affiché. Renvoie false si aucune. */
 function startTip(flag, steps, lastLabel = 'Compris !') {
-    const visible = t => t && t.offsetParent !== null && t.getBoundingClientRect().height > 0;
+    const visible = t => isDisplayed(t) && t.getBoundingClientRect().height > 0;
     const list = steps.filter(step => visible(step.target()));
     if (!list.length) return false;
     tourSteps = list;
@@ -12296,7 +12388,9 @@ function startTip(flag, steps, lastLabel = 'Compris !') {
     return true;
 }
 const tipAllowed = screen => state.data.onboarded && $('tour').hidden && $('chestModal').hidden && !$(screen).hidden;
-const firstVisible = (...selectors) => selectors.map(sel => document.querySelector(sel)).find(t => t && t.offsetParent !== null);
+/** Élément vraiment affiché ? (28/12 : le parcours « en pause » garde sa mise en page, donc offsetParent ne suffit plus) */
+const isDisplayed = t => !!t && t.offsetParent !== null && !t.closest('[hidden]');
+const firstVisible = (...selectors) => selectors.map(sel => document.querySelector(sel)).find(isDisplayed);
 
 /** 1re visite du Profil : badges, cartes, et le compte (seulement si on n'en a pas encore). */
 function showProfileTip() {

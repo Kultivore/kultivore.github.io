@@ -449,6 +449,7 @@ function starEnsureZone() {
     if (!STARS_ON || !list || !list.querySelector(':scope > .stop')) return;
     const scr = $('mapScreen');
     const visible = !scr.hidden && !scr.classList.contains('is-esc');
+    if (V17 && starZoneOk(list, visible)) return;   // 28/12 (1.7) : rien n'a changé (appelée 3 fois par retour au parcours)
     let anchor = null, before = 0;
     if (visible) {   // repère : l'élément du parcours au milieu de l'écran
         const hit = document.elementsFromPoint(innerWidth / 2, innerHeight / 2).find(e => e.closest('#mapPath > li'));
@@ -467,6 +468,7 @@ function starEnsureZone() {
             li = starUi.blocks[c.id] = el('li', 'star-block');
             li.dataset.c = c.id;
             li.innerHTML = '<div class="star-block-head"><b></b><small></small><em class="star-far" hidden></em></div><div class="star-chart"></div><div class="star-foot"></div>';
+            mapCalm([li]);   // 28/12 (1.7) : étoiles qui scintillent seulement près de l'écran
         }
         return li;
     });
@@ -489,11 +491,23 @@ function starEnsureZone() {
         if (Math.abs(d) > 0.5) window.scrollBy(0, d);
     }
 }
+const starGateText = () => (starGate() ? `${starTotalDone()} / ${starList().length * 10} étoiles allumées` : `🔒 Termine le niveau ${MAX_LEVEL} pour y monter`);
 function starFillGate(gate) {
-    const list = starList();
-    gate.querySelector('small').textContent = starGate() ? `${starTotalDone()} / ${list.length * 10} étoiles allumées`
-        : `🔒 Termine le niveau ${MAX_LEVEL} pour y monter`;
+    gate.querySelector('small').textContent = starGateText();
     gate.classList.toggle('is-locked', !starGate());
+}
+/** La porte et toutes les constellations sont-elles déjà en place, à jour, tout en haut du parcours ? */
+function starZoneOk(list, visible) {
+    const gate = starUi.gate;
+    if (!gate || gate.parentNode !== list || gate.querySelector('small').textContent !== starGateText() || gate.classList.contains('is-locked') === starGate()) return false;
+    const views = starViews();
+    let x = gate;
+    for (const c of views) { x = x.nextElementSibling; if (!x || x !== starUi.blocks[c.id]) return false; }
+    if (x.nextElementSibling) return false;
+    const w = visible ? Math.round(list.clientWidth) : 0;
+    if (!w) return true;
+    const avail = starAvail();
+    return views.every(c => starUi.blocks[c.id].dataset.sig === starBlockSig(c, w, avail));
 }
 function starRenderBlock(li, c) {
     const head = li.querySelector('.star-block-head');

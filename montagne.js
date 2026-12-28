@@ -38,9 +38,13 @@ function mountDraw() {
     const sr = scr.getBoundingClientRect();
     const W = Math.round(scr.clientWidth), H = Math.round(scr.offsetHeight);
     mountWinter = document.body.classList.contains('deco-noel');
-    const sig = `${W}|${H}|${Math.round(list.getBoundingClientRect().top - sr.top)}|${state.data.unlocked}|${mountWinter}`;
-    if (sig === mountSig && layer.children.length) return;
+    // 28/12 (1.7) : la montagne ne dépend plus du niveau atteint, seulement de la place des niveaux. Avant : un niveau gagné = tout
+    // redessiné (12 000 traits) et tous les arbres qui changent de place, parce qu'un texte de niveau avait changé.
+    const spots = V17 ? textHash([...list.querySelectorAll(':scope > .stop[data-level] > .node')].map(nd => `${nd.parentNode.offsetTop},${nd.offsetTop},${nd.offsetWidth}`).join(';')) : state.data.unlocked;   // (places « au repos » : un niveau qui s'enfonce ou tremble ne compte pas)
+    const sig = `${W}|${H}|${Math.round(list.getBoundingClientRect().top - sr.top)}|${spots}|${mountWinter}`;
+    if (sig === mountSig && layer.children.length) { if (V17) mountTidy(sr); return; }
     mountSig = sig;
+    mountPlaced.length = 0;
     // 15/12 (V16) : le nouveau dessin est préparé À PART et remplace l'ancien d'un coup à la fin (l'ancien reste affiché pendant
     // ce temps). Avant : effacé d'abord, ce qui forçait une remise en page de tout le parcours avant les mesures.
     const live = layer;
@@ -148,7 +152,8 @@ function mountDraw() {
         holes.push([b.left - sr.left + b.width / 2, b.top - sr.top + b.height / 2 - 7, b.width / 2 + 10]);
     });
     // 05/12 : les dessins évitent aussi les noms de niveaux (texte qui déborde sur les côtés)
-    const labs = [...document.querySelectorAll('#mapScreen .stop-label')].map(l => { const b = l.getBoundingClientRect(); return [b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]; }).filter(r => r[2] > r[0]);
+    if (V17) mountLabels = new WeakMap();
+    const labs = [...document.querySelectorAll('#mapScreen .stop-label')].map(l => { const b = l.getBoundingClientRect(); if (V17) mountLabels.set(l, Math.round(b.width)); return [b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]; }).filter(r => r[2] > r[0]);
     labs.forEach(lb => {
         const [l, t, rr, bt] = lb;
         if (![l, t, rr, bt].every(Number.isFinite)) { lOdd.push(lb); return; }
@@ -258,7 +263,7 @@ function mountDraw() {
             if (yy > yRiverTop && Math.abs(x - riverX(yy)) < 14) continue;
             if (!free(x, yy, rad)) continue;
             const g = sv('g', { transform: `translate(${x} ${yy}) scale(1.25) translate(${-x} ${-yy})` });
-            K[2]((...e) => g.append(...e), x, yy, a); front.append(g); holes.push([x, yy, rad * 0.8]); K.n = (K.n || 0) + 1; p++;
+            K[2]((...e) => g.append(...e), x, yy, a); front.append(g); holes.push([x, yy, rad * 0.8]); mountPlaced.push([x, yy, rad, [g]]); K.n = (K.n || 0) + 1; p++;
         }
         // le village, tout en bas
         if (y0 + h >= H - 1 && Y[1]) {
@@ -280,11 +285,32 @@ function mountDraw() {
             const ws = SKY.map(k => k[1](f)), sum = ws.reduce((a, b) => a + b, 0); let q = r() * sum, i = 0; while (q > ws[i]) { q -= ws[i]; i++; }
             const K = SKY[i]; if (K[3] && (K.n || 0) >= K[3]) continue;   // 4e élément = nombre maximum (fusées)
             if (!free(x, y, K[0])) continue;
-            K[2](A, x, y, lf); holes.push([x, y, K[0]]); K.n = (K.n || 0) + 1; p++;
+            const els = []; K[2]((...e) => { els.push(...e); A(...e); }, x, y, lf); holes.push([x, y, K[0]]); mountPlaced.push([x, y, K[0], els]); K.n = (K.n || 0) + 1; p++;
         }
         layer.prepend(s);
     }
     if (V16) live.replaceChildren(...layer.childNodes);   // 15/12 : le nouveau dessin remplace l'ancien d'un coup
+}
+
+/* 28/12 (1.7) : la montagne reste d'un retour à l'autre. Un texte de niveau a changé de largeur (« 7 questions + 4 révisions ») ?
+   On enlève seulement les dessins qu'il touche ; tout est redessiné au prochain lancement du jeu. */
+const mountPlaced = [];        // [x, y, rayon, éléments] de chaque dessin posé
+let mountLabels = new WeakMap();   // texte de niveau -> sa largeur au moment du dessin
+function mountTidy(sr) {
+    const grown = [];
+    document.querySelectorAll('#mapScreen .stop-label').forEach(l => {
+        const b = l.getBoundingClientRect(), w = Math.round(b.width);
+        if (mountLabels.get(l) === w || !w) return;
+        mountLabels.set(l, w);
+        grown.push([b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]);
+    });
+    if (!grown.length) return;
+    for (let i = mountPlaced.length - 1; i >= 0; i--) {
+        const [x, y, rad, els] = mountPlaced[i];
+        if (!grown.some(([l, t, r, bt]) => !(x + rad + 6 < l || x - rad - 6 > r || y + rad + 6 < t || y - rad - 6 > bt))) continue;
+        els.forEach(e => e.remove());
+        mountPlaced.splice(i, 1);
+    }
 }
 
 function mountHouse(A, sv, V, x, y, s, wood, church) {

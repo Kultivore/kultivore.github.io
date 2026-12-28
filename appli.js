@@ -138,14 +138,16 @@
     const vv = window.visualViewport;
     const desc = vv && Object.getOwnPropertyDescriptor(Object.getPrototypeOf(vv), 'height');
     if (desc && desc.get) {
-        let kb = 0;   // partie de la page cachée par le clavier (en points CSS)
+        let kb = 0, lastKb = 0;   // partie de la page cachée par le clavier (en points CSS)
         Object.defineProperty(vv, 'height', { configurable: true, get: () => Math.max(0, desc.get.call(vv) - kb) });
         window.kultivoKb = h => {
             const v = Math.max(0, Math.round(Number(h) || 0));
             if (window.__kbLog) window.__kbLog.push([Math.round(performance.now()), v, window.innerHeight]);
             if (v === kb) return;
             kb = v;
-            document.documentElement.style.setProperty('--app-kb', `${kb}px`);
+            // 28/12 (1.7) : écrit seulement quand la hauteur change vraiment (clavier fermé : on garde l'ancienne, la classe app-kb la met hors service).
+            // Sinon, chaque ouverture / fermeture du clavier faisait recalculer les styles de tout le jeu.
+            if (kb > 0 && kb !== lastKb) { lastKb = kb; document.documentElement.style.setProperty('--app-kb', `${kb}px`); }
             document.documentElement.classList.toggle('app-kb', kb > 0);
             vv.dispatchEvent(new Event('resize'));
         };

@@ -6411,3 +6411,14 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
 .ask-name { display: block; margin-top: 2px; color: var(--muted); font-size: 1.05rem; font-weight: 700; line-height: 1.25; }
 /* 28/12 (1.7) : bulle de Kulti en fin de partie, très petits téléphones : pas de mot coupé en deux */
 @media (max-width: 340px) { html.v17 .end-say { font-size: 0.66rem; padding: 6px 7px; } }
+
+/* 28/12 (1.7) : « Continuer » plus rapide. Quand on quitte le parcours, il n'est plus effacé (display: none = toute sa mise en page à refaire au
+   retour, ~21 000 éléments) mais mis EN PAUSE : ni dessiné, ni animé, ni touchable, et sa mise en page est gardée. Classe posée par script.js
+   (`map-pause`) seulement si le navigateur sait le faire. Ne rien mettre ici qui se transmette aux enfants (visibility, pointer-events…) :
+   tous les styles seraient recalculés au retour. */
+html.map-pause #mapScreen[hidden] { display: block !important; content-visibility: hidden; position: absolute; z-index: -1; top: 0; left: 0; width: 100%; height: 0; min-height: 0; overflow: hidden; }
+
+/* 28/12 (1.7) : au repos tant qu'elles sont loin de l'écran (mapCalm, script.js) */
+html.map-calm #mapDecor .decor-badge:not(.is-near), html.map-calm #mapPath .star-block:not(.is-near) .star-x,
+html.map-calm #mapPath .map-friends:not(.is-near) .league-avatar, html.map-calm #mapPath .map-friends:not(.is-near) .league-avatar::before, html.map-calm #mapPath .map-friends:not(.is-near) .league-avatar::after,
+html.map-calm #mapPath .star-block:not(.is-near) .league-avatar, html.map-calm #mapPath .star-block:not(.is-near) .league-avatar::before, html.map-calm #mapPath .star-block:not(.is-near) .league-avatar::after { animation: none; }
