@@ -30,7 +30,7 @@ const V15 = true;   // 06/12 : 1.5 EN LIGNE POUR TOUS (site + appli 1.5, version
 const V16 = true;   // 21/12 : 1.6 EN LIGNE POUR TOUS (site + appli 1.6, versionCode 9)
 if (V16) document.documentElement.classList.add('v16');
 // 20/12 : MISE À JOUR 1.7 : d'abord dans le bac à sable ; pour tous (site + appli 1.7, versionCode 10) : true
-const V17 = BAC;
+const V17 = true;   // 29/12 : 1.7 EN LIGNE POUR TOUS (site + appli 1.7, versionCode 10)
 if (V17) document.documentElement.classList.add('v17');
 // 28/12 (1.7) : parcours « en pause » pendant une partie (voir style.css). Chrome, Edge, Samsung et l'appli Android, assez récents ; ailleurs (iPhone, Firefox : pas testé) comme avant
 if (V17 && window.CSS?.supports?.('content-visibility', 'hidden') && Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1]) >= 110) document.documentElement.classList.add('map-pause');
