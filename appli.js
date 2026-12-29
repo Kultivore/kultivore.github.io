@@ -363,4 +363,8 @@
         setTimeout(check, 6000);
         if (P.App) call(() => P.App.addListener('appStateChange', st => { if (st.isActive) setTimeout(check, 2000); }));
     }
+
+    /* ---------- 11) Robots de Google (29/12, 1.7) ----------
+       RobotPlugin.java lit le réglage que Google pose sur ses téléphones de test (voir isGoogleRobot, script.js). */
+    if (P.Robot) window.kultivoRobot = async () => (await P.Robot.check()).robot === true;
 })();

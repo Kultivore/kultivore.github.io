@@ -10490,6 +10490,7 @@ function sendReport() {
 let flushingReports = false;
 
 async function flushReports() {
+    if (state.data.reports.length && await isGoogleRobot()) state.data.reports = [];   // « Signaler » touché au hasard
     const pending = state.data.reports;
     if (flushingReports || !pending.length || !navigator.onLine) return;
     flushingReports = true;
@@ -11022,6 +11023,18 @@ const STATS_MODES = ['level', 'challenge', 'pairs', 'order', 'review', 'training
 const STATS_LEVEL_MODES = ['level', 'challenge', 'pairs', 'order'];
 let statsBusy = false;
 
+/* 29/12 (1.7) : LES ROBOTS DE GOOGLE NE COMPTENT PAS. À chaque version envoyée, le Play Store la fait essayer par des robots
+   (« rapport de pré-lancement ») qui jouent au hasard : ils faussaient les « X % ont trouvé », les niveaux et le compteur de retours.
+   Google pose sur leurs téléphones un réglage prévu pour ça, lu par l'appli Android (RobotPlugin.java → kultivoRobot, appli.js).
+   Le jeu reste le même pour eux, seules leurs statistiques ne partent pas. Au moindre doute (réglage absent ou illisible, pas de
+   réponse en 3 s, site) : joueur normal. */
+let robotCheck = null;
+function isGoogleRobot() {
+    if (!V17 || !IS_APP || typeof window.kultivoRobot !== 'function') return Promise.resolve(false);
+    if (!robotCheck) robotCheck = Promise.race([window.kultivoRobot().then(r => r === true, () => false), new Promise(ok => { setTimeout(() => ok(false), 3000); })]);
+    return robotCheck;
+}
+
 function readStatsQueue() {
     try { return JSON.parse(localStorage.getItem(STATS_KEY) || '[]'); } catch (err) { return []; }
 }
@@ -11057,6 +11070,7 @@ async function flushStats() {
     if (statsBusy || !c || !navigator.onLine) return;
     statsBusy = true;
     try {
+        if (await isGoogleRobot()) writeStatsQueue([]);
         let list = readStatsQueue();
         while (list.length) {
             const x = list[0];
@@ -11469,7 +11483,7 @@ async function noteReturn() {
     if (!RET_ON || !c || !navigator.onLine) return;
     const d = state.data, today = todayKey();
     if (!d.firstDay) { d.firstDay = firstActivityDay(d) || today; saveData(); }
-    if (d.retDay === today) return;
+    if (d.retDay === today || await isGoogleRobot()) return;
     try {
         const { error } = await c.rpc('record_return', { p_cohort: d.firstDay, p_day: today, p_src: IS_APP ? 'app' : 'site' });
         if (error) return;   // fonction pas encore créée (SQL à lancer) ou réseau : on réessaiera
