@@ -173,10 +173,12 @@ function starQuestionLevels(c) {
     });
     return out;
 }
-/** Révisions : 2 questions ratées au plus des niveaux d'avant de la même constellation (comme le parcours). */
+/** Révisions : 2 questions ratées au plus, des niveaux d'avant de la même constellation ; 29/12 (1.7, demande de l'utilisateur) : et des
+    constellations d'avant (sinon une question ratée dans la Grande Ourse ne revenait plus jamais). Les plus ratées d'abord. */
 function starReviews(c, n, lv) {
     const before = new Set(Object.entries(lv).filter(([k]) => Number(k) < n).flatMap(([, qs]) => qs.map(q => q.id)));
-    return shuffle((window.STAR_BANKS[c.id] || []).filter(q => before.has(q.id) && missCount(q.id) > 0 && !isLater(q.id)))
+    const older = V17 ? STAR_CONSTS.filter(x => !x.soon && x.first < c.first).flatMap(x => window.STAR_BANKS[x.id] || []) : [];
+    return shuffle([...older, ...(window.STAR_BANKS[c.id] || []).filter(q => before.has(q.id))].filter(q => missCount(q.id) > 0 && !isLater(q.id)))
         .sort((a, b) => missCount(b.id) - missCount(a.id)).slice(0, 2);
 }
 /** Paires : 3 grilles, familles de thèmes différents, prises dans TOUTES les familles (essai : pas encore de familles à elles). */
