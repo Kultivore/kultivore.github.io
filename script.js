@@ -1288,6 +1288,9 @@ function defaultData() {
         orderStats: {},                  // niveaux Ordre : « famille:carte » -> { miss, streak, last }
         orderRecent: [],                 // familles des dernières frises (2026-10-30 : éviter de toujours revoir les mêmes)
         pairRecent: [],                  // familles des dernières grilles de paires (27/12 : même règle que les frises)
+        journalDot: null,                // 29/12 (1.7) : NOTES_DAY si « Quoi de neuf ? » a été fermée trop vite → pastille sur le journal
+        journalIds: [],                  // annonces (annonces.json) déjà vues dans le journal
+        journalTip: 0,                   // prochaine astuce de Kulti à montrer
         cards: {},                       // collection : id de carte (cards.js) -> nombre d'exemplaires
         chests: {},                      // coffres du parcours ouverts : n° du niveau -> date
         podium: {},                      // classement : lundi de la semaine -> place obtenue (0 = rien)
@@ -1363,6 +1366,8 @@ function normalizeData(data) {
     if (!Array.isArray(data.reports)) data.reports = [];
     if (!Array.isArray(data.orderRecent)) data.orderRecent = [];   // familles des dernières frises (2026-10-30)
     if (!Array.isArray(data.pairRecent)) data.pairRecent = [];     // familles des dernières grilles de paires (27/12)
+    if (!Array.isArray(data.journalIds)) data.journalIds = [];     // journal de Kulti (29/12)
+    if (!(data.journalTip >= 0)) data.journalTip = 0;
     if (!Array.isArray(data.avatarExtra)) data.avatarExtra = [];
     data.av = { owned: {}, opened: {}, known: {}, grant: {}, migrated: false, ...(data.av || {}) };
     for (const k of ['owned', 'opened', 'known', 'grant']) data.av[k] = data.av[k] || {};
@@ -15836,6 +15841,15 @@ async function bacLeagueMenu() {
 }
 
 /** 28/12 (1.7) : bac à sable, onglet Parcours → niveaux diamant (en voir quelques-uns, ou faire comme si on était demain). */
+/** Bac, sur le parcours (29/12) : revoir la fenêtre « Quoi de neuf ? » et la pastille du journal. */
+async function bacJournalMenu() {
+    const go = await askConfirm({ title: '🧪 Bac à sable', text: '📰 Revoir la fenêtre « Quoi de neuf ? » ? Si tu la fermes en moins de 2 secondes, une pastille rouge reste sur le journal.', yes: 'La revoir', no: 'Plus d’options' });
+    if (!go) return false;
+    state.data.patchSeen = null;
+    maybeShowPatchNotes();
+    return true;
+}
+
 async function bacDiaMenu() {
     const d = state.data, open = diaOpen();
     const r = await askConfirm({ title: '🧪 Bac à sable', text: open
@@ -15882,6 +15896,7 @@ function initBac() {
     pill.setAttribute('aria-label', 'Bac à sable');
     pill.addEventListener('click', async () => {
         if (V17 && !$('leagueScreen').hidden && await bacLeagueMenu()) return;   // 28/12 : sur l'onglet Amis, d'abord la ligue
+        if (V17 && !$('mapScreen').hidden && await bacJournalMenu()) return;   // 29/12 : le journal de Kulti
         if (V17 && !$('mapScreen').hidden && await bacDiaMenu()) return;   // 28/12 : sur le parcours, d'abord les diamants
         if (V16 && typeof starBacMenu === 'function' && await starBacMenu()) return;   // 15/12 : les étoiles (essai)
         let realLv = 0;
@@ -15980,7 +15995,7 @@ function initBac() {
 const V13 = true;   // 1.3 en ligne pour tous (29/11)
 /* 05/12 : MISE À JOUR 1.4 (dans le bac tant que V14 = BAC). LE JOUR DE LA SORTIE : V14 = true, MOUNT_ON = true (montagne.js)
    et NOTES_DAY = le jour de la sortie (les joueurs qui ont joué AVANT ce jour voient la fenêtre une fois). */
-const NOTES_DAY = V16 ? '2026-12-21' : V14 ? '2026-12-06' : V13 ? '2026-11-30' : '2026-11-24';   // 24/11 : mise à jour 1.1 (avant : 12/11, l'encyclopédie des savoirs)
+const NOTES_DAY = V17 ? '2026-12-29' : V16 ? '2026-12-21' : V14 ? '2026-12-06' : V13 ? '2026-11-30' : '2026-11-24';   // 24/11 : mise à jour 1.1 (avant : 12/11, l'encyclopédie des savoirs)
 /* 29/11 : version COURTE (choix de l'utilisateur, après un essai plus long avec « Et aussi ») : les 3 grandes nouveautés, une ligne
    courte chacune. Sur le SITE, une 2e page explique les Escales (textes validés le 17/11, ESC_PATCH_NOTES d'escales.js).
    showPatchPage sait encore afficher un titre de partie (['§', titre]) et des lignes plus petites (4e élément 'small'). */
@@ -16016,6 +16031,7 @@ function maybeShowPatchNotes() {
         setTimeout(maybeShowPatchNotes, 3000);   // une autre fenêtre est ouverte : on réessaie plus tard
         return;
     }
+    if (V17) { patchPages = [0]; patchPageAt = 0; jrOpenWindow(); return; }   // 29/12 : toutes les lignes + « Voir le journal » (journal.js)
     // 29/11 : sur le site, 2e page « Les Escales » (les joueurs de l'appli les ont déjà)
     const escPage = V13 && !V14 && !IS_APP && typeof ESCALES_ON !== 'undefined' && ESCALES_ON && typeof ESC_PATCH_NOTES !== 'undefined';   // 1.4 : les Escales ont déjà été annoncées
     patchPages = escPage ? [['✨ Quoi de neuf ?', PATCH_NOTES], ['🧳 Les Escales', ESC_PATCH_NOTES.map((n, i) => (i ? n : [n[0], 'Où les trouver ?', n[2]]))]] : [['✨ Quoi de neuf ?', PATCH_NOTES]];
@@ -16051,6 +16067,7 @@ function closePatchNotes() {
     $('patchModal').hidden = true;
     if (demoLundi) return;   // démo : la fenêtre reviendra pour de vrai lundi
     state.data.patchSeen = NOTES_DAY;
+    if (V17) jrWindowClosed();   // fermée trop vite pour être lue : une pastille reste sur le journal
     saveData();
 }
 
@@ -16065,6 +16082,7 @@ function closeTopOverlay() {
     if ($('recapShare') && !$('recapShare').hidden) { $('recapShare').hidden = true; return true; }
     if ($('recapStory') && !$('recapStory').hidden) { closeRecap(); return true; }
     if (open('askModal')) { $('askNo').click(); return true; }
+    if ($('journalModal') && open('journalModal')) { jrBack(); return true; }   // 29/12 : la fiche d'une règle, puis le journal
     if (open('photoZoom')) {
         $('photoZoom').hidden = true;
         if (state.phase === 'answering') { $('userInput').readOnly = false; $('userInput').focus(); }
