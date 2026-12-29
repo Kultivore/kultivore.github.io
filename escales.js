@@ -540,7 +540,7 @@ function escRenderTrip(page, e) {
     const back = el('button', 'esc-back');
     back.type = 'button';
     back.setAttribute('aria-label', 'Retour aux escales');
-    back.innerHTML = '<span aria-hidden="true">←</span>';
+    back.innerHTML = V17 && typeof jrDraw === 'function' ? jrDraw('back') : '<span aria-hidden="true">←</span>';   // 1.7 : flèche dessinée, pile au milieu (journal.js)
     back.addEventListener('click', () => { escUi.view = null; escApplyTab(); window.scrollTo(0, 0); });
     const mid = el('div', 'esc-head-mid');
     const title = el('b');

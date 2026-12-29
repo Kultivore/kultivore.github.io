@@ -19,7 +19,7 @@ const JR_UPDATES = [
         ['💎', 'Les niveaux diamant', 'Quand tu as fini le niveau 300, refais tes niveaux sans faute et sans aide : ils passent en diamant. Et 7 nouveaux badges à gagner.', 'Nouveau', 'diamants',
             'Niveau 300 fini ? Refais tes niveaux sans faute : ils passent en diamant.'],
         ['📰', 'Le journal de Kulti', 'Les nouveautés, les règles du jeu et mes astuces sont ici. Reviens quand tu veux !', 'Nouveau', '',
-            'Nouveautés, règles et astuces : touche ce dessin, en haut du parcours.'],
+            'Règles et astuces : touche ce dessin, en haut du parcours.'],
         ['⚡', 'Parcours plus rapide', 'Après une partie, tu retrouves le parcours presque tout de suite.', 'Mieux', '',
             'Tu le retrouves presque tout de suite après une partie.'],
         ['🔗', 'Niveaux de paires', 'Quand tu perds, le jeu te montre les bonnes paires. Et tu retombes moins souvent sur les mêmes.', 'Mieux', '',
@@ -102,9 +102,9 @@ const JR_RULES = [
             'Celui qui a le plus de **bonnes réponses** gagne. En cas d’égalité, c’est le plus rapide.',
             `Le perdant reçoit quand même ${DUEL_COINS_LOSE} 🪙.`] },
     { id: 'diamants', ic: '💎', name: 'Diamants', title: 'Les niveaux diamant',
-        tiles: [[`Niveau ${SUMMIT}`, 'à finir d’abord'], ['0 faute', 'un seul cœur'], ['0 aide', 'ni indice, ni coup de pouce']],
+        tiles: [[String(SUMMIT), 'niveaux à finir d’abord'], ['0 faute', 'un seul cœur'], ['0 aide', 'ni indice, ni coup de pouce']],
         text: [`Quand tu as fini le niveau ${SUMMIT}, touche un **niveau doré** et choisis « Diamant ». Ça coûte 1 goutte.`,
-            'Réponds à toutes ses questions **sans faute et sans aide** : il passe en diamant 💎.',
+            'Réponds à toutes ses questions **sans faute et sans aide** : il passe en diamant\u00a0💎.',
             'Tu as déjà joué ce niveau aujourd’hui ? Il faut attendre **demain** pour tenter le diamant.',
             'Un **nouveau niveau** réussi sans faute et sans aide passe en diamant tout de suite.'] },
     { id: 'escales', ic: '🧳', name: 'Escales', title: 'Les escales',
@@ -135,6 +135,10 @@ const JR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.2h
 // le journal ouvert que lit Kulti (en haut de la page)
 const JR_PAPER = '<path d="M7 62 58 70V112L7 103Z" fill="#fffdf6"/><path d="M113 62 62 70V112L113 103Z" fill="#f1ecdd"/><path d="M58 70 60 71 62 70V112L60 113 58 112Z" fill="#cfc7b2"/><path d="M13 68.5 52 74.7V81.7L13 75.5Z" fill="#1b2745"/><path d="M13 81 30 83.7V99.7L13 97Z" fill="#ff86a8"/><path d="M34 84.8 52 87.6M34 90 52 92.8M34 95.2 52 98M34 100.4 46 102.3" stroke="#a9a08a" stroke-width="2" stroke-linecap="round"/><path d="M68 78.5 107 72.3M68 84.5 107 78.3M68 90.5 88 87.3M68 96.5 88 93.3M68 102.5 88 99.3" stroke="#b5ac96" stroke-width="2" stroke-linecap="round"/><path d="M92 87 107 84.6V98.6L92 101Z" fill="#3d8bff"/>';
 
+// flèches et croix dessinées, pile au milieu de leur case (le « ← » écrit dépend de la police du téléphone : il était décalé)
+const JR_DRAW = { back: 'M20 12H4M11 5l-7 7 7 7', close: 'M6 6l12 12M18 6 6 18', prev: 'M15.75 4.5 8.25 12l7.5 7.5', next: 'M8.25 4.5 15.75 12l-7.5 7.5', down: 'M12 4v16M5 13l7 7 7-7' };
+const jrDraw = k => `<svg class="jr-draw" viewBox="0 0 24 24" aria-hidden="true"><path d="${JR_DRAW[k]}"/></svg>`;
+
 let jrTab = 'news';       // onglet ouvert
 let jrRule = null;        // fiche ouverte (id de JR_RULES)
 let jrShownAt = 0;        // heure d'ouverture de la fenêtre « Quoi de neuf ? »
@@ -156,6 +160,13 @@ function jrButton(cls, label, fn) {
     b.addEventListener('click', fn);
     return b;
 }
+/** Bouton dont le contenu est un dessin de JR_DRAW. */
+function jrDrawButton(cls, draw, label, fn) {
+    const b = jrButton(cls, '', fn);
+    b.innerHTML = jrDraw(draw);
+    b.setAttribute('aria-label', label);
+    return b;
+}
 const JR_TAG = { Nouveau: '', Mieux: ' is-better', Règle: ' is-rule' };
 /** Une nouveauté : icône, titre + étiquette, texte ; avec une règle liée, toute la ligne ouvre sa fiche. */
 function jrRow([icon, title, text, tag, rule, short], small = false) {
@@ -168,7 +179,7 @@ function jrRow([icon, title, text, tag, rule, short], small = false) {
     if (tag) { const t = el('span', `jr-tag${JR_TAG[tag] || ''}`); t.textContent = tag; head.append(' ', t); }
     body.append(head, jrText('span', small && short ? short : text, 'jr-row-text'));
     row.append(ic, body);
-    if (rule && !small) { const go = el('span', 'jr-go'); go.textContent = '›'; row.append(go); }
+    if (rule && !small) { const go = el('span', 'jr-go'); go.innerHTML = jrDraw('next'); row.append(go); }
     return row;
 }
 const jrTitle = t => jrText('h3', t, 'jr-h');
@@ -241,8 +252,7 @@ function openJournal(tab = 'news') {
         page.setAttribute('aria-modal', 'true');
         page.setAttribute('aria-label', 'Le journal de Kulti');
         const top = el('div', 'jr-top');
-        const back = jrButton('jr-back', '←', () => closeJournal());
-        back.setAttribute('aria-label', 'Retour au jeu');
+        const back = jrDrawButton('jr-back', 'back', 'Retour au jeu', () => closeJournal());
         const h = el('h2');
         h.append('Le journal', el('br'), 'de Kulti');
         const art = el('div', 'jr-art');
@@ -365,21 +375,18 @@ function jrOpenRule(id) {
     const head = el('div', 'jr-sheet-head'), ic = el('span', 'jr-ic'), h = el('h3');
     ic.textContent = r.ic;
     h.textContent = r.title;
-    const x = jrButton('jr-x', '✕', () => jrCloseRule());
-    x.setAttribute('aria-label', 'Fermer');
-    head.append(ic, h, x);
+    head.append(ic, h, jrDrawButton('jr-x', 'close', 'Fermer', () => jrCloseRule()));
     const tiles = el('div', 'jr-tiles');
     r.tiles.forEach(([big, small]) => { const t = el('div'); t.append(jrText('strong', big), jrText('span', small)); tiles.append(t); });
     const text = el('div', 'jr-sheet-text');
     r.text.forEach(t => text.append(jrText('p', t)));
     const go = k => jrOpenRule(JR_RULES[(n + k + JR_RULES.length) % JR_RULES.length].id);
     const nav = el('div', 'jr-nav'), at = el('small');
-    const prev = jrButton('jr-arrow', '‹', () => go(-1)), next = jrButton('jr-arrow', '›', () => go(1));
-    prev.setAttribute('aria-label', 'Règle précédente');
-    next.setAttribute('aria-label', 'Règle suivante');
     at.textContent = `${n + 1} / ${JR_RULES.length}`;
-    nav.append(prev, at, next);
-    sheet.append(head, tiles, text, nav);
+    nav.append(jrDrawButton('jr-arrow', 'prev', 'Règle précédente', () => go(-1)), at, jrDrawButton('jr-arrow', 'next', 'Règle suivante', () => go(1)));
+    const mid = el('div', 'jr-sheet-mid');
+    mid.append(tiles, text);
+    sheet.append(head, mid, nav);
     veil.append(sheet);
     veil.addEventListener('click', e => { if (e.target === veil) jrCloseRule(); });
     // glisser à gauche ou à droite : règle suivante ou précédente
@@ -392,6 +399,7 @@ function jrOpenRule(id) {
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.6) go(dx < 0 ? 1 : -1);
     }, { passive: true });
     $('journalModal').querySelector('.jr-page').append(veil);
+    jrDownHint(mid);
 }
 function jrCloseRule() { jrRule = null; $('jrSheet')?.remove(); }
 
@@ -404,14 +412,43 @@ function jrOpenWindow() {
     $('patchOk').textContent = 'C’est parti !';
     $('patchModal').classList.add('is-journal-news');
     if (!$('patchMore')) {
-        const b = jrButton('btn btn-ghost btn-full', '', () => { jrShownAt = -1; closePatchNotes(); openJournal(); });
+        const b = jrButton('btn btn-ghost', '', () => { jrShownAt = -1; closePatchNotes(); openJournal(); }), two = el('div', 'jr-two');
         b.id = 'patchMore';
-        b.innerHTML = `${JR_ICON}<span>Voir le journal</span>`;
-        $('patchOk').after(b);
+        b.innerHTML = `${JR_ICON}<span>Le journal</span>`;
+        $('patchOk').before(two);
+        two.append(b, $('patchOk'));
     }
     $('patchModal').hidden = false;
-    list.classList.toggle('is-long', list.scrollHeight > list.clientHeight + 4);
+    jrDownHint(list, 'nouveauté');
     jrShownAt = performance.now();
+}
+/** Contenu plus haut que sa place : une pastille « ↓ Encore 2 nouveautés » (ou « ↓ La suite ») reste affichée tant qu'on n'est
+    pas en bas ; la toucher fait descendre. Mesures en offsetTop : la fenêtre grandit en s'ouvrant, ses positions à l'écran bougent. */
+function jrDownHint(box, what) {
+    if (!box.jrDown) {
+        const go = () => box.scrollBy({ top: box.clientHeight - 70, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        const wrap = el('div', 'jr-down'), b = jrButton('', '', go);
+        b.innerHTML = `<i>${jrDraw('down')}</i><span></span>`;
+        wrap.append(b);
+        box.after(wrap);
+        box.jrDown = () => {
+            const cut = box.scrollHeight - box.clientHeight - box.scrollTop > 8;
+            box.classList.toggle('is-cut', cut);
+            wrap.hidden = !cut;
+            if (!cut) return;
+            const seen = box.scrollTop + box.clientHeight - 38, first = box.firstElementChild.offsetTop;   // 38 : sous la pastille, on ne lit pas
+            const n = Math.max(1, [...box.children].filter(r => r.offsetTop + r.offsetHeight - first > seen).length);
+            b.lastChild.textContent = what ? `Encore ${n} ${what}${n > 1 ? 's' : ''}` : 'La suite';
+        };
+        box.addEventListener('scroll', box.jrDown, { passive: true });
+        // la pastille laisse passer le doigt (on peut faire défiler en partant d'elle) : c'est la liste qui reçoit l'appui
+        box.addEventListener('click', e => {
+            const r = b.getBoundingClientRect();
+            if (!wrap.hidden && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) go();
+        });
+        if (window.ResizeObserver) new ResizeObserver(box.jrDown).observe(box);
+    }
+    box.jrDown();
 }
 /** Fenêtre fermée : trop vite pour avoir été lue → la pastille rouge reste sur le journal. */
 function jrWindowClosed() {
@@ -453,4 +490,5 @@ if (JOURNAL_ON) {
     escSwitchEl = function () { const sw = base(); jrAddButton(sw); return sw; };
     if ($('escSwitch')) jrAddButton($('escSwitch'));
     setTimeout(jrLoadNews, 4000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) jrLoadNews(); });   // au plus une lecture toutes les 6 h
 }
