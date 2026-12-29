@@ -4,12 +4,15 @@
    Chargé après etoiles.js. Un petit bouton (journal dessiné) à droite de « Parcours | Escales » ouvre une page plein écran à 2 onglets :
    - « Nouveautés » : annonces du moment (annonces.json, lues sur le site), ce qui arrive bientôt (dates calculées), mises à jour ;
    - « Règles et astuces » : une case par sujet (fiche : 3 infos clés + quelques phrases), et une astuce de Kulti à la fois.
-   La fenêtre « Quoi de neuf ? » reste au lancement d'une mise à jour et montre TOUTES ses lignes. Fermée en moins de 2 secondes
+   La fenêtre « Quoi de neuf ? » reste au lancement d'une mise à jour : les nouveautés et les règles qui changent. Les lignes « Mieux »
+   sont seulement dans le journal, et une petite phrase le dit. Fermée en moins de 2 secondes
    (personne n'a pu la lire), une pastille rouge reste sur le bouton du journal ; sinon, pas de pastille (choix de l'utilisateur).
 
    À CHAQUE MISE À JOUR : ajouter une entrée EN HAUT de JR_UPDATES, changer NOTES_DAY (script.js), relire JR_RULES si une règle change.
    Pour annoncer quelque chose SANS mise à jour : annonces.json à la racine du site (lu par le site et par l'appli, 6 h de mémoire) :
-     { "annonces": [{ "id": "2027-01-15-concours", "icone": "🎉", "titre": "…", "texte": "…", "du": "2027-01-15", "au": "2027-01-22" }] } */
+     { "annonces": [{ "id": "2027-01-15-concours", "icone": "🎉", "titre": "…", "texte": "…", "du": "2027-01-15", "au": "2027-01-22" }],
+       "bientot": [{ "id": "nouveau-mode", "icone": "🎮", "titre": "…", "texte": "…" }] }
+   « bientot » = ce qu'on prépare, sans date ni pastille, à la fin de « Bientôt » (l'enlever quand c'est sorti). */
 const JOURNAL_ON = V17;
 const JR_FAST_MS = 2000;   // « Quoi de neuf ? » fermée plus vite que ça = pas lue
 
@@ -52,6 +55,11 @@ const JR_UPDATES = [
 /* Les règles : { id, icône, nom de la case, titre de la fiche, 3 infos [grand, petit], phrases }. « **mot** » = en gras.
    Les nombres viennent des constantes du jeu quand c'est possible : si un réglage change, la fiche suit. */
 const JR_RULES = [
+    { id: 'parcours', ic: '🏔️', name: 'Le parcours', wide: `De plus en plus dur jusqu’au ${SUMMIT}`, title: 'Le parcours',
+        tiles: [[`1 à ${SUMMIT}`, 'de plus en plus dur'], [`${SUMMIT + 1} à ${jrLastLevel()}`, 'difficulté stable'], ['1 défi', `tous les ${CHALLENGE_EVERY} niveaux`]],
+        text: [`Plus tu montes, plus les questions sont **difficiles**, jusqu’au sommet : le niveau ${SUMMIT}.`,
+            'Après le sommet, c’est **plus facile**, et la difficulté ne monte plus : ni au-dessus des nuages, ni dans les étoiles.',
+            'En chemin, il y a aussi des **paires** 🔗 à relier, des **frises** ⏳ à remettre dans l’ordre, et des **défis** 🏆 qui reprennent les derniers niveaux.'] },
     { id: 'gouttes', ic: '💧', name: 'Gouttes', title: 'Les gouttes',
         tiles: [[String(DROPS_MAX), 'au maximum'], ['+1', 'toutes les heures'], ['−1', 'par nouveau niveau']],
         text: ['Un **nouveau niveau** coûte 1 goutte, que tu gagnes ou que tu perdes.',
@@ -113,6 +121,7 @@ const JR_RULES = [
             'Un **billet** ✈️ ouvre l’escale de ton choix, pour toujours.',
             'En chemin, 3 **coffres** donnent un emoji, un fond et un cadre pour ton avatar. À la fin, tu gagnes une carte et un tampon dans ton carnet de voyage.'] }
 ];
+function jrLastLevel() { return typeof STARS_ON !== 'undefined' && STARS_ON ? STAR_CONSTS.filter(c => !c.soon).slice(-1)[0].first + 9 : MAX_LEVEL; }
 function jrPrice(id) { return SHOP.find(s => s.id === id)?.price ?? '?'; }
 
 // Les astuces : [humeur de Kulti, texte]
@@ -143,6 +152,7 @@ let jrTab = 'news';       // onglet ouvert
 let jrRule = null;        // fiche ouverte (id de JR_RULES)
 let jrShownAt = 0;        // heure d'ouverture de la fenêtre « Quoi de neuf ? »
 let jrNews = [];          // annonces lues sur le site (annonces.json)
+let jrPlans = [];         // ce qu'on prépare (« bientot » du même fichier)
 
 /** Petit texte avec du **gras** (jamais de HTML : tout passe par textContent), espaces insécables avant ! ? : ; ». */
 function jrText(tag, text, cls = '') {
@@ -211,32 +221,31 @@ function jrAddButton(sw) {
 /* ---------- Bientôt : les dates du jeu (rien à écrire à la main) ---------- */
 function jrSoon() {
     const today = todayKey(), max = shiftDays(today, 15), by = {};
-    const add = (day, title, sub) => { if (day > today && day <= max) (by[day] = by[day] || []).push([title, sub]); };
+    const add = (day, ...what) => { if (day > today && day <= max) (by[day] = by[day] || []).push(what); };   // icône, titre, précision
     if (typeof STARS_ON !== 'undefined' && STARS_ON) {
         const next = {};
         STAR_CONSTS.filter(c => !c.soon).forEach(c => (next[c.from] = next[c.from] || []).push(c.name));
         const days = Object.keys(next).sort();
         days.forEach(day => {
             const l = next[day], n = l.length;
-            const what = day === days[days.length - 1] ? (n > 1 ? `les ${n} dernières constellations` : 'la dernière constellation') : (n > 1 ? `${n} nouvelles constellations` : 'une nouvelle constellation');
-            add(day, l.join(' et '), `✨ ${what}, après le niveau ${STAR_CONSTS[0].first - 1}`);
+            const what = day === days[days.length - 1] ? (n > 1 ? `${n} dernières constellations` : 'Dernière constellation') : (n > 1 ? `${n} nouvelles constellations` : 'Une nouvelle constellation');
+            add(day, '✨', what, `${l.join(' et ')}, après le niveau ${STAR_CONSTS[0].first - 1}`);
         });
     }
     // boutique : seulement les collections jamais vues (sans dire laquelle : la surprise reste)
     for (let k = 1; k <= 2; k++) {
         const p = vitrinePlan(vitrineWeek() + k);
-        if (p && p.coll && !p.back) add(shiftDays(weekStart(), 7 * k), 'Nouvelle collection d’avatar', '🛍️ une semaine dans la boutique');
+        if (p && p.coll && !p.back) add(shiftDays(weekStart(), 7 * k), '🛍️', 'Nouvelle collection d’avatar', 'Une semaine dans la boutique');
     }
-    EVENTS.filter(e => !e.bacOnly).forEach(e => add(e.start, e.title, `${e.icon} jusqu’au ${shortDate(e.end)}`));
+    EVENTS.filter(e => !e.bacOnly).forEach(e => add(e.start, e.icon, e.title, `Jusqu’au ${shortDate(e.end)}`));
     return Object.keys(by).sort().slice(0, 2).map(day => [day, by[day]]);
 }
 function jrDay(key) {
     const [y, m, d] = key.split('-').map(Number), t = new Date(y, m - 1, d);
-    const box = el('span', 'jr-cal'), a = el('i'), b = el('b'), c = el('small');
-    a.textContent = t.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
+    const box = el('span', 'jr-cal'), a = el('i'), b = el('b');
+    a.textContent = t.toLocaleDateString('fr-FR', { month: 'short' });
     b.textContent = String(d);
-    c.textContent = t.toLocaleDateString('fr-FR', { month: 'short' });
-    box.append(a, b, c);
+    box.append(a, b);
     return box;
 }
 
@@ -283,8 +292,8 @@ function openJournal(tab = 'news') {
         saveData();
         jrRefreshDot();
     }
-    jrRender();
     ov.hidden = false;
+    jrRender();
 }
 function closeJournal() {
     jrCloseRule();
@@ -298,6 +307,7 @@ function jrRender() {
     const body = $('jrBody');
     body.replaceChildren(...(jrTab === 'news' ? jrNewsNodes() : jrRulesNodes()));
     body.scrollTop = 0;
+    jrDownHint(body, `Mise à jour ${JR_UPDATES[0].v}`, () => $('jrNow'));   // elle est plus bas que l'écran ? une pastille y mène
 }
 function jrNewsNodes() {
     const out = [];
@@ -307,12 +317,28 @@ function jrNewsNodes() {
         out.push(jrTitle('En ce moment'), card);
     }
     const soon = jrSoon();
-    if (soon.length) {
+    if (soon.length || jrPlans.length) {
         const card = el('div', 'jr-card');
         soon.forEach(([day, list]) => {
             const row = el('div', 'jr-day'), txt = el('div');
-            list.forEach(([t, s]) => { const p = el('p'); p.append(jrText('strong', t), jrText('small', s)); txt.append(p); });
+            // deux lignes par date : la mise à jour, juste dessous, doit se voir sans défiler (demande de l'utilisateur)
+            list.forEach(([ic, t, s]) => {
+                const p = el('p', 'has-ic'), i = el('i'), what = el('span');
+                i.textContent = ic;
+                what.append(jrText('strong', t));
+                if (list.length < 2) what.append(jrText('small', s));
+                p.append(i, what);
+                txt.append(p);
+            });
             row.append(jrDay(day), txt);
+            card.append(row);
+        });
+        jrPlans.forEach(p => {   // ce qu'on prépare : pas de date promise
+            const row = el('div', 'jr-day'), cal = el('span', 'jr-cal is-plan'), txt = el('div'), t = el('p');
+            cal.textContent = p.icone;
+            t.append(jrText('strong', p.titre), jrText('small', p.texte));
+            txt.append(t);
+            row.append(cal, txt);
             card.append(row);
         });
         out.push(jrTitle('Bientôt'), card);
@@ -321,6 +347,7 @@ function jrNewsNodes() {
     const card = el('div', 'jr-card');
     now.items.forEach(i => card.append(jrRow(i)));
     const h = jrTitle(`Mise à jour ${now.v}`);
+    h.id = 'jrNow';
     const when = el('small');
     when.textContent = shortDate(now.day);
     h.append(when);
@@ -339,11 +366,12 @@ function jrNewsNodes() {
 function jrRulesNodes() {
     const grid = el('div', 'jr-grid');
     JR_RULES.forEach(r => {
-        const b = jrButton('jr-tile', '', () => jrOpenRule(r.id));
+        const b = jrButton(`jr-tile${r.wide ? ' is-wide' : ''}`, '', () => jrOpenRule(r.id));
         const i = el('i'), t = el('span');
         i.textContent = r.ic;
         t.textContent = r.name;
         b.append(i, t);
+        if (r.wide) { t.append(jrText('small', r.wide)); const go = el('b', 'jr-go'); go.innerHTML = jrDraw('next'); b.append(go); }
         grid.append(b);
     });
     // une astuce à la fois ; la suivante la prochaine fois qu'on ouvre la page
@@ -405,8 +433,9 @@ function jrCloseRule() { jrRule = null; $('jrSheet')?.remove(); }
 
 /* ---------- Fenêtre « Quoi de neuf ? » (appelée par maybeShowPatchNotes, script.js) ---------- */
 function jrOpenWindow() {
-    const list = $('patchList');
-    list.replaceChildren(...JR_UPDATES[0].items.map(i => jrRow(i, true)));
+    const list = $('patchList'), all = JR_UPDATES[0].items, main = all.filter(i => i[3] !== 'Mieux'), more = main.length ? all.length - main.length : 0;
+    list.replaceChildren(...(main.length ? main : all).map(i => jrRow(i, true)));
+    if (more) list.append(jrText('p', `+ ${more} amélioration${more > 1 ? 's' : ''} dans le journal`, 'jr-plus'));
     list.scrollTop = 0;
     $('patchTitle').textContent = '✨ Quoi de neuf ?';
     $('patchOk').textContent = 'C’est parti !';
@@ -423,29 +452,35 @@ function jrOpenWindow() {
     jrShownAt = performance.now();
 }
 /** Contenu plus haut que sa place : une pastille « ↓ Encore 2 nouveautés » (ou « ↓ La suite ») reste affichée tant qu'on n'est
-    pas en bas ; la toucher fait descendre. Mesures en offsetTop : la fenêtre grandit en s'ouvrant, ses positions à l'écran bougent. */
-function jrDownHint(box, what) {
+    pas en bas ; la toucher fait descendre. Avec `aim` (page du journal) : la pastille porte le texte `what`, reste seulement tant que
+    ce titre est sous l'écran, et y mène. Mesures en offsetTop : la fenêtre grandit en s'ouvrant. */
+function jrDownHint(box, what, aim) {
     if (!box.jrDown) {
-        const go = () => box.scrollBy({ top: box.clientHeight - 70, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        const top = e => e.offsetTop - box.firstElementChild.offsetTop;
+        const go = () => box.scrollBy({ top: aim ? top(aim()) - box.scrollTop : box.clientHeight - 70, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         const wrap = el('div', 'jr-down'), b = jrButton('', '', go);
         b.innerHTML = `<i>${jrDraw('down')}</i><span></span>`;
         wrap.append(b);
         box.after(wrap);
         box.jrDown = () => {
-            const cut = box.scrollHeight - box.clientHeight - box.scrollTop > 8;
-            box.classList.toggle('is-cut', cut);
+            const bottom = box.scrollTop + box.clientHeight, to = aim && aim();
+            const cut = aim ? !!to && top(to) + to.offsetHeight + 16 > bottom : box.scrollHeight - bottom > 8;
+            box.classList.toggle('is-cut', cut && !aim);
             wrap.hidden = !cut;
             if (!cut) return;
-            const seen = box.scrollTop + box.clientHeight - 38, first = box.firstElementChild.offsetTop;   // 38 : sous la pastille, on ne lit pas
-            const n = Math.max(1, [...box.children].filter(r => r.offsetTop + r.offsetHeight - first > seen).length);
+            if (aim) { b.lastChild.textContent = what; return; }
+            const n = Math.max(1, [...box.querySelectorAll('.jr-row')].filter(r => top(r) + r.offsetHeight > bottom - 38).length);   // 38 : sous la pastille, on ne lit pas
             b.lastChild.textContent = what ? `Encore ${n} ${what}${n > 1 ? 's' : ''}` : 'La suite';
         };
         box.addEventListener('scroll', box.jrDown, { passive: true });
         // la pastille laisse passer le doigt (on peut faire défiler en partant d'elle) : c'est la liste qui reçoit l'appui
         box.addEventListener('click', e => {
             const r = b.getBoundingClientRect();
-            if (!wrap.hidden && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) go();
-        });
+            if (wrap.hidden || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+            e.preventDefault();
+            e.stopPropagation();   // pas la ligne qui se trouve dessous
+            go();
+        }, true);
         if (window.ResizeObserver) new ResizeObserver(box.jrDown).observe(box);
     }
     box.jrDown();
@@ -459,7 +494,7 @@ function jrWindowClosed() {
 }
 
 /* ---------- Annonces lues sur le site (annonces.json) : pas de mise à jour nécessaire ---------- */
-const JR_NEWS_KEY = 'kultivo_annonces';   // { t, list } : dernière lecture, sur l'appareil
+const JR_NEWS_KEY = 'kultivo_annonces2';   // { t, list, soon } : dernière lecture, sur l'appareil
 function jrClean(list) {
     const today = todayKey(), s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
     return (Array.isArray(list) ? list : []).filter(a => a && typeof a.id === 'string' && a.titre && (!a.du || a.du <= today) && (!a.au || a.au >= today))
@@ -468,21 +503,24 @@ function jrClean(list) {
 async function jrLoadNews() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(JR_NEWS_KEY) || 'null'); } catch (err) { /* illisible */ }
-    let list = saved?.list;
+    let { list, soon } = saved || {};
     if (!saved || !(Date.now() - saved.t < 6 * 3600e3) || saved.t > Date.now()) {
         try {
             const r = await fetch(`${new URL('annonces.json', GAME_URL).href}?t=${Math.floor(Date.now() / 3600e3)}`, { cache: 'no-store' });
             if (r.ok) {
-                list = (await r.json()).annonces;
-                localStorage.setItem(JR_NEWS_KEY, JSON.stringify({ t: Date.now(), list }));
+                ({ annonces: list, bientot: soon } = await r.json());
+                localStorage.setItem(JR_NEWS_KEY, JSON.stringify({ t: Date.now(), list, soon }));
             }
         } catch (err) { /* hors ligne : les annonces déjà lues */ }
     }
     jrNews = jrClean(list);
+    jrPlans = jrClean(soon).slice(0, 2);
     // tout nouveau joueur : rien à rattraper, pas de pastille
     const d = state.data;
     if (jrNews.length && !Object.keys(d.activeDays || {}).some(k => k < todayKey())) d.journalIds = jrNews.map(n => n.id);
     jrRefreshDot();
+    // journal ouvert avant la fin de la lecture, et pas encore parcouru : on le complète
+    if (jrTab === 'news' && !jrRule && $('journalModal')?.hidden === false && $('jrBody').scrollTop < 5) jrRender();
 }
 
 if (JOURNAL_ON) {

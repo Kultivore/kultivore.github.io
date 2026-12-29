@@ -1,1 +1,11 @@
-{ "annonces": [] }
+{
+  "annonces": [],
+  "bientot": [
+    {
+      "id": "nouveau-mode",
+      "icone": "🎮",
+      "titre": "Un nouveau mode de jeu",
+      "texte": "En préparation : jusqu’où iras-tu ?"
+    }
+  ]
+}
