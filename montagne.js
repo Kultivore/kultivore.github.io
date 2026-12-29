@@ -33,17 +33,24 @@ if (MOUNT_ON) {
 function mountDraw() {
     const scr = $('mapScreen'), list = $('mapPath');
     let layer = $('mountLayer');
-    if (!layer) { layer = el('div', 'mount-layer'); layer.id = 'mountLayer'; layer.setAttribute('aria-hidden', 'true'); scr.prepend(layer); }
+    if (!layer) { layer = el('div', 'mount-layer'); layer.id = 'mountLayer'; layer.setAttribute('aria-hidden', 'true'); if ($('skyBand')) $('skyBand').after(layer); else scr.prepend(layer); }
     if (scr.hidden || scr.classList.contains('is-esc') || !list.children.length) return;
     const sr = scr.getBoundingClientRect();
     const W = Math.round(scr.clientWidth), H = Math.round(scr.offsetHeight);
     mountWinter = document.body.classList.contains('deco-noel');
     // 28/12 (1.7) : la montagne ne dépend plus du niveau atteint, seulement de la place des niveaux. Avant : un niveau gagné = tout
     // redessiné (12 000 traits) et tous les arbres qui changent de place, parce qu'un texte de niveau avait changé.
-    const spots = V17 ? textHash([...list.querySelectorAll(':scope > .stop[data-level] > .node')].map(nd => `${nd.parentNode.offsetTop},${nd.offsetTop},${nd.offsetWidth}`).join(';')) : state.data.unlocked;   // (places « au repos » : un niveau qui s'enfonce ou tremble ne compte pas)
-    const sig = `${W}|${H}|${Math.round(list.getBoundingClientRect().top - sr.top)}|${spots}|${mountWinter}`;
+    const places = V17 ? [...list.querySelectorAll(':scope > .stop[data-level] > .node')].map(nd => [nd.parentNode.offsetTop, nd.offsetTop, nd.offsetWidth]) : null;   // (places « au repos » : un niveau qui s'enfonce ou tremble ne compte pas)
+    const spots = V17 ? textHash(places.join(';')) : state.data.unlocked;
+    const listTop = Math.round(list.getBoundingClientRect().top - sr.top);
+    const sig = `${W}|${H}|${listTop}|${spots}|${mountWinter}`;
     if (sig === mountSig && layer.children.length) { if (V17) mountTidy(sr); return; }
     mountSig = sig;
+    if (V17) {   // 29/12 : seulement un petit décalage ? la montagne suit, sans être redessinée
+        const from = mountAt;
+        mountAt = { W, H, winter: mountWinter, y: places.map(([a, b, w]) => listTop + a + b + w / 2) };   // centre de chaque niveau, du 1 (en bas) au 400
+        if (layer.children.length && mountWarp(layer, from, mountAt, sr)) return;
+    }
     mountPlaced.length = 0;
     // 15/12 (V16) : le nouveau dessin est préparé À PART et remplace l'ancien d'un coup à la fin (l'ancien reste affiché pendant
     // ce temps). Avant : effacé d'abord, ce qui forçait une remise en page de tout le parcours avant les mesures.
@@ -207,6 +214,7 @@ function mountDraw() {
         const s = sv('svg', { class: 'mount-svg', width: W, height: yb - yt + 70, viewBox: `0 ${yt - 70} ${W} ${yb - yt + 70}` });
         s.style.top = (yt - 70) + 'px';
         const g = sv('g', { opacity: 0.75 }); s.append(g);
+        s.dataset.sommet = '1';
         g.append(sv('path', { d: `M${-60} ${yb}C${px - 120} ${yb - 140} ${px - 60} ${yt + 90} ${px} ${yt}C${px + 60} ${yt + 90} ${px + 120} ${yb - 140} ${W + 60} ${yb}Z`, fill: V('stone') }),
             sv('path', { d: `M${px} ${yt}C${px + 60} ${yt + 90} ${px + 120} ${yb - 140} ${W + 60} ${yb}L${px + 70} ${yb}C${px + 60} ${yb - 200} ${px + 30} ${yt + 120} ${px} ${yt}Z`, fill: V('stone2') }),
             sv('path', { d: `M${px - 46} ${yt + 92}C${px - 26} ${yt + 40} ${px - 10} ${yt + 10} ${px} ${yt}C${px + 10} ${yt + 10} ${px + 28} ${yt + 40} ${px + 48} ${yt + 90}Q${px + 30} ${yt + 82} ${px + 20} ${yt + 104}Q${px + 6} ${yt + 84} ${px - 8} ${yt + 110}Q${px - 26} ${yt + 86} ${px - 46} ${yt + 92}Z`, fill: V('snow') }));
@@ -296,11 +304,11 @@ function mountDraw() {
    On enlève seulement les dessins qu'il touche ; tout est redessiné au prochain lancement du jeu. */
 const mountPlaced = [];        // [x, y, rayon, éléments] de chaque dessin posé
 let mountLabels = new WeakMap();   // texte de niveau -> sa largeur au moment du dessin
-function mountTidy(sr) {
+function mountTidy(sr, zones = []) {   // zones étirées [ancien haut, ancien bas, haut, bas] : tous leurs textes sont revérifiés
     const grown = [];
     document.querySelectorAll('#mapScreen .stop-label').forEach(l => {
         const b = l.getBoundingClientRect(), w = Math.round(b.width);
-        if (mountLabels.get(l) === w || !w) return;
+        if (!w || (mountLabels.get(l) === w && !zones.some(z => b.bottom - sr.top > z[2] && b.top - sr.top < z[3]))) return;
         mountLabels.set(l, w);
         grown.push([b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]);
     });
@@ -311,6 +319,54 @@ function mountTidy(sr) {
         els.forEach(e => e.remove());
         mountPlaced.splice(i, 1);
     }
+}
+
+/* 29/12 (1.7) : des niveaux ont glissé de quelques pixels (« 1 à revoir » apparu ou parti sous un niveau, ce qui arrive à chaque niveau fini avec
+   une faute) : la montagne SUIT, au lieu d'être redessinée (~0,25 s sur téléphone). Chaque morceau est déplacé ; celui où est le changement est
+   étiré de 1 ou 2 % ; panneaux et repères : seulement déplacés. Rend false si le changement est trop grand (largeur de l'écran, saison, plus de
+   400 px, morceau étiré de plus de 6 %) : tout est alors redessiné, comme avant. */
+let mountAt = null;   // place des niveaux au dernier dessin (ou au dernier glissement)
+function mountWarp(layer, from, to, sr) {
+    if (!from || from.W !== to.W || from.winter !== to.winter || from.y.length !== to.y.length || to.y.length < 2) return false;
+    const n = to.y.length, a = from.y, b = to.y;   // y décroissants : niveau 1 tout en bas
+    if (a.some((y, i) => Math.abs(b[i] - y) > 400)) return false;
+    // où se retrouve un point du dessin : entre deux niveaux, en proportion ; au-delà, comme le niveau le plus proche
+    const f = y => {
+        if (y >= a[0]) return y + b[0] - a[0];
+        if (y <= a[n - 1]) return y + b[n - 1] - a[n - 1];
+        let lo = 0, hi = n - 1;
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] > y) lo = m; else hi = m; }
+        return b[lo] + (b[hi] - b[lo]) * (a[lo] - y) / (a[lo] - a[hi]);
+    };
+    const moves = [], zones = [];
+    for (const e of layer.children) {
+        if (e.classList.contains('mount-bg')) continue;
+        const top = parseFloat(e.style.top) || 0, h = e.localName === 'svg' ? Number(e.getAttribute('height')) : 0;
+        if (h < 200) { moves.push([e, f(top + h) - h, h]); continue; }   // panneau ou petit repère : il suit le point où il est posé
+        const t = f(top), h1 = f(top + h) - t, h0 = Number(e.getAttribute('viewBox').split(' ')[3]);
+        if (h1 < h0 * 0.94 || h1 > h0 * 1.06) return false;
+        moves.push([e, t, h1]);
+        if (!e.dataset.sommet) zones.push([top, top + h, t, t + h1]);
+    }
+    for (const [e, top, h] of moves) {
+        const t = `${Math.round(top * 100) / 100}px`;
+        if (e.style.top !== t) e.style.top = t;
+        if (h && Math.abs(Number(e.getAttribute('height')) - h) > 0.01) { e.setAttribute('height', h.toFixed(2)); e.setAttribute('preserveAspectRatio', 'none'); }
+    }
+    layer.style.height = `${to.H}px`;
+    // les icônes décalées à la main (à côté d'un panneau) suivent aussi ; les autres sont placées en % de la page
+    document.querySelectorAll('#mapDecor .decor-badge').forEach(d => {
+        const y = d.style.getPropertyValue('--y');
+        if (!y.endsWith('px')) return;
+        const y1 = `${Math.round(f(parseFloat(y)))}px`;
+        if (y1 !== y) d.style.setProperty('--y', y1);
+    });
+    for (const p of mountPlaced) {   // où sont maintenant les dessins (pour mountTidy)
+        const z = zones.find(q => p[1] >= q[0] && p[1] <= q[1]);
+        if (z) p[1] = z[2] + (p[1] - z[0]) * (z[3] - z[2]) / (z[1] - z[0]);
+    }
+    mountTidy(sr, zones.filter(z => Math.abs((z[3] - z[2]) - (z[1] - z[0])) > 0.5));
+    return true;
 }
 
 function mountHouse(A, sv, V, x, y, s, wood, church) {

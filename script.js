@@ -6808,7 +6808,12 @@ function mapSea(list) {
     if (sea) {
         const scr = $('mapScreen');
         const h = Math.round(sea.getBoundingClientRect().top + sea.offsetHeight / 2 - scr.getBoundingClientRect().top);
-        if (!V17 || scr.style.getPropertyValue('--nuages-h') !== `${h}px`) scr.style.setProperty('--nuages-h', `${h}px`);
+        if (!V17) scr.style.setProperty('--nuages-h', `${h}px`);
+        else {   // 29/12 : un vrai élément pour le ciel. Avant : une variable CSS sur tout l'écran, donc les styles des 19 000 éléments recalculés dès que la mer de nuages bougeait
+            let band = $('skyBand');
+            if (!band) { band = el('div', 'sky-band'); band.id = 'skyBand'; band.setAttribute('aria-hidden', 'true'); scr.prepend(band); }
+            if (band.style.height !== `${h}px`) band.style.height = `${h}px`;
+        }
         applySkyDecor(h);
     }
 }
