@@ -4325,16 +4325,38 @@ function buildDecor(container, count) {
     if (container.id === 'mapDecor') mapCalm(container.children);
 }
 /* 28/12 (1.7) : les ~450 icônes flottantes du parcours, les étoiles qui scintillent et les avatars animés des amis bougeaient en permanence, alors
-   qu'on en voit 4 à la fois : le téléphone travaillait sans arrêt, même sans rien toucher. Seules celles proches de l'écran
-   bougent (classe `is-near`, posée avant qu'elles arrivent à l'écran). Navigateur trop ancien : tout bouge, comme avant. */
-let mapCalmObs = null;
+   qu'on en voit 4 à la fois : le téléphone travaillait sans arrêt, même sans rien toucher. Navigateur trop ancien : tout bouge, comme avant.
+   29/12, mesuré sur le téléphone (appli Android) : chaque icône avait aussi son propre calque (~390), à revoir à chaque image. Donc :
+   - `is-around` = à moins de 1 200 px de l'écran : dessinée (les autres : invisibles) ;
+   - `is-near` = arrivée à moins de 300 px : elle bouge, JUSQU'À ce qu'elle soit à plus de 1 200 px. Deux limites différentes exprès : avec une
+     seule, une icône pile dessus s'allumait, bougeait, sortait, s'éteignait, revenait… à chaque image, sans fin. */
+const CALM_NEAR = 300, CALM_AROUND = 1200;
+let mapCalmObs = null, mapAroundObs = null;
 function mapCalm(items) {
     if (!V17 || !('IntersectionObserver' in window)) return;
     if (!mapCalmObs) {
-        mapCalmObs = new IntersectionObserver(list => list.forEach(e => e.target.classList.toggle('is-near', e.isIntersecting)), { rootMargin: '300px 0px' });
+        mapCalmObs = new IntersectionObserver(list => list.forEach(e => { if (e.isIntersecting) e.target.classList.add('is-near', 'is-around'); }), { rootMargin: `${CALM_NEAR}px 0px` });
+        mapAroundObs = new IntersectionObserver(list => list.forEach(e => {
+            if (e.isIntersecting) e.target.classList.add('is-around');
+            else if (!$('mapScreen').hidden) e.target.classList.remove('is-near', 'is-around');   // parcours en pause : on garde (mapCalmSync au retour)
+        }), { rootMargin: `${CALM_AROUND}px 0px` });
         document.documentElement.classList.add('map-calm');
     }
-    [...items].forEach(x => mapCalmObs.observe(x));
+    [...items].forEach(x => { mapCalmObs.observe(x); mapAroundObs.observe(x); });
+}
+/** Dès que le parcours s'affiche (ou saute à un autre niveau) : l'entourage de l'écran tout de suite, sans attendre les observateurs
+    (sinon les icônes apparaîtraient une ou deux images après le reste). */
+function mapCalmSync() {
+    if (!mapCalmObs || $('mapScreen').hidden) return;
+    const h = window.innerHeight;
+    const list = [...document.querySelectorAll('#mapDecor .decor-badge, #mapPath .map-friends, #mapPath .star-block')].map(x => [x, x.getBoundingClientRect()]);   // tout mesurer, puis tout changer
+    for (const [x, r] of list) {
+        if (!r.width) continue;   // pas affichée (icônes de la zone des étoiles)
+        const far = Math.max(r.top - h, -r.bottom), c = x.classList;   // distance à l'écran (négative : dedans)
+        if (far > CALM_AROUND) { if (c.contains('is-around')) c.remove('is-near', 'is-around'); continue; }
+        if (!c.contains('is-around')) c.add('is-around');
+        if (far < CALM_NEAR && !c.contains('is-near')) c.add('is-near');
+    }
 }
 
 /* ---------- Navigation entre écrans ---------- */
@@ -4653,6 +4675,7 @@ function mapReuse() {
     const node = n && document.querySelector(`.stop[data-level="${n}"] .node`);
     if (node) node.scrollIntoView({ block: 'center' });
     mapFocusLevel = 0;
+    mapCalmSync();
     if (trailLate) requestAnimationFrame(drawMapTrail);
     if (kultiHop) startKultiHop();
     if (diaDrop) setTimeout(startDiaDrop, 60);
@@ -4768,6 +4791,7 @@ function renderMap(opts = {}) {
     renderMapFriends();
     placeMapKulti();
     if (focusNode && !(V17 && $('mapScreen').hidden)) focusNode.scrollIntoView({ block: 'center' });   // 28/12 : parcours en pause = on ne défile pas vers lui
+    mapCalmSync();
     mapFocusLevel = 0;
     mapDirty = false;
     mapBuiltSig = mapSig();
@@ -4780,6 +4804,19 @@ function renderMap(opts = {}) {
     if (V17) maybeShowDiaTip();
     skyPassCheck();   // 29/11 : la traversée des nuages, si elle attend
 }
+
+/* 29/12 (1.7) : Kulti cligne des yeux toutes les 4 s, pendant 0,3 s (classe `is-wink`), partout dans le jeu. Avant : une animation permanente
+   (`kultiBlink`) ; dans l'appli Android, elle faisait revoir tout l'écran 60 fois par seconde (mesuré : 370 ms de travail par seconde, 15 sans). */
+if (V17) setInterval(() => {
+    if (document.hidden) return;
+    document.querySelectorAll('.kulti-blink').forEach(k => {
+        if (!isDisplayed(k)) return;
+        const r = k.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > window.innerHeight) return;
+        k.classList.add('is-wink');
+        setTimeout(() => k.classList.remove('is-wink'), 340);
+    });
+}, 4000);
 
 /* ---------- 2 · Kulti sur le parcours (2026-10-27) ----------
    Assis à côté du niveau en cours, du côté du MILIEU de l'écran (les décors à anecdotes sont dans les marges) ;
@@ -6064,7 +6101,7 @@ async function shareRecapImage(m) {
 /** Avatars des amis à côté du niveau où ils en sont (d'après leur résumé : `unlocked`). Tap = leur profil.
     Redessiné à chaque mise à jour du classement, sans redessiner toute la carte (sinon elle défilerait). */
 function renderMapFriends() {
-    document.querySelectorAll('.map-friends').forEach(b => { mapCalmObs?.unobserve(b); b.remove(); });
+    document.querySelectorAll('.map-friends').forEach(b => { mapCalmObs?.unobserve(b); mapAroundObs?.unobserve(b); b.remove(); });
     if (!league?.friends?.length) return;
     const byLevel = {};
     for (const f of league.friends) {

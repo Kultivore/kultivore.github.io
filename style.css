@@ -6418,7 +6418,12 @@ html.v16 .ios-url { align-self: center; margin: 0; padding: 8px 16px; border: 2p
    tous les styles seraient recalculés au retour. */
 html.map-pause #mapScreen[hidden] { display: block !important; content-visibility: hidden; position: absolute; z-index: -1; top: 0; left: 0; width: 100%; height: 0; min-height: 0; overflow: hidden; }
 
-/* 28/12 (1.7) : au repos tant qu'elles sont loin de l'écran (mapCalm, script.js) */
+/* 29/12 (1.7) : le clignement des yeux de Kulti, seulement quand il a lieu (setInterval dans script.js) ; même mouvement que kultiBlink */
+html.v17 .kulti-blink .kulti-eyes { animation: none; }
+@keyframes kultiWink { 0%, 100% { transform: scaleY(1); } 37.5% { transform: scaleY(0.1); } }
+@media (prefers-reduced-motion: no-preference) { html.v17 .kulti-blink.is-wink .kulti-eyes { animation: kultiWink 0.32s; } }
+/* 28/12 (1.7) : au repos tant qu'elles sont loin de l'écran (mapCalm, script.js) ; 29/12 : pas dessinées du tout à plus de 1 200 px */
+html.map-calm #mapDecor .decor-badge:not(.is-around) { visibility: hidden; }
 html.map-calm #mapDecor .decor-badge:not(.is-near), html.map-calm #mapPath .star-block:not(.is-near) .star-x,
 html.map-calm #mapPath .map-friends:not(.is-near) .league-avatar, html.map-calm #mapPath .map-friends:not(.is-near) .league-avatar::before, html.map-calm #mapPath .map-friends:not(.is-near) .league-avatar::after,
 html.map-calm #mapPath .star-block:not(.is-near) .league-avatar, html.map-calm #mapPath .star-block:not(.is-near) .league-avatar::before, html.map-calm #mapPath .star-block:not(.is-near) .league-avatar::after { animation: none; }

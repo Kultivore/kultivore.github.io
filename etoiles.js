@@ -548,7 +548,7 @@ const starOrigRenderMap = renderMap;
 renderMap = function () {
     const wanted = mapFocusLevel;   // un niveau précis à montrer : on ne monte pas aux étoiles
     const out = starOrigRenderMap.apply(this, arguments);
-    try { starEnsureZone(); starFocusAfterMap(wanted); } catch (err) { console.warn('[étoiles]', err); }
+    try { starEnsureZone(); starFocusAfterMap(wanted); mapCalmSync(); } catch (err) { console.warn('[étoiles]', err); }   // 29/12 : l'entourage de l'écran, une fois la page à sa place
     return out;
 };
 /* Pointillés du parcours (et montagne) : la zone des étoiles est mise en place AVANT (les mesures en tiennent compte),
