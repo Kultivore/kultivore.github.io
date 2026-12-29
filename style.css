@@ -6437,9 +6437,9 @@ html.map-calm #mapPath .star-block:not(.is-near) .league-avatar, html.map-calm #
    (Nouveautés / Règles et astuces), fiches des règles, fenêtre « Quoi de neuf ? » avec toutes ses lignes
    ============================================================ */
 .esc-switch.has-journal { width: calc(100% - 54px); max-width: 306px; transform: translateX(-27px); }   /* interrupteur + bouton centrés ensemble */
-.jr-btn { position: absolute; left: calc(100% + 9px); top: 0; display: grid; place-items: center; width: 45px; height: 100%; padding: 0; border: 0; border-radius: 15px;
-    background: var(--surface); cursor: pointer; box-shadow: 0 3px 0 color-mix(in srgb, var(--muted) 34%, transparent), 0 6px 14px rgba(27, 39, 69, 0.14); }
-.jr-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--muted) 34%, transparent); }
+.jr-btn { position: absolute; left: calc(100% + 9px); top: 0; display: grid; place-items: center; width: 45px; height: 100%; padding: 0; border: 0; border-radius: 16px;
+    background: color-mix(in srgb, var(--line) 75%, var(--bg)); cursor: pointer; box-shadow: 0 4px 12px rgba(27, 39, 69, 0.12); }   /* gris comme l'onglet pas choisi : en blanc, il avait l'air sélectionné (utilisateur, 29/12) */
+.jr-btn:active { transform: scale(0.94); }
 .jr-btn { font: inherit; font-weight: 900; }
 .jr-btn svg { display: block; width: 27px; height: 27px; }
 .jr-btn .esc-dot { right: -7px; top: -7px; }
