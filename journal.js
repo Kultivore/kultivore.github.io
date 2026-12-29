@@ -229,7 +229,7 @@ function jrSoon() {
         days.forEach(day => {
             const l = next[day], n = l.length;
             const what = day === days[days.length - 1] ? (n > 1 ? `${n} dernières constellations` : 'Dernière constellation') : (n > 1 ? `${n} nouvelles constellations` : 'Une nouvelle constellation');
-            add(day, '✨', what, `${l.join(' et ')}, après le niveau ${STAR_CONSTS[0].first - 1}`);
+            add(day, '✨', what, `${l.join(' et ')}, après le ${STAR_CONSTS[0].first - 1}`);
         });
     }
     // boutique : seulement les collections jamais vues (sans dire laquelle : la surprise reste)
