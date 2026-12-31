@@ -290,6 +290,11 @@ const starOf = n => STAR_CONSTS.find(c => !c.soon && n >= c.first && n < c.first
 const starOrigShowCard = showCard;
 showCard = function () {
     starOrigShowCard();
+    // 31/12 (1.8) : date d'une étoile reposée par le bouton ↻ : dire qu'on a droit à 5 ans d'écart (dans les étoiles, c'est dans l'étiquette)
+    if (V18 && state.mode === 'review' && state.current?.q.year !== undefined) {
+        $('challengeTag').hidden = false;
+        $('challengeTag').textContent = '📅 À 5 ans près';
+    }
     if (!state.star) return;
     const c = starById(state.star.c);
     const q = state.current && state.current.q;

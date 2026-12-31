@@ -32,6 +32,9 @@ if (V16) document.documentElement.classList.add('v16');
 // 20/12 : MISE À JOUR 1.7 : d'abord dans le bac à sable ; pour tous (site + appli 1.7, versionCode 10) : true
 const V17 = true;   // 29/12 : 1.7 EN LIGNE POUR TOUS (site + appli 1.7, versionCode 10)
 if (V17) document.documentElement.classList.add('v17');
+// 31/12 : MISE À JOUR 1.8 : d'abord dans le bac à sable ; pour tous (site + appli 1.8, versionCode 11) : true
+const V18 = BAC;
+if (V18) document.documentElement.classList.add('v18');
 // 28/12 (1.7) : parcours « en pause » pendant une partie (voir style.css). Chrome, Edge, Samsung et l'appli Android, assez récents ; ailleurs (iPhone, Firefox : pas testé) comme avant
 if (V17 && window.CSS?.supports?.('content-visibility', 'hidden') && Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1]) >= 110) document.documentElement.classList.add('map-pause');
 /* 05/12 (1.4) : noms des niveaux 301-400 cohérents avec l'altitude (niveau 400 = bord de l'espace, 100 km ; plus haut = un futur
@@ -1869,7 +1872,15 @@ function tomorrowKey() {
 // 09/11 : une question ratée puis réussie aujourd'hui (révision, niveau…) ne revient dans « à revoir » que demain
 // (sinon on enchaînait les mêmes 3 questions, réponse fraîchement vue, pour l'XP et la mission « révisions »)
 const okToday = id => state.data.stats[id]?.okDay === todayKey();
-const missedCards = () => QUESTIONS.filter(q => missCount(q.id) > 0 && !isLater(q.id) && !okToday(q.id));
+/* 31/12 (1.8, demande de l'utilisateur) : + les questions ratées dans les étoiles (avant : elles ne revenaient que dans les étoiles suivantes,
+   2 par niveau au plus, et plus jamais une fois les 10 constellations finies). PAS les escales (son choix : elles reviennent dans leur escale). */
+let starReviewCards = null;
+function starCards() {
+    if (!V18 || !window.STAR_BANKS) return [];
+    return starReviewCards || (starReviewCards = Object.values(window.STAR_BANKS).flat());
+}
+const isMissed = q => missCount(q.id) > 0 && !isLater(q.id) && !okToday(q.id);
+const missedCards = () => QUESTIONS.filter(isMissed).concat(starCards().filter(isMissed));
 
 // Répétition espacée : après n réussites d'affilée, la question « dort » ce nombre de jours
 const REVIEW_DAYS = [0, 1, 3, 7, 14, 30];
@@ -4006,6 +4017,7 @@ function openMissionsModal() {
 // XP que Kulti ajoute chaque jour où l'on joue : de quoi faire la moitié de l'objectif si l'on joue tous les jours
 const questKultiDay = goal => Math.round(goal / 14 / 10) * 10;
 const QUEST_CARDS = 2;
+const QUEST_NAME = V18 ? 'Quête en duo' : 'Quête entre duo';   // 31/12 (1.8) : « entre duo » n'est pas français (remarque de l'utilisateur)
 const QUEST_COINS = 50;   // + pièces pour chacun (2026-10-27, demande de l'utilisateur)
 let quest = null;        // quête de la semaine : { week, goal, mine, theirs, partner, kulti, waiting, friend, asked }
 let questPrev = null;    // celle de la semaine dernière (pour un coffre pas encore ouvert)
@@ -4079,12 +4091,12 @@ async function questLoad(force = false) {
     if (!$('questModal').hidden) openQuestModal();
 }
 
-/** Ligne compacte sous les missions : 🤝 Quête entre duo · 640 / 5 000 (›) */
+/** Ligne compacte sous les missions : 🤝 Quête en duo · 640 / 5 000 (›) */
 function renderQuestRow() {
     const row = $('questRow');
     if (!row) return;
     row.hidden = false;
-    let title = '🤝 Quête entre duo';
+    let title = `🤝 ${QUEST_NAME}`;
     let bar = null;
     let sub;
     if (!cloudUser) sub = 'Crée un compte pour jouer à deux';
@@ -4093,7 +4105,7 @@ function renderQuestRow() {
     else if (!questReady || !quest) { row.hidden = true; return; }
     else if (quest.waiting) sub = '🔎 Recherche d’un partenaire…';
     else {
-        title = `🤝 Quête entre duo avec ${quest.kulti ? 'Kulti' : quest.partner.pseudo}`;
+        title = `🤝 ${QUEST_NAME} avec ${quest.kulti ? 'Kulti' : quest.partner.pseudo}`;
         bar = el('span', 'quest-row-bar');
         const pct = x => `${Math.min(100, (x / quest.goal) * 100)}%`;
         const f1 = el('i', 'is-me');
@@ -4112,7 +4124,7 @@ function renderQuestRow() {
 function questClick() {
     if (!cloudUser) { openAuthModal(); return; }
     if (!league?.pseudo) { showScreen('league'); return; }
-    if (questNewAccount()) { showToast('🗓️ Ta 1re quête entre duo commence lundi : tu seras associé à un ami ou à un autre joueur pour la semaine.'); return; }
+    if (questNewAccount()) { showToast(`🗓️ Ta 1re ${QUEST_NAME.toLowerCase()} commence lundi : tu seras associé à un ami ou à un autre joueur pour la semaine.`); return; }
     openQuestModal();
 }
 
@@ -4201,6 +4213,7 @@ function questBlock(q, past) {
 }
 
 function openQuestModal() {
+    $('questTitle').textContent = `🤝 ${QUEST_NAME}`;
     const body = $('questBody');
     body.replaceChildren();
     if (questPrev && questReached(questPrev) && !state.data.questDone[questPrev.week]) body.append(questBlock(questPrev, true));
